@@ -91,10 +91,6 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · adding error expl
 | Bigger / smaller text       | <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd>                                                        |
 | End input (EOF)             | <kbd>Ctrl</kbd>+<kbd>D</kbd> in an empty input box                                                                 |
 
-## Author
-
-**Md. Mahadi Hasan**, Front-End Developer, Narayanganj, Bangladesh.
-[GitHub](https://github.com/mhasancy) · [Website](https://mhasan.web.app/)
 
 ## License
 
