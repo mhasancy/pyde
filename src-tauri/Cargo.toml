@@ -1,0 +1,30 @@
+[package]
+name = "pyde"
+version = "0.1.0"
+description = "PyDE — a fast, friendly Python IDE for beginners and students"
+authors = ["Md. Mahadi Hasan"]
+license = "MIT"
+repository = "https://github.com/mhasancy/pyde"
+edition = "2024"
+rust-version = "1.90"
+
+[lib]
+# `_lib` suffix avoids a name clash with the binary on Windows (cargo issue #8519).
+name = "pyde_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.7.3", features = [] }
+
+[dependencies]
+tauri = { version = "2.12.4", features = [] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+log = "0.4"
+tauri-plugin-log = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+ureq = { version = "3", default-features = false, features = ["json"] }
+
+[target."cfg(unix)".dependencies]
+libc = "0.2"
