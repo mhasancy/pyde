@@ -1,0 +1,1600 @@
+{
+  "missing-colon": {
+    "version": 1,
+    "kind": "syntax",
+    "type": "SyntaxError",
+    "message": "expected ':'",
+    "file": "main.py",
+    "line": 1,
+    "column": 8,
+    "endLine": 1,
+    "endColumn": 9,
+    "sourceLine": "if True",
+    "frames": [],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "unclosed-bracket": {
+    "version": 1,
+    "kind": "syntax",
+    "type": "SyntaxError",
+    "message": "'(' was never closed",
+    "file": "main.py",
+    "line": 1,
+    "column": 6,
+    "endLine": 1,
+    "endColumn": 0,
+    "sourceLine": "print(\"hi\"",
+    "frames": [],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "mismatched-bracket": {
+    "version": 1,
+    "kind": "syntax",
+    "type": "SyntaxError",
+    "message": "closing parenthesis ')' does not match opening parenthesis '['",
+    "file": "main.py",
+    "line": 1,
+    "column": 19,
+    "endLine": 1,
+    "endColumn": 19,
+    "sourceLine": "print(len([1, 2, 3)))",
+    "frames": [],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "assign-in-if": {
+    "version": 1,
+    "kind": "syntax",
+    "type": "SyntaxError",
+    "message": "invalid syntax. Maybe you meant '==' or ':=' instead of '='?",
+    "file": "main.py",
+    "line": 2,
+    "column": 4,
+    "endLine": 2,
+    "endColumn": 9,
+    "sourceLine": "if x = 1:",
+    "frames": [],
+    "values": [],
+    "locals": [],
+    "details": {
+      "previousLine": "x = 1"
+    },
+    "python": "fixture"
+  },
+  "assign-to-literal": {
+    "version": 1,
+    "kind": "syntax",
+    "type": "SyntaxError",
+    "message": "cannot assign to literal here. Maybe you meant '==' instead of '='?",
+    "file": "main.py",
+    "line": 1,
+    "column": 1,
+    "endLine": 1,
+    "endColumn": 3,
+    "sourceLine": "10 = score",
+    "frames": [],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "unterminated-string": {
+    "version": 1,
+    "kind": "syntax",
+    "type": "SyntaxError",
+    "message": "unterminated string literal (detected at line 1)",
+    "file": "main.py",
+    "line": 1,
+    "column": 7,
+    "endLine": 1,
+    "endColumn": 7,
+    "sourceLine": "print(\"hi)",
+    "frames": [],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "print-statement": {
+    "version": 1,
+    "kind": "syntax",
+    "type": "SyntaxError",
+    "message": "Missing parentheses in call to 'print'. Did you mean print(...)?",
+    "file": "main.py",
+    "line": 1,
+    "column": 1,
+    "endLine": 1,
+    "endColumn": 11,
+    "sourceLine": "print \"hi\"",
+    "frames": [],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "missing-comma": {
+    "version": 1,
+    "kind": "syntax",
+    "type": "SyntaxError",
+    "message": "invalid syntax. Perhaps you forgot a comma?",
+    "file": "main.py",
+    "line": 2,
+    "column": 7,
+    "endLine": 2,
+    "endColumn": 21,
+    "sourceLine": "print(\"Total:\" total)",
+    "frames": [],
+    "values": [],
+    "locals": [],
+    "details": {
+      "previousLine": "total = 1"
+    },
+    "python": "fixture"
+  },
+  "smart-quotes": {
+    "version": 1,
+    "kind": "syntax",
+    "type": "SyntaxError",
+    "message": "invalid character '“' (U+201C)",
+    "file": "main.py",
+    "line": 1,
+    "column": 7,
+    "endLine": 1,
+    "endColumn": 7,
+    "sourceLine": "print(“hi”)",
+    "frames": [],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "expected-indent": {
+    "version": 1,
+    "kind": "syntax",
+    "type": "IndentationError",
+    "message": "expected an indented block after 'for' statement on line 1",
+    "file": "main.py",
+    "line": 2,
+    "column": 1,
+    "endLine": 2,
+    "endColumn": 6,
+    "sourceLine": "print(n)",
+    "frames": [],
+    "values": [],
+    "locals": [],
+    "details": {
+      "previousLine": "for n in range(3):"
+    },
+    "python": "fixture"
+  },
+  "unexpected-indent": {
+    "version": 1,
+    "kind": "syntax",
+    "type": "IndentationError",
+    "message": "unexpected indent",
+    "file": "main.py",
+    "line": 2,
+    "column": 4,
+    "endLine": 2,
+    "endColumn": -1,
+    "sourceLine": "    print(x)",
+    "frames": [],
+    "values": [],
+    "locals": [],
+    "details": {
+      "previousLine": "x = 1"
+    },
+    "python": "fixture"
+  },
+  "unindent-mismatch": {
+    "version": 1,
+    "kind": "syntax",
+    "type": "IndentationError",
+    "message": "unindent does not match any outer indentation level",
+    "file": "main.py",
+    "line": 3,
+    "column": 10,
+    "endLine": 3,
+    "endColumn": -1,
+    "sourceLine": "    y = 2",
+    "frames": [],
+    "values": [],
+    "locals": [],
+    "details": {
+      "previousLine": "        x = 1"
+    },
+    "python": "fixture"
+  },
+  "tabs-and-spaces": {
+    "version": 1,
+    "kind": "syntax",
+    "type": "TabError",
+    "message": "inconsistent use of tabs and spaces in indentation",
+    "file": "main.py",
+    "line": 3,
+    "column": 1,
+    "endLine": 3,
+    "endColumn": 0,
+    "sourceLine": "        y = 2",
+    "frames": [],
+    "values": [],
+    "locals": [],
+    "details": {
+      "previousLine": "\tx = 1"
+    },
+    "python": "fixture"
+  },
+  "unbound-local": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "UnboundLocalError",
+    "message": "cannot access local variable 'count' where it is not associated with a value",
+    "file": "main.py",
+    "line": 3,
+    "column": 13,
+    "endLine": 3,
+    "endColumn": 18,
+    "sourceLine": "count = count + 1",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 4,
+        "function": "<module>",
+        "code": "add()",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 3,
+        "function": "add",
+        "code": "count = count + 1",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "count",
+        "type": "int",
+        "repr": "0"
+      }
+    ],
+    "locals": [],
+    "details": {
+      "name": "count",
+      "suggestion": null
+    },
+    "python": "fixture"
+  },
+  "name-typo": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "NameError",
+    "message": "name 'pritn' is not defined",
+    "file": "main.py",
+    "line": 1,
+    "column": 1,
+    "endLine": 1,
+    "endColumn": 6,
+    "sourceLine": "pritn(\"hi\")",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "pritn(\"hi\")",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {
+      "name": "pritn",
+      "suggestion": "print"
+    },
+    "python": "fixture"
+  },
+  "module-not-imported": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "NameError",
+    "message": "name 'math' is not defined",
+    "file": "main.py",
+    "line": 1,
+    "column": 7,
+    "endLine": 1,
+    "endColumn": 11,
+    "sourceLine": "print(math.pi)",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "print(math.pi)",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {
+      "name": "math",
+      "suggestion": null
+    },
+    "python": "fixture"
+  },
+  "name-undefined": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "NameError",
+    "message": "name 'hello' is not defined",
+    "file": "main.py",
+    "line": 1,
+    "column": 7,
+    "endLine": 1,
+    "endColumn": 12,
+    "sourceLine": "print(hello)",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "print(hello)",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {
+      "name": "hello",
+      "suggestion": null
+    },
+    "python": "fixture"
+  },
+  "str-plus-int": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "TypeError",
+    "message": "can only concatenate str (not \"int\") to str",
+    "file": "main.py",
+    "line": 2,
+    "column": 7,
+    "endLine": 2,
+    "endColumn": 14,
+    "sourceLine": "print(age + 1)",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "<module>",
+        "code": "print(age + 1)",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "age",
+        "type": "str",
+        "repr": "'17'",
+        "length": 2
+      }
+    ],
+    "locals": [
+      {
+        "name": "age",
+        "type": "str",
+        "repr": "'17'",
+        "length": 2
+      }
+    ],
+    "details": {},
+    "python": "fixture"
+  },
+  "int-plus-str": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "TypeError",
+    "message": "unsupported operand type(s) for +: 'int' and 'str'",
+    "file": "main.py",
+    "line": 2,
+    "column": 7,
+    "endLine": 2,
+    "endColumn": 20,
+    "sourceLine": "print(n + \" apples\")",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "<module>",
+        "code": "print(n + \" apples\")",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "n",
+        "type": "int",
+        "repr": "5"
+      }
+    ],
+    "locals": [
+      {
+        "name": "n",
+        "type": "int",
+        "repr": "5"
+      }
+    ],
+    "details": {},
+    "python": "fixture"
+  },
+  "input-plus-int": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "TypeError",
+    "message": "can only concatenate str (not \"int\") to str",
+    "file": "main.py",
+    "line": 2,
+    "column": 7,
+    "endLine": 2,
+    "endColumn": 14,
+    "sourceLine": "print(age + 1)",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "<module>",
+        "code": "print(age + 1)",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "age",
+        "type": "str",
+        "repr": "'17'",
+        "length": 2
+      }
+    ],
+    "locals": [
+      {
+        "name": "age",
+        "type": "str",
+        "repr": "'17'",
+        "length": 2
+      }
+    ],
+    "details": {},
+    "python": "fixture"
+  },
+  "none-operand": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "TypeError",
+    "message": "unsupported operand type(s) for +: 'NoneType' and 'int'",
+    "file": "main.py",
+    "line": 3,
+    "column": 7,
+    "endLine": 3,
+    "endColumn": 14,
+    "sourceLine": "print(f() + 1)",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 3,
+        "function": "<module>",
+        "code": "print(f() + 1)",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "unsupported-operand": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "TypeError",
+    "message": "unsupported operand type(s) for -: 'list' and 'list'",
+    "file": "main.py",
+    "line": 1,
+    "column": 7,
+    "endLine": 1,
+    "endColumn": 16,
+    "sourceLine": "print([1] - [1])",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "print([1] - [1])",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "hidden-builtin": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "TypeError",
+    "message": "'int' object is not callable",
+    "file": "main.py",
+    "line": 2,
+    "column": 7,
+    "endLine": 2,
+    "endColumn": 18,
+    "sourceLine": "print(sum([1, 2]))",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "<module>",
+        "code": "print(sum([1, 2]))",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "sum",
+        "type": "int",
+        "repr": "0"
+      }
+    ],
+    "locals": [
+      {
+        "name": "sum",
+        "type": "int",
+        "repr": "0"
+      }
+    ],
+    "details": {},
+    "python": "fixture"
+  },
+  "missing-operator": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "TypeError",
+    "message": "'int' object is not callable",
+    "file": "main.py",
+    "line": 1,
+    "column": 5,
+    "endLine": 1,
+    "endColumn": 13,
+    "sourceLine": "x = 2(3 + 4)",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "x = 2(3 + 4)",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "brackets-on-function": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "TypeError",
+    "message": "'builtin_function_or_method' object is not subscriptable",
+    "file": "main.py",
+    "line": 2,
+    "column": 7,
+    "endLine": 2,
+    "endColumn": 17,
+    "sourceLine": "print(len[names])",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "<module>",
+        "code": "print(len[names])",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "names",
+        "type": "list",
+        "repr": "[1]",
+        "length": 1
+      }
+    ],
+    "locals": [
+      {
+        "name": "names",
+        "type": "list",
+        "repr": "[1]",
+        "length": 1
+      }
+    ],
+    "details": {},
+    "python": "fixture"
+  },
+  "int-subscript": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "TypeError",
+    "message": "'int' object is not subscriptable",
+    "file": "main.py",
+    "line": 2,
+    "column": 7,
+    "endLine": 2,
+    "endColumn": 11,
+    "sourceLine": "print(x[0])",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "<module>",
+        "code": "print(x[0])",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "x",
+        "type": "int",
+        "repr": "5"
+      }
+    ],
+    "locals": [
+      {
+        "name": "x",
+        "type": "int",
+        "repr": "5"
+      }
+    ],
+    "details": {},
+    "python": "fixture"
+  },
+  "loop-over-int": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "TypeError",
+    "message": "'int' object is not iterable",
+    "file": "main.py",
+    "line": 1,
+    "column": 10,
+    "endLine": 1,
+    "endColumn": 11,
+    "sourceLine": "for i in 5:",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "for i in 5:",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "missing-argument": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "TypeError",
+    "message": "greet() missing 1 required positional argument: 'name'",
+    "file": "main.py",
+    "line": 3,
+    "column": 1,
+    "endLine": 3,
+    "endColumn": 8,
+    "sourceLine": "greet()",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 3,
+        "function": "<module>",
+        "code": "greet()",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "forgot-self": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "TypeError",
+    "message": "Dog.bark() takes 0 positional arguments but 1 was given",
+    "file": "main.py",
+    "line": 4,
+    "column": 1,
+    "endLine": 4,
+    "endColumn": 13,
+    "sourceLine": "Dog().bark()",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 4,
+        "function": "<module>",
+        "code": "Dog().bark()",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "too-many-arguments": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "TypeError",
+    "message": "f() takes 1 positional argument but 2 were given",
+    "file": "main.py",
+    "line": 3,
+    "column": 1,
+    "endLine": 3,
+    "endColumn": 8,
+    "sourceLine": "f(1, 2)",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 3,
+        "function": "<module>",
+        "code": "f(1, 2)",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "int-parse": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "ValueError",
+    "message": "invalid literal for int() with base 10: 'abc'",
+    "file": "main.py",
+    "line": 1,
+    "column": 1,
+    "endLine": 1,
+    "endColumn": 11,
+    "sourceLine": "int(\"abc\")",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "int(\"abc\")",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "int-parse-decimal": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "ValueError",
+    "message": "invalid literal for int() with base 10: '3.5'",
+    "file": "main.py",
+    "line": 1,
+    "column": 1,
+    "endLine": 1,
+    "endColumn": 11,
+    "sourceLine": "int(\"3.5\")",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "int(\"3.5\")",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "int-parse-empty": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "ValueError",
+    "message": "invalid literal for int() with base 10: ''",
+    "file": "main.py",
+    "line": 1,
+    "column": 5,
+    "endLine": 1,
+    "endColumn": 27,
+    "sourceLine": "n = int(input(\"Number? \"))",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "n = int(input(\"Number? \"))",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "float-parse": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "ValueError",
+    "message": "could not convert string to float: 'abc'",
+    "file": "main.py",
+    "line": 1,
+    "column": 1,
+    "endLine": 1,
+    "endColumn": 13,
+    "sourceLine": "float(\"abc\")",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "float(\"abc\")",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "unpack": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "ValueError",
+    "message": "too many values to unpack (expected 2)",
+    "file": "main.py",
+    "line": 1,
+    "column": 1,
+    "endLine": 1,
+    "endColumn": 5,
+    "sourceLine": "x, y = [1, 2, 3]",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "x, y = [1, 2, 3]",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "index-out-of-range": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "IndexError",
+    "message": "list index out of range",
+    "file": "main.py",
+    "line": 2,
+    "column": 7,
+    "endLine": 2,
+    "endColumn": 14,
+    "sourceLine": "print(nums[5])",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "<module>",
+        "code": "print(nums[5])",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "nums",
+        "type": "list",
+        "repr": "[1, 2, 3]",
+        "length": 3
+      }
+    ],
+    "locals": [
+      {
+        "name": "nums",
+        "type": "list",
+        "repr": "[1, 2, 3]",
+        "length": 3
+      }
+    ],
+    "details": {},
+    "python": "fixture"
+  },
+  "key-missing": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "KeyError",
+    "message": "'bob'",
+    "file": "main.py",
+    "line": 2,
+    "column": 7,
+    "endLine": 2,
+    "endColumn": 18,
+    "sourceLine": "print(ages[\"bob\"])",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "<module>",
+        "code": "print(ages[\"bob\"])",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "ages",
+        "type": "dict",
+        "repr": "{'ada': 36}",
+        "length": 1,
+        "keys": [
+          "'ada'"
+        ]
+      }
+    ],
+    "locals": [
+      {
+        "name": "ages",
+        "type": "dict",
+        "repr": "{'ada': 36}",
+        "length": 1,
+        "keys": [
+          "'ada'"
+        ]
+      }
+    ],
+    "details": {
+      "key": "'bob'"
+    },
+    "python": "fixture"
+  },
+  "shadowed-module": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "AttributeError",
+    "message": "module 'random' has no attribute 'randint'",
+    "file": "main.py",
+    "line": 2,
+    "column": 7,
+    "endLine": 2,
+    "endColumn": 21,
+    "sourceLine": "print(random.randint(1, 6))",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "<module>",
+        "code": "print(random.randint(1, 6))",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {
+      "name": "randint",
+      "objectType": "module",
+      "suggestion": null,
+      "shadowedModule": "random",
+      "shadowPath": "/project/random.py"
+    },
+    "python": "fixture"
+  },
+  "attribute-on-none": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "AttributeError",
+    "message": "'NoneType' object has no attribute 'append'",
+    "file": "main.py",
+    "line": 2,
+    "column": 1,
+    "endLine": 2,
+    "endColumn": 9,
+    "sourceLine": "x.append(1)",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "<module>",
+        "code": "x.append(1)",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "x",
+        "type": "NoneType",
+        "repr": "None"
+      }
+    ],
+    "locals": [
+      {
+        "name": "x",
+        "type": "NoneType",
+        "repr": "None"
+      }
+    ],
+    "details": {
+      "name": "append",
+      "objectType": "NoneType",
+      "suggestion": null
+    },
+    "python": "fixture"
+  },
+  "attribute-typo": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "AttributeError",
+    "message": "'str' object has no attribute 'uper'",
+    "file": "main.py",
+    "line": 1,
+    "column": 1,
+    "endLine": 1,
+    "endColumn": 11,
+    "sourceLine": "\"abc\".uper()",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "\"abc\".uper()",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {
+      "name": "uper",
+      "objectType": "str",
+      "suggestion": "upper"
+    },
+    "python": "fixture"
+  },
+  "attribute-generic": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "AttributeError",
+    "message": "'int' object has no attribute 'append'",
+    "file": "main.py",
+    "line": 2,
+    "column": 1,
+    "endLine": 2,
+    "endColumn": 9,
+    "sourceLine": "x.append(1)",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "<module>",
+        "code": "x.append(1)",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "x",
+        "type": "int",
+        "repr": "5"
+      }
+    ],
+    "locals": [
+      {
+        "name": "x",
+        "type": "int",
+        "repr": "5"
+      }
+    ],
+    "details": {
+      "name": "append",
+      "objectType": "int",
+      "suggestion": null
+    },
+    "python": "fixture"
+  },
+  "module-not-found": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "ModuleNotFoundError",
+    "message": "No module named 'numpyy'",
+    "file": "main.py",
+    "line": 1,
+    "column": 1,
+    "endLine": 1,
+    "endColumn": 14,
+    "sourceLine": "import numpyy",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "import numpyy",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {
+      "name": "numpyy"
+    },
+    "python": "fixture"
+  },
+  "import-name": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "ImportError",
+    "message": "cannot import name 'sqroot' from 'math' (unknown location)",
+    "file": "main.py",
+    "line": 1,
+    "column": 1,
+    "endLine": 1,
+    "endColumn": 24,
+    "sourceLine": "from math import sqroot",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "from math import sqroot",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {
+      "name": "math"
+    },
+    "python": "fixture"
+  },
+  "zero-division": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "ZeroDivisionError",
+    "message": "division by zero",
+    "file": "main.py",
+    "line": 3,
+    "column": 7,
+    "endLine": 3,
+    "endColumn": 20,
+    "sourceLine": "print(total / count)",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 3,
+        "function": "<module>",
+        "code": "print(total / count)",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "total",
+        "type": "int",
+        "repr": "10"
+      },
+      {
+        "name": "count",
+        "type": "int",
+        "repr": "0"
+      }
+    ],
+    "locals": [
+      {
+        "name": "total",
+        "type": "int",
+        "repr": "10"
+      },
+      {
+        "name": "count",
+        "type": "int",
+        "repr": "0"
+      }
+    ],
+    "details": {},
+    "python": "fixture"
+  },
+  "recursion": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "RecursionError",
+    "message": "maximum recursion depth exceeded",
+    "file": "main.py",
+    "line": 2,
+    "column": 12,
+    "endLine": 2,
+    "endColumn": 20,
+    "sourceLine": "return f(n + 1)",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      },
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "f",
+        "code": "return f(n + 1)",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "n",
+        "type": "int",
+        "repr": "996"
+      }
+    ],
+    "locals": [
+      {
+        "name": "n",
+        "type": "int",
+        "repr": "996"
+      }
+    ],
+    "details": {
+      "function": "f"
+    },
+    "python": "fixture"
+  },
+  "file-not-found": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "FileNotFoundError",
+    "message": "[Errno 2] No such file or directory: 'data.txt'",
+    "file": "main.py",
+    "line": 1,
+    "column": 1,
+    "endLine": 1,
+    "endColumn": 17,
+    "sourceLine": "open(\"data.txt\")",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "open(\"data.txt\")",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {
+      "filename": "data.txt",
+      "cwd": "/project",
+      "suggestion": null
+    },
+    "python": "fixture"
+  },
+  "eof": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "EOFError",
+    "message": "EOF when reading a line",
+    "file": "main.py",
+    "line": 1,
+    "column": 1,
+    "endLine": 1,
+    "endColumn": 16,
+    "sourceLine": "input(\"Name: \")",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "input(\"Name: \")",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "assertion": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "AssertionError",
+    "message": "x is too small",
+    "file": "main.py",
+    "line": 2,
+    "column": 8,
+    "endLine": 2,
+    "endColumn": 13,
+    "sourceLine": "assert x > 5, 'x is too small'",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "<module>",
+        "code": "assert x > 5, 'x is too small'",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "x",
+        "type": "int",
+        "repr": "3"
+      }
+    ],
+    "locals": [
+      {
+        "name": "x",
+        "type": "int",
+        "repr": "3"
+      }
+    ],
+    "details": {},
+    "python": "fixture"
+  },
+  "keyboard-interrupt": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "KeyboardInterrupt",
+    "message": "",
+    "file": "main.py",
+    "line": 1,
+    "column": 1,
+    "endLine": 1,
+    "endColumn": 24,
+    "sourceLine": "raise KeyboardInterrupt",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "raise KeyboardInterrupt",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "generic": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "RuntimeError",
+    "message": "boom",
+    "file": "main.py",
+    "line": 1,
+    "column": 1,
+    "endLine": 1,
+    "endColumn": 27,
+    "sourceLine": "raise RuntimeError('boom')",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 1,
+        "function": "<module>",
+        "code": "raise RuntimeError('boom')",
+        "isUser": true
+      }
+    ],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  }
+}
