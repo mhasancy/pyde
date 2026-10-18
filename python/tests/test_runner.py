@@ -81,7 +81,7 @@ class DebugRun:
 
     PORT_PREFIX = "@PYDE_DEBUG "
 
-    def __init__(self, source: str, mode: str = "nice"):
+    def __init__(self, source: str, mode: str = "nice", display_name: str | None = None):
         self.dir = tempfile.TemporaryDirectory()
         self.process = None
         self.sock = None
@@ -90,8 +90,10 @@ class DebugRun:
             with open(script, "w", encoding="utf-8") as handle:
                 handle.write(textwrap.dedent(source))
             report = os.path.join(self.dir.name, "report.json")
+            display = ["--display-name", display_name] if display_name else []
             self.process = subprocess.Popen(
-                [sys.executable, "-u", "-X", "utf8", RUNNER, "--report", report, "--debug", mode, "--", script],
+                [sys.executable, "-u", "-X", "utf8", RUNNER, "--report", report, "--debug", mode, *display]
+                + ["--", script],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 cwd=self.dir.name,
@@ -321,6 +323,30 @@ class RuntimeErrorTests(unittest.TestCase):
         result = run('input("Name: ")\n')
         self.assertEqual(result.report["type"], "EOFError")
 
+    def test_crash_in_a_background_thread_is_reported(self):
+        result = run(
+            """\
+            import threading
+            def work():
+                items = [1]
+                print(items[3])
+            worker = threading.Thread(target=work, name="worker")
+            worker.start()
+            worker.join()
+            print("main done")
+            """
+        )
+        self.assertEqual(result.code, 0)  # the main program still finished
+        self.assertIn("main done", result.stdout)
+        self.assertIn("Exception in thread worker", result.stderr)
+        self.assertEqual((result.report["type"], result.report["line"]), ("IndexError", 4))
+        self.assertEqual(result.report["details"]["thread"], "worker")
+
+    def test_sys_exit_in_a_thread_is_not_an_error(self):
+        result = run("import sys, threading\nthreading.Thread(target=sys.exit).start()\n")
+        self.assertIsNone(result.report)
+        self.assertEqual(result.stderr, "")
+
 
 class DebugTests(unittest.TestCase):
     """The stepping debugger behind the Run menu's Debug items.
@@ -395,6 +421,40 @@ class DebugTests(unittest.TestCase):
         with open(os.path.join(session.dir.name, "report.json"), encoding="utf-8") as handle:
             report = json.load(handle)
         self.assertEqual(report["type"], "NameError")
+
+
+    def run_to(self, mode: str, display_name: str | None, target: int) -> None:
+        source = "def double(n):\n    return n * 2\n\na = 1\nb = double(a)\nprint(b)\n"
+        session = DebugRun(source, mode, display_name)
+        self.addCleanup(session.close)
+        self.assertEqual(session.pause()["line"], 1)
+        session.send(action="run_to", line=target)
+        self.assertEqual(session.pause()["line"], target)
+        session.send(action="resume")
+        session.wait()
+        self.assertEqual(session.process.returncode, 0, msg=session.stderr)
+        self.assertIn("2", session.stdout)
+
+    def test_run_to_cursor_in_a_saved_file(self):
+        self.run_to("nice", None, 5)
+
+    def test_run_to_cursor_in_unsaved_code(self):
+        # Unsaved code runs under a bare display name such as "untitled.py".
+        self.run_to("nice", "untitled.py", 5)
+
+    def test_run_to_cursor_inside_a_function_in_fast_mode(self):
+        self.run_to("fast", None, 2)
+
+    def test_debugger_frames_stay_out_of_tracebacks_and_the_stack(self):
+        session = DebugRun("def f():\n    return 1 / 0\n\nf()\n", display_name="untitled.py")
+        self.addCleanup(session.close)
+        first = session.pause()
+        self.assertEqual([frame["function"] for frame in first["frames"]], ["<module>"])
+        session.send(action="resume")
+        session.wait()
+        self.assertEqual(session.process.returncode, 1)
+        self.assertNotIn("bdb.py", session.stderr)
+        self.assertIn('File "untitled.py", line 4', session.stderr)
 
 
 class TraceTests(unittest.TestCase):

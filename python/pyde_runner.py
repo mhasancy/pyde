@@ -33,6 +33,7 @@ import os
 import reprlib
 import socket
 import sys
+import threading
 import tokenize
 import traceback
 import types
@@ -116,6 +117,7 @@ def main(argv: list[str]) -> int:
         write_report(args.report, lambda: syntax_report(exc, display, []))
         return 1
 
+    watch_threads(args.report, display)
     trace = None
     debug = None
     try:
@@ -193,6 +195,30 @@ def write_trace(path: str, trace: "LineTrace") -> None:
     os.replace(tmp, path)
 
 
+def watch_threads(report_path: str, display: str) -> None:
+    """A crash in a background thread does not end the program, and Python's
+    default hook only prints it. Report it too, so the assistant can explain it."""
+
+    def hook(args) -> None:
+        if args.exc_type is SystemExit or args.exc_value is None:
+            return  # sys.exit() in a thread just ends that thread
+        tb = strip_runner_frames(args.exc_traceback)
+        name = args.thread.name if args.thread is not None else None
+        sys.stderr.write(f"Exception in thread {name or '?'}:\n")
+        traceback.print_exception(args.exc_type, args.exc_value, tb)
+        if os.path.exists(report_path):
+            return  # the first crash is the one to explain
+
+        def build() -> dict:
+            report = runtime_report(args.exc_value, tb, display)
+            report["details"]["thread"] = name
+            return report
+
+        write_report(report_path, build)
+
+    threading.excepthook = hook
+
+
 # --------------------------------------------------------------------------- debug
 
 
@@ -249,13 +275,25 @@ class Debugger(bdb.Bdb):
         self.channel = channel
         self.display = display
         self.nice = mode == "nice"  # faster mode skips the insides of functions
+        self.run_to: int | None = None  # "Run to cursor" target; stops even in faster mode
+
+    def canonic(self, filename):
+        # bdb makes names absolute, which turns the display name of unsaved code
+        # ("untitled.py") into a path that exists nowhere, so breakpoints were refused.
+        return filename if filename == self.display else super().canonic(filename)
+
+    def do_clear(self, arg):
+        # bdb calls this to drop a temporary ("Run to cursor") breakpoint once it is hit.
+        self.clear_bpbynumber(arg)
 
     # ---- what the learner sees: file lines only
     def user_line(self, frame):
         if frame.f_code.co_filename != self.display:
             return  # inside a module import or another library: keep tracing, don't stop
-        if not self.nice and frame.f_code.co_name != "<module>":
+        target = self.run_to is not None and frame.f_lineno == self.run_to
+        if not self.nice and frame.f_code.co_name != "<module>" and not target:
             return  # faster mode steps whole functions, not their insides
+        self.run_to = None
         if self.send_pause(frame):
             self.wait(frame)
 
@@ -290,8 +328,8 @@ class Debugger(bdb.Bdb):
             self.set_step()
         elif action == "run_to":
             line = int(command.get("line") or 0)
-            if line > 0:
-                self.set_break(self.display, line, temporary=True)
+            if line > 0 and self.set_break(self.display, line, temporary=True) is None:
+                self.run_to = line
             self.set_continue()
         else:  # resume, stop, anything unknown: run to the end
             self.set_continue()
@@ -301,8 +339,8 @@ class Debugger(bdb.Bdb):
         frames = []
         while frame is not None and len(frames) < MAX_FRAMES:
             filename = frame.f_code.co_filename
-            if os.path.normcase(os.path.abspath(filename)) == RUNNER_FILE:
-                break  # that's us; everything above is bdb and the runner
+            if is_internal(filename):
+                break  # that's bdb or us; everything above is PyDE's own code
             frames.append(
                 {
                     "file": filename,
@@ -605,8 +643,16 @@ def safe_str(exc: BaseException) -> str:
         return f"<{type(exc).__name__}>"
 
 
+BDB_FILE = os.path.normcase(os.path.abspath(bdb.__file__))
+
+
+def is_internal(filename: str) -> bool:
+    """Frames of this runner or of the debugger it wraps the program in."""
+    return os.path.normcase(os.path.abspath(filename)) in (RUNNER_FILE, BDB_FILE)
+
+
 def strip_runner_frames(tb):
-    while tb is not None and os.path.normcase(os.path.abspath(tb.tb_frame.f_code.co_filename)) == RUNNER_FILE:
+    while tb is not None and is_internal(tb.tb_frame.f_code.co_filename):
         tb = tb.tb_next
     return tb
 

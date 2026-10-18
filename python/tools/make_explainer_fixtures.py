@@ -71,6 +71,13 @@ CASES: list[tuple[str, str, str, dict[str, str]]] = [
     ("assertion", "x = 3\nassert x > 5, 'x is too small'\n", "", {}),
     ("keyboard-interrupt", "raise KeyboardInterrupt\n", "", {}),
     ("generic", "raise RuntimeError('boom')\n", "", {}),
+    (
+        "thread-index",
+        "import threading\nnums = [1, 2]\nworker = threading.Thread(target=lambda: nums[5], name='worker')\n"
+        "worker.start()\nworker.join()\n",
+        "",
+        {},
+    ),
 ]
 
 

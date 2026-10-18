@@ -151,9 +151,15 @@ struct RawPackage {
 
 /// `pip list --format json`, without a console window flashing on Windows.
 #[tauri::command]
-pub async fn pip_list(python: Option<String>) -> Result<Vec<PackageInfo>, String> {
+pub async fn pip_list(
+    cache: tauri::State<'_, PythonCache>,
+    python: Option<String>,
+) -> Result<Vec<PackageInfo>, String> {
+    let cache = cache.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let mut command = std::process::Command::new(python.unwrap_or_else(|| "python".into()));
+        // The detected interpreter, like Run; a bare `python` is often missing.
+        let python = cache.resolve(python.as_deref())?;
+        let mut command = std::process::Command::new(python.executable);
         command
             .args([
                 "-m",
