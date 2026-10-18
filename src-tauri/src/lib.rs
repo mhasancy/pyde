@@ -8,6 +8,7 @@ mod files;
 mod process;
 mod python;
 mod runner;
+mod terminal;
 mod utf8;
 
 use tauri::RunEvent;
@@ -21,6 +22,7 @@ pub fn run() {
         .manage(runs.clone())
         .manage(python::PythonCache::default())
         .setup(|app| {
+            runner::sweep_temp_dirs();
             if cfg!(debug_assertions) {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()
@@ -36,8 +38,16 @@ pub fn run() {
             runner::send_input,
             runner::close_input,
             runner::stop_program,
+            runner::debug_command,
+            terminal::run_in_terminal,
+            terminal::open_system_terminal,
+            terminal::pip_change,
+            python::pip_list,
             files::read_text_file,
             files::write_text_file,
+            files::rename_file,
+            files::list_files,
+            files::reveal_app_folder,
             ai::local_model_status,
             ai::local_model_generate,
         ])

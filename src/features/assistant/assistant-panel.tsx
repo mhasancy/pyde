@@ -24,6 +24,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import type { RunState } from "@/features/runner/use-runner";
 import { backend, type LocalModelStatus } from "@/lib/backend";
+import { errorText } from "@/lib/utils";
 import type { ErrorReport, Explanation, ValueInfo } from "./explain";
 import { buildTutorPrompt } from "./local-model";
 
@@ -79,7 +80,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
             loop whose condition never becomes False.
           </Status>
         ) : (
-          <Status icon={<SparklesIcon className="text-primary" />} title="Ready when you are">
+          <Status title="Ready when you are">
             Run your program with <Kbd>F5</Kbd>. If something goes wrong, you'll get a plain-English
             explanation here, with hints to fix it yourself.
           </Status>
@@ -94,13 +95,13 @@ function Status({
   title,
   children,
 }: {
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   title: string;
   children: React.ReactNode;
 }) {
   return (
     <div className="flex gap-3 rounded-xl border bg-card p-4">
-      <div className="mt-0.5 [&_svg]:size-5">{icon}</div>
+      {icon && <div className="mt-0.5 [&_svg]:size-5">{icon}</div>}
       <div className="space-y-1">
         <p className="font-medium">{title}</p>
         <p className="text-sm text-muted-foreground">{children}</p>
@@ -278,7 +279,7 @@ function LocalTutor({
         await backend.localModelGenerate(selected, buildTutorPrompt(code, report, explanation)),
       );
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error));
+      setProblem(errorText(error));
     } finally {
       setAsking(false);
     }

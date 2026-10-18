@@ -8,38 +8,50 @@ export interface OutputSegment {
   text: string;
 }
 
+/** The visible output plus its character count, so appending never re-counts every segment. */
+export interface OutputBuffer {
+  segments: OutputSegment[];
+  total: number;
+}
+
 /** Keep roughly this many characters on screen; older output is dropped. */
 export const MAX_OUTPUT_CHARS = 400_000;
 
+/** Longest text one segment carries; appending then copies at most this much per event. */
+export const MAX_SEGMENT_CHARS = 16_000;
+
+export const EMPTY_OUTPUT: OutputBuffer = { segments: [], total: 0 };
+
 /**
- * Append text, merging with the previous segment when it has the same kind,
- * and drop the oldest text beyond `maxChars`. Returns a new array.
+ * Append text, merging with the previous segment when it has the same kind and still has room,
+ * and drop the oldest text beyond `maxChars`. Returns a new buffer.
  */
 export function appendOutput(
-  segments: readonly OutputSegment[],
+  buffer: OutputBuffer,
   kind: SegmentKind,
   text: string,
   maxChars = MAX_OUTPUT_CHARS,
-): OutputSegment[] {
-  if (!text) return segments as OutputSegment[];
-  const next = segments.slice();
-  const last = next.at(-1);
-  if (last && last.kind === kind) {
-    next[next.length - 1] = { kind, text: last.text + text };
+): OutputBuffer {
+  if (!text) return buffer;
+  const segments = buffer.segments.slice();
+  const last = segments.at(-1);
+  if (last && last.kind === kind && last.text.length + text.length <= MAX_SEGMENT_CHARS) {
+    segments[segments.length - 1] = { kind, text: last.text + text };
   } else {
-    next.push({ kind, text });
+    segments.push({ kind, text });
   }
-  let total = next.reduce((sum, segment) => sum + segment.text.length, 0);
-  while (total > maxChars && next.length > 0) {
-    const first = next[0]!;
+  let total = buffer.total + text.length;
+  let first = 0;
+  while (total > maxChars && first < segments.length) {
+    const head = segments[first]!;
     const excess = total - maxChars;
-    if (first.text.length <= excess) {
-      next.shift();
-      total -= first.text.length;
+    if (head.text.length <= excess) {
+      first += 1;
+      total -= head.text.length;
     } else {
-      next[0] = { kind: first.kind, text: first.text.slice(excess) };
+      segments[first] = { kind: head.kind, text: head.text.slice(excess) };
       total -= excess;
     }
   }
-  return next;
+  return { segments: first ? segments.slice(first) : segments, total };
 }

@@ -21,7 +21,14 @@ export const browserBackend: Backend = {
       });
       onEvent({
         event: "exited",
-        data: { code: null, stopped: false, durationMs: 0, report: null },
+        data: {
+          code: null,
+          stopped: false,
+          durationMs: 0,
+          report: null,
+          variables: null,
+          trace: null,
+        },
       });
     });
     return Promise.resolve(1);
@@ -29,8 +36,16 @@ export const browserBackend: Backend = {
   sendInput: () => Promise.resolve(),
   closeInput: () => Promise.resolve(),
   stop: () => Promise.resolve(),
+  debugCommand: () => Promise.resolve(),
+  runInTerminal: () => Promise.reject(new Error(DESKTOP_ONLY)),
+  pipList: () => Promise.reject(new Error(DESKTOP_ONLY)),
+  pipChange: () => Promise.reject(new Error(DESKTOP_ONLY)),
+  openSystemTerminal: () => Promise.reject(new Error(DESKTOP_ONLY)),
+  revealAppFolder: () => Promise.reject(new Error(DESKTOP_ONLY)),
   readTextFile: () => Promise.reject(new Error(DESKTOP_ONLY)),
   writeTextFile: () => Promise.reject(new Error(DESKTOP_ONLY)),
+  renameFile: () => Promise.reject(new Error(DESKTOP_ONLY)),
+  listFiles: () => Promise.reject(new Error(DESKTOP_ONLY)),
   pickFileToOpen: () => Promise.reject(new Error(DESKTOP_ONLY)),
   pickFileToSave: () => Promise.reject(new Error(DESKTOP_ONLY)),
   confirm: (message) => Promise.resolve(window.confirm(message)),
@@ -39,6 +54,21 @@ export const browserBackend: Backend = {
     return Promise.resolve();
   },
   appVersion: () => Promise.resolve("dev (browser preview)"),
+  setWindowTitle: (title) => {
+    document.title = title;
+    return Promise.resolve();
+  },
+  /** Nothing to close here; the desktop window owns this. */
+  onCloseRequested: () => Promise.resolve(() => {}),
+  minimizeWindow: () => Promise.resolve(),
+  toggleMaximizeWindow: () => Promise.resolve(),
+  /** A browser tab is closed by the browser, not by this button. */
+  closeWindow: () => Promise.resolve(),
+  /** A browser tab has no window to maximize, so it always reports "not maximized". */
+  onWindowResized: (handler) => {
+    handler(false);
+    return Promise.resolve(() => {});
+  },
   localModelStatus: () => Promise.resolve({ available: false, models: [], error: DESKTOP_ONLY }),
   localModelGenerate: () => Promise.reject(new Error(DESKTOP_ONLY)),
 };

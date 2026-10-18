@@ -28,21 +28,103 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 
 ## Phase 1: MVP polish (next up)
 
+- [x] About dialog: drop the "Made by" heading and the job title, link to mahadi.net
+- [x] Thonny-style tab strip above the editor showing the open file's name and a close button
 - [ ] Interactive Python shell (REPL) tab next to Output, sharing the same backend process model
+- [x] Nice fixes from the repo audit: one shared `errorText(error)` helper replaces the nine
+      copies (2 local helper dups + 7 inline), the packages dialog fetches `pip list` in one
+      place, the `name = value` chip is one shared component (debug bar + bird's-eye trace), and
+      the temp-dir sweep also removes very old folder whose pid was reused by a live process.
+      Still skipped on purpose — output repaint cap: the buffer already merges each stream into
+      one growing text node per event and caps at 400k characters, so each paint touches a
+      handful of DOM nodes; add rAF coalescing in `use-runner` only if jank is ever observed.
+- [x] Should fixes from the repo audit: Stop tells the UI when the kill itself failed (no more
+      silent busy forever) and no longer holds the run-table lock during it; a debugger announce
+      split inside the `@PYDE…` prefix can no longer leak to the Shell (bytes held until the
+      first newline, unit-tested at every cut); the Files view caps its listing at 500 rows.
+- [x] Must fix from the repo audit: give `detect_python`'s probe and `pip list` a hard deadline
+      (`bounded_output` in process.rs, stdlib poll + kill) so a broken PATH entry or a hung pip
+      can no longer freeze the first Run or the package dialog forever.
+- [x] Tools + Help menus (Thonny-parity, checked against thonny/thonny source): Tools — Manage
+      packages… (pip list + search filter; Install/Uninstall run pip in its own terminal window,
+      package names validated on both sides); Open system shell… (its own console window);
+      Open PyDE program folder… (reveal the install folder); Preferences… (theme + font size).
+      Help — Help contents (local beginner help dialog, nothing leaves the computer), Version
+      history (repository releases page), Report problems (existing bug report dialog), About
+      (existing). Skipped honestly like the Pygame items: Manage plug-ins (PyDE has no plug-in
+      system) and Open data folder (PyDE settings live in the browser's localStorage for now).
+- [x] Run menu, all of it: Configure interpreter… dialog; Run (F5); Debug current script nicer
+      (Ctrl+F5, steps into calls) and faster (Shift+F5, module lines only) — stdlib `bdb` in the
+      runner, pause events + step commands over a localhost socket, current-line highlight, locals
+      in Variables; Bird's eye trace run (records names/values per line, view in the dock);
+      Step over/into/out (F6/F7/F8), Resume, Run to cursor (Ctrl+F8); Stop/Interrupt (Ctrl+F2);
+      Send EOF (closes stdin); Run in terminal (Ctrl+T, new console). Python Tutor visualizer asks
+      for the learner's code over the internet, so it gets a plain-English no-upload notice
+      instead: privacy rule. Thonny's Pygame-only items are skipped (no Pygame here).
+- [x] Thonny's View views all, in a tabs dock on the right where Assistant used to be: Files
+      (folder browser, new `list_files` Rust command), Outline (clickable def/class tree of the open
+      file), TODO (TODO/FIXME lines of all open files), Notes (a `<file>.pyde-notes` sidecar),
+      Exception (last error's frames, jumpable), Stack (calls on the crash trace), Variables (top
+      level values of the last run — runner reports globals at exit, new `--globals` file +
+      `exited.variables` event field), Heap (same values, full detail), Object inspector (selected
+      variable detail), Program arguments (passed to `sys.argv` through the run request), Plotter
+      (sparklines of numeric values across runs). Shell = the Output panel; Help opens the About
+      dialog. Run request gains `args?: string[]`.
+- [x] View menu: the Thonny View items PyDE can honor — the two panel checkboxes everywhere, plus
+      Increase font size (Ctrl++), Decrease font size (Ctrl+-), Focus editor (Alt+E), Focus shell
+      (Alt+S). Shell labels the Output panel here.
+- [x] Edit menu: undo/redo, clipboard cut/copy/paste, select all, indent/dedent/replace-tabs, comment
+      toggles (Ctrl+3, Alt+3/4), Go to line (Ctrl+G), auto-complete + parameter info, Find & Replace
+      (Ctrl+F), Clear shell (Ctrl+L). Bound on the editor too, not only from the menu.
+- [x] Menu bar (File Edit View Run Tools Help) above the toolbar, matching Thonny's rows. File this
+      task: every Thonny File item works — New, Open…, Recent files ▸ (auto-recorded), Close,
+      Close all, Save, Save All files, Save as…, Save copy…, Move / rename…, Print…, Exit —
+      plus the Ctrl+W / Ctrl+Shift+W / Ctrl+Alt+S / Ctrl+P shortcuts. The other menu labels are
+      placeholders until their tasks land.
+- [x] View menu: close/reopen the Output ("Shell") and Assistant panels, like Thonny's View items.
+      Panels hide/show in place; Output reopens by itself when a program runs.
 - [ ] Settings dialog: Python interpreter path, editor font size, tab size, local model
       (`src/lib/settings.ts` already stores `pythonPath` and `localModel`; only the UI is missing)
-- [ ] Persist settings with `@tauri-apps/plugin-store` instead of `localStorage`
-- [ ] Multiple editor tabs + "unsaved changes" prompt on window close (`onCloseRequested`)
+- [x] New bug button in the toolbar (bug icon, left of the About/info button): opens a small dialog where
+      the learner types the problem, then opens a pre-filled issue on github.com/mhasancy/pyde; the
+      learner pastes a screenshot there (GitHub accepts paste). Nothing leaves the app except this text.
+- [x] Multiple editor tabs: New file opens another tab, tabs switch and close one by one
+- [x] Window title shows the open file's name; the full path appears only in the status bar, and the
+      toolbar keeps no copy of it (the tab already shows the name)
+- [x] "Unsaved changes" prompt on window close (`onCloseRequested`): Save / Don't save / Cancel
+- [x] Clicking anywhere in the Output panel puts the caret back in the running program's answer line
+      (clicking used to blur the hidden input, so learners could get stuck without a way to type)
+- [x] Keep open files and unsaved code after an unexpected close (session restored on the next start)
+- [x] Toolbar: every icon reads the same height (lucide glyphs have different built-in padding)
+- [x] Toolbar: theme and About icons sit next to Run instead of the far right
+- [x] Window chrome: hide the OS title bar, drag the window from the toolbar, and draw
+      minimize / maximize-restore / close at its right end
+- [x] Window controls ride the menu-bar row's right end (top-right corner, Windows-style), leaving
+      no dead strip between Help and the buttons; the menu row's empty part drags like the toolbar
 - [ ] Recent files list
 - [ ] Bundle a standalone CPython (python-build-standalone via `uv`) so no install is needed
 - [ ] Pre-warm the next Python process while idle, so Run starts instantly
 - [ ] Virtualize the output view for very large outputs
 - [ ] Support `\r` (carriage return) progress output in the Output panel (overwrite the line)
-- [ ] Inline input in the output panel (type where the prompt is, like Thonny) instead of a separate box
+- [x] Inline input in the output panel (type where the prompt is, like Thonny) instead of a separate box
 - [ ] Hide the window until the first paint (`visible: false` + show) so Latte users don't see a dark flash
+- [x] Tab inserts 4 spaces at the cursor instead of indenting the whole line
+      (`src/features/editor/tab.ts`; block indenting still happens when lines are selected)
 - [ ] More error rules (see `docs/ERROR_EXPLAINER.md` → "Wanted rules")
 - [ ] Explain exceptions raised in background threads (`threading.excepthook` in the runner)
 - [ ] Verify release builds on real Windows, macOS and Linux machines
+- [x] Runner hardening: a second Run in the same tick is ignored instead of leaving an invisible
+      orphan process (`use-runner.ts` busy ref)
+- [x] Runner hardening: after a hard crash, leftover Python and `pyde-*` temp folders are cleaned up
+      (Windows job object, Linux `PR_SET_PDEATHSIG`, sweep at startup)
+- [x] Runner: the output buffer tracks its own size and splits long segments, so one event never
+      copies the whole tail (`output-buffer.ts`)
+- [x] Runner: unsaved code over 5 MB is refused before it is written to disk (`runner.rs` `prepare`)
+- [x] Tests: the runner event decisions and the close-guard answer tree moved to pure functions with
+      table tests (the ordering paths had none)
+- [x] Editor tabs: arrow keys move between tabs, the close button shows only on the selected tab
+- [x] Editor tabs: an arrow-key switch keeps focus in the strip; a mouse click still hands it to the
+      editor (`code-editor.tsx` no longer steals it)
 
 ## Phase 2: Learning tools
 

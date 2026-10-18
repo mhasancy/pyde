@@ -1,6 +1,10 @@
 //! Small cross-platform helpers for child processes.
 
-use std::process::Command;
+use std::io::Read;
+use std::process::{Command, Output, Stdio};
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
 
 /// Stop Windows from flashing a console window for every Python process.
 pub fn hide_console(command: &mut Command) {
@@ -25,12 +29,136 @@ pub fn new_process_group(command: &mut Command) {
     let _ = command;
 }
 
-/// Kill a process and its children. Errors are ignored: the process may already be gone.
-pub fn kill_tree(pid: u32) {
+/// Ask the OS to kill the child if PyDE dies without a chance to clean up (crash, Task
+/// Manager, power loss). Linux only; on Windows `attach_to_parent_job` does this job.
+/// Best effort: where the OS has no hook, nothing happens.
+pub fn die_with_parent(command: &mut Command) {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::process::CommandExt;
+        let parent = std::process::id();
+        // SAFETY: `prctl`, `getppid` and `_exit` are async-signal-safe and touch no memory,
+        // which is all a `pre_exec` closure is allowed to call.
+        unsafe {
+            command.pre_exec(move || {
+                libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL);
+                if libc::getppid() as u32 != parent {
+                    // PyDE died between spawn and here; the signal would never come.
+                    libc::_exit(1);
+                }
+                Ok(())
+            });
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = command;
+}
+
+/// Windows: every child joins one job object with `KILL_ON_JOB_CLOSE`. When PyDE dies, the
+/// OS closes the job handle and kills whatever is still running. The handle is held for the
+/// life of the app; nested jobs (e.g. inside CI) may refuse the assignment, which is fine.
+pub fn attach_to_parent_job(pid: u32) {
+    #[cfg(windows)]
+    {
+        use std::ffi::c_void;
+        use std::ptr;
+        use std::sync::OnceLock;
+        use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+        use windows_sys::Win32::System::JobObjects::{
+            AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+            SetInformationJobObject,
+        };
+        use windows_sys::Win32::System::Threading::{
+            OpenProcess, PROCESS_SET_QUOTA, PROCESS_TERMINATE,
+        };
+
+        struct Job(HANDLE);
+        // SAFETY: a job HANDLE is a plain kernel handle, safe to share across threads.
+        unsafe impl Send for Job {}
+        unsafe impl Sync for Job {}
+
+        static JOB: OnceLock<Option<Job>> = OnceLock::new();
+        let job = JOB.get_or_init(|| unsafe {
+            let handle = CreateJobObjectW(ptr::null(), ptr::null());
+            if handle.is_null() {
+                return None;
+            }
+            let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            let size = u32::try_from(std::mem::size_of_val(&info)).unwrap_or(0);
+            if SetInformationJobObject(
+                handle,
+                JobObjectExtendedLimitInformation,
+                ptr::from_ref(&info).cast::<c_void>(),
+                size,
+            ) == 0
+            {
+                CloseHandle(handle);
+                return None;
+            }
+            Some(Job(handle))
+        });
+        let Some(job) = job else { return };
+        // SAFETY: standard kernel calls on the process id we just spawned.
+        unsafe {
+            let process = OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, 0, pid);
+            if process.is_null() {
+                return;
+            }
+            AssignProcessToJobObject(job.0, process);
+            CloseHandle(process);
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = pid;
+}
+
+/// Whether a process id belongs to a live process; used to spot stale temp folders.
+pub fn process_alive(pid: u32) -> bool {
     #[cfg(unix)]
     {
         let Ok(pid) = libc::pid_t::try_from(pid) else {
-            return;
+            return false;
+        };
+        // SAFETY: signal 0 never reaches the target; it only reports whether it exists.
+        unsafe {
+            libc::kill(pid, 0) == 0
+                || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+        }
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::{
+            CloseHandle, ERROR_ACCESS_DENIED, GetLastError, STILL_ACTIVE,
+        };
+        use windows_sys::Win32::System::Threading::{
+            GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+        };
+        // SAFETY: standard kernel calls; a dead pid fails, a live one opens or denies access.
+        unsafe {
+            let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if process.is_null() {
+                return GetLastError() == ERROR_ACCESS_DENIED;
+            }
+            // A terminated process can still be openable (Task Manager, crash reporter).
+            let mut code = 0u32;
+            let alive = GetExitCodeProcess(process, &mut code) != 0 && code == STILL_ACTIVE as u32;
+            CloseHandle(process);
+            alive
+        }
+    }
+}
+
+/// Kill a process and its children. Ok when nothing is left alive, Err when the
+/// kill did not take (the UI can then tell the learner). `process_alive` is the
+/// truth, not the killer's exit codes; the retry covers the beat between the
+/// kill and our own `wait()` reaping a Unix child.
+pub fn kill_tree(pid: u32) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        let Ok(pid) = libc::pid_t::try_from(pid) else {
+            return Ok(()); // a pid this large cannot be running
         };
         // SAFETY: `kill` has no memory-safety preconditions. A negative pid targets the
         // process group created by `new_process_group`.
@@ -43,6 +171,122 @@ pub fn kill_tree(pid: u32) {
         let mut command = Command::new("taskkill");
         command.args(["/PID", &pid.to_string(), "/T", "/F"]);
         hide_console(&mut command);
-        let _ = command.output();
+        let _ = command.output(); // taskkill's text is noise; the check below is the truth
+    }
+    if process_alive(pid) {
+        thread::sleep(Duration::from_millis(100));
+        if process_alive(pid) {
+            return Err(
+                "The stop did not fully work — the program is still running. Try again; \
+                 it ends for sure when PyDE closes."
+                    .to_string(),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// One output pipe read on its own thread, so `bounded_output` can enforce its
+/// deadline even when the child writes more than the pipe buffer holds. Sends
+/// the collected bytes tagged with its stream at end-of-stream.
+fn drain_pipe(
+    pipe: impl Read + Send + 'static,
+    is_stdout: bool,
+    sender: mpsc::Sender<(bool, Vec<u8>)>,
+) {
+    thread::spawn(move || {
+        let mut pipe = pipe;
+        let mut bytes = Vec::new();
+        let _ = pipe.read_to_end(&mut bytes);
+        let _ = sender.send((is_stdout, bytes));
+    });
+}
+
+/// `Command::output()`, but the wait has a deadline. Some interpreters on a
+/// broken PATH, or a hung pip, never exit; without this, PyDE would freeze
+/// forever instead of showing an error. The timeout error text starts with
+/// "gave up", which the callers branch on.
+pub fn bounded_output(command: &mut Command, limit: Duration) -> Result<Output, String> {
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = command.spawn().map_err(|error| error.to_string())?;
+    let (sender, answers) = mpsc::channel::<(bool, Vec<u8>)>();
+    drain_pipe(
+        child.stdout.take().expect("stdout piped"),
+        true,
+        sender.clone(),
+    );
+    drain_pipe(child.stderr.take().expect("stderr piped"), false, sender);
+
+    let started = Instant::now();
+    loop {
+        match child.try_wait().map_err(|error| error.to_string())? {
+            Some(status) => {
+                // The child is gone, so the pipes run dry; collect what they carry.
+                let mut stdout = Vec::new();
+                let mut stderr = Vec::new();
+                for _ in 0..2 {
+                    if let Ok((is_stdout, bytes)) = answers.recv_timeout(Duration::from_secs(1)) {
+                        if is_stdout {
+                            stdout = bytes;
+                        } else {
+                            stderr = bytes;
+                        }
+                    }
+                }
+                return Ok(Output {
+                    status,
+                    stdout,
+                    stderr,
+                });
+            }
+            None if started.elapsed() < limit => thread::sleep(Duration::from_millis(20)),
+            None => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!(
+                    "gave up after {} s without an answer",
+                    limit.as_secs()
+                ));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Same convention as the runner tests: leave quietly on machines without Python.
+    fn python() -> Option<String> {
+        crate::python::find_python(None)
+            .ok()
+            .map(|info| info.executable)
+    }
+
+    #[test]
+    fn collects_output_and_kills_hangs() {
+        let Some(python) = python() else { return };
+
+        // A chatty child must not wedge on a full pipe while we wait for it.
+        let mut command = Command::new(&python);
+        command.args(["-c", "print('x' * 200_000)"]);
+        let output = bounded_output(&mut command, Duration::from_secs(30)).unwrap();
+        assert!(output.status.success());
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout).trim().len(),
+            200_000
+        );
+        assert!(output.stderr.is_empty());
+
+        // A child that never ends is killed under the deadline.
+        let mut command = Command::new(&python);
+        command.args(["-c", "import time; time.sleep(60)"]);
+        let started = Instant::now();
+        let problem = bounded_output(&mut command, Duration::from_millis(300)).unwrap_err();
+        assert!(problem.starts_with("gave up"), "{problem}");
+        assert!(started.elapsed() < Duration::from_secs(10));
     }
 }

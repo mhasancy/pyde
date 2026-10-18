@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -14,14 +15,30 @@ RUNNER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))
 
 
 class RunResult:
-    def __init__(self, completed: subprocess.CompletedProcess, report: dict | None):
+    def __init__(
+        self,
+        completed: subprocess.CompletedProcess,
+        report: dict | None,
+        variables: list | None,
+        trace: dict | None,
+    ):
         self.code = completed.returncode
         self.stdout = completed.stdout
         self.stderr = completed.stderr
         self.report = report
+        self.variables = variables
+        self.trace = trace
 
 
-def run(source: str, stdin: str = "", display_name: str | None = None, files: dict[str, str] | None = None) -> RunResult:
+def run(
+    source: str,
+    stdin: str = "",
+    display_name: str | None = None,
+    files: dict[str, str] | None = None,
+    script_args: list[str] | None = None,
+    with_globals: bool = False,
+    trace: bool = False,
+) -> RunResult:
     with tempfile.TemporaryDirectory() as workdir:
         script = os.path.join(workdir, "main.py")
         with open(script, "w", encoding="utf-8") as handle:
@@ -31,20 +48,108 @@ def run(source: str, stdin: str = "", display_name: str | None = None, files: di
                 handle.write(content)
         report_path = os.path.join(workdir, "report.json")
         command = [sys.executable, "-u", "-X", "utf8", RUNNER, "--report", report_path]
+        variables_path = None
+        if with_globals:
+            variables_path = os.path.join(workdir, "variables.json")
+            command += ["--globals", variables_path]
+        trace_path = None
+        if trace:
+            trace_path = os.path.join(workdir, "trace.json")
+            command += ["--trace", trace_path]
         if display_name:
             command += ["--display-name", display_name]
-        command += ["--", script]
+        command += ["--", script, *(script_args or [])]
         env = dict(os.environ, PYTHONIOENCODING="utf-8")
         completed = subprocess.run(
             command, input=stdin.encode("utf-8"), capture_output=True, cwd=workdir, env=env, timeout=30
         )
         completed.stdout = completed.stdout.decode("utf-8")
         completed.stderr = completed.stderr.decode("utf-8")
-        report = None
-        if os.path.exists(report_path):
-            with open(report_path, encoding="utf-8") as handle:
-                report = json.load(handle)
-        return RunResult(completed, report)
+
+        def read_json(path: str | None) -> dict | None:
+            if path is None or not os.path.exists(path):
+                return None
+            with open(path, encoding="utf-8") as handle:
+                return json.load(handle)
+
+        variables = read_json(variables_path)
+        return RunResult(completed, read_json(report_path), variables and variables["variables"], read_json(trace_path))
+
+
+class DebugRun:
+    """Spawns the runner with --debug and drives its socket, like the desktop does."""
+
+    PORT_PREFIX = "@PYDE_DEBUG "
+
+    def __init__(self, source: str, mode: str = "nice"):
+        self.dir = tempfile.TemporaryDirectory()
+        self.process = None
+        self.sock = None
+        try:
+            script = os.path.join(self.dir.name, "main.py")
+            with open(script, "w", encoding="utf-8") as handle:
+                handle.write(textwrap.dedent(source))
+            report = os.path.join(self.dir.name, "report.json")
+            self.process = subprocess.Popen(
+                [sys.executable, "-u", "-X", "utf8", RUNNER, "--report", report, "--debug", mode, "--", script],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                cwd=self.dir.name,
+                env=dict(os.environ, PYTHONIOENCODING="utf-8"),
+            )
+            first = (self.process.stdout.readline() or "").decode("utf-8")
+            if not first.startswith(self.PORT_PREFIX):
+                raise AssertionError(f"runner never announced a debug port, printed: {first!r}")
+            port = int(first[len(self.PORT_PREFIX) :].strip())
+            self.sock = socket.create_connection(("127.0.0.1", port), timeout=10)
+            self.sock.settimeout(10)
+            self.file = self.sock.makefile("r", encoding="utf-8", newline="\n")
+        except BaseException:
+            self.close()
+            raise
+
+    def __enter__(self) -> "DebugRun":
+        return self
+
+    def __exit__(self, *exc_info) -> None:
+        self.close()
+
+    def pause(self) -> dict:
+        return json.loads(self.file.readline())
+
+    def send(self, **command) -> None:
+        self.sock.sendall((json.dumps(command) + "\n").encode("utf-8"))
+
+    def close(self) -> None:
+        """Ends the session: socket closed, process finished, output gathered."""
+        if getattr(self, "_done", False):
+            return
+        self._done = True
+        # file first: the socket fd stays open as long as the file object holds it
+        if getattr(self, "file", None) is not None:
+            try:
+                self.file.close()
+            except OSError:
+                pass
+        if self.sock is not None:
+            try:
+                self.sock.close()
+            except OSError:
+                pass
+        self.wait()
+        self.dir.cleanup()
+
+    def wait(self, timeout: int = 30) -> None:
+        """Waits for the runner to finish and gathers its output, without cleanup."""
+        if self.process is None:
+            return
+        try:
+            outs = self.process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            outs = self.process.communicate()
+        self.stdout = outs[0].decode("utf-8")
+        self.stderr = outs[1].decode("utf-8")
 
 
 class SuccessTests(unittest.TestCase):
@@ -70,6 +175,39 @@ class SuccessTests(unittest.TestCase):
     def test_dunder_main_guard_runs(self):
         result = run('if __name__ == "__main__":\n    print("main")\n')
         self.assertEqual(result.stdout, "main\n")
+
+    def test_program_arguments_reach_sys_argv(self):
+        result = run('import sys\nprint(sys.argv[1:])\n', script_args=["-n", "5", "quiet"])
+        self.assertEqual(result.stdout, "['-n', '5', 'quiet']\n")
+
+    def test_globals_snapshot_lists_top_level_values(self):
+        result = run("count = 3\nteam = ['Ada', 'Alan']\nprint('ok')\n", with_globals=True)
+        self.assertEqual(result.code, 0)
+        names = [item["name"] for item in result.variables]
+        self.assertEqual(
+            names,
+            next(
+                names
+                for names in [
+                    ["count", "team"],
+                    ["team", "count"],
+                ]  # dict order is the learner's; either way both names appear
+            ),
+        )
+        count = next(item for item in result.variables if item["name"] == "count")
+        self.assertEqual((count["type"], count["repr"]), ("int", "3"))
+        team = next(item for item in result.variables if item["name"] == "team")
+        self.assertEqual(team["length"], 2)
+
+    def test_globals_snapshot_also_after_a_crash(self):
+        result = run("answer = 42\npritn(answer)\n", with_globals=True)
+        self.assertEqual(result.code, 1)
+        names = [item["name"] for item in result.variables]
+        self.assertIn("answer", names)
+
+    def test_globals_snapshot_omitted_without_the_flag(self):
+        result = run("count = 3\nprint('ok')\n")
+        self.assertIsNone(result.variables)
 
 
 class SyntaxErrorTests(unittest.TestCase):
@@ -182,6 +320,102 @@ class RuntimeErrorTests(unittest.TestCase):
     def test_eof_error_when_no_input(self):
         result = run('input("Name: ")\n')
         self.assertEqual(result.report["type"], "EOFError")
+
+
+class DebugTests(unittest.TestCase):
+    """The stepping debugger behind the Run menu's Debug items.
+
+    Commands mean: over = the next line, into = enter what this line calls,
+    out = finish the current function, resume = run to the end.
+    """
+
+    def drive(self, source: str, actions: list[str], mode: str = "nice") -> tuple[list[dict], DebugRun]:
+        session = DebugRun(source, mode)
+        self.addCleanup(session.close)
+        pauses = []
+        for action in actions:
+            pause = session.pause()
+            pauses.append({"line": pause["line"], "payload": pause})
+            session.send(action=action)
+        return pauses, session
+
+    def test_steps_to_every_module_line(self):
+        pauses, session = self.drive("a = 1\nb = 2\nprint(a + b)\n", ["over", "over", "over"])
+        self.assertEqual([p["line"] for p in pauses], [1, 2, 3])
+        session.close()
+        self.assertEqual(session.process.returncode, 0, msg=session.stderr)
+
+    def test_into_enters_the_function(self):
+        session = DebugRun("def double(n):\n    return n * 2\n\ntotal = double(2)\nprint(total)\n")
+        self.addCleanup(session.close)
+        self.assertEqual(session.pause()["line"], 1)
+        session.send(action="into")
+        self.assertEqual(session.pause()["line"], 4)
+        session.send(action="into")
+        inner = session.pause()
+        self.assertEqual(inner["line"], 2)
+        self.assertEqual(inner["frames"][0]["function"], "double")
+        session.send(action="out")
+        self.assertEqual(session.pause()["line"], 5)
+        session.close()
+        self.assertEqual(session.process.returncode, 0)
+        self.assertIn("4", session.stdout)
+
+    def test_fast_mode_never_pauses_inside_functions(self):
+        source = "def double(n):\n    return n * 2\n\ntotal = double(2)\nprint(total)\n"
+        pauses, session = self.drive(source, ["over", "over", "over"], mode="fast")
+        self.assertEqual([p["line"] for p in pauses], [1, 4, 5])
+        session.close()
+        self.assertEqual(session.process.returncode, 0)
+
+    def test_pause_reports_layout_and_values(self):
+        session = DebugRun("x = 1\ny = x + 1\nprint(y)\n")
+        self.addCleanup(session.close)
+        first = session.pause()
+        names = [v["name"] for v in first["locals"]]
+        self.assertEqual([first["line"], names], [1, []])
+        self.assertEqual(first["values"], [])
+        self.assertEqual(first["frames"][0]["function"], "<module>")
+        self.assertTrue(first["frames"][0]["isUser"])
+        session.send(action="over")
+        second = session.pause()
+        self.assertEqual(second["line"], 2)
+        x = next(v for v in second["locals"] if v["name"] == "x")
+        self.assertEqual((x["type"], x["repr"]), ("int", "1"))
+        self.assertNotIn("y", [v["name"] for v in second["locals"]])
+        self.assertEqual({v["name"] for v in second["values"]}, {"x"})
+
+    def test_crash_while_debugging_still_writes_the_report(self):
+        session = DebugRun("answer = 42\npritn\n")
+        self.addCleanup(session.close)
+        self.assertEqual(session.pause()["line"], 1)
+        session.send(action="resume")
+        session.wait()
+        self.assertEqual(session.process.returncode, 1, msg=session.stderr)
+        with open(os.path.join(session.dir.name, "report.json"), encoding="utf-8") as handle:
+            report = json.load(handle)
+        self.assertEqual(report["type"], "NameError")
+
+
+class TraceTests(unittest.TestCase):
+    def test_records_names_and_values_of_executed_lines(self):
+        result = run("x = 1\ny = x + 1\nprint(y)\n", trace=True)
+        records = result.trace["lines"]
+        self.assertEqual([r["line"] for r in records], [1, 2, 3])
+        by_line = {r["line"]: {v["name"]: v["repr"] for v in r["values"]} for r in records}
+        self.assertEqual(by_line[1], {"x": "1"})
+        self.assertEqual(by_line[2], {"x": "1", "y": "2"})
+        self.assertEqual(by_line[3], {"y": "2"})
+
+    def test_no_trace_file_without_the_flag(self):
+        result = run("x = 1\n")
+        self.assertIsNone(result.trace)
+
+    def test_skipped_marker_when_records_run_out(self):
+        source = "".join(f"x = {i}\n" for i in range(700))
+        result = run(source, trace=True)
+        self.assertEqual(len(result.trace["lines"]), 500)
+        self.assertTrue(result.trace["skipped"])
 
 
 if __name__ == "__main__":

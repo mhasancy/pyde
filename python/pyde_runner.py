@@ -21,6 +21,7 @@ Rules for this file:
 from __future__ import annotations
 
 import argparse
+import bdb
 import builtins
 import collections
 import difflib
@@ -30,6 +31,7 @@ import keyword
 import linecache
 import os
 import reprlib
+import socket
 import sys
 import tokenize
 import traceback
@@ -41,6 +43,11 @@ MAX_VALUES = 12
 MAX_LOCALS = 30
 MAX_FRAMES = 30
 MAX_KEYS = 10
+# How many executed lines the birdseye-style trace keeps (about 60 KB of JSON).
+TRACE_LINES = 500
+# How long the desktop has to connect to the debugger socket.
+DEBUG_TIMEOUT = 30
+DEBUG_PORT_PREFIX = "@PYDE_DEBUG "
 
 RUNNER_FILE = os.path.normcase(os.path.abspath(__file__))
 
@@ -65,6 +72,9 @@ _SKIP_TYPES = (
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="pyde_runner", add_help=False)
     parser.add_argument("--report", required=True)
+    parser.add_argument("--globals", default=None)
+    parser.add_argument("--trace", default=None)
+    parser.add_argument("--debug", choices=["nice", "fast"], default=None)
     parser.add_argument("--display-name", default=None)
     parser.add_argument("script")
     parser.add_argument("script_args", nargs=argparse.REMAINDER)
@@ -106,15 +116,41 @@ def main(argv: list[str]) -> int:
         write_report(args.report, lambda: syntax_report(exc, display, []))
         return 1
 
+    trace = None
+    debug = None
     try:
-        exec(code, module.__dict__)
-    except SystemExit:
-        raise
+        if args.debug:
+            debug = attach_debugger(args.debug)
+            if debug is not None:
+                debug.exec_module(code, module.__dict__)
+            else:
+                # No way to talk to the desktop: run everything at once instead of hanging.
+                sys.stderr.write("[PyDE] Debug session could not start; running without pause points.\n")
+                exec(code, module.__dict__)
+        else:
+            if args.trace:
+                trace = LineTrace(display)
+                sys.settrace(trace.hook)
+            exec(code, module.__dict__)
+    except (SystemExit, bdb.BdbQuit) as exc:
+        if isinstance(exc, SystemExit):
+            raise
+        # The debugger ended on purpose (PyDE went away); that is not a crash.
+        return 0
     except BaseException as exc:  # learner code may raise anything, even KeyboardInterrupt
         tb = strip_runner_frames(exc.__traceback__)
         traceback.print_exception(type(exc), exc, tb)
         write_report(args.report, lambda: runtime_report(exc, tb, display))
         return 1
+    finally:
+        # In every exit path (normal, SystemExit, crash) the names the program
+        # created are what the Variables view shows.
+        if args.globals:
+            write_globals(args.globals, module.__dict__)
+        if args.trace and trace is not None:
+            write_trace(args.trace, trace)
+        if debug is not None:
+            debug.close()
     return 0
 
 
@@ -130,6 +166,221 @@ def write_report(path: str, build) -> None:
     with open(tmp, "w", encoding="utf-8") as handle:
         json.dump(report, handle, ensure_ascii=False)
     os.replace(tmp, path)
+
+
+def write_globals(path: str, namespace: dict) -> None:
+    """The name/value desk after the program ends, for the Variables view."""
+    try:
+        variables = snapshot(namespace, is_module=True)
+    except Exception:
+        return  # a broken snapshot must never stop the program from finishing
+    if not variables:
+        return
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="utf-8") as handle:
+        json.dump({"version": REPORT_VERSION, "variables": variables}, handle, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def write_trace(path: str, trace: "LineTrace") -> None:
+    try:
+        payload = {"version": REPORT_VERSION, "lines": trace.records, "skipped": trace.skipped}
+    except Exception:
+        return  # a broken trace must never stop the program from finishing
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+# --------------------------------------------------------------------------- debug
+
+
+class DebugChannel:
+    """Carries debugger stop reports and step commands between the runner and
+    the desktop over a localhost socket, so the learner's own stdin/stdout stay
+    free for the running program."""
+
+    def __init__(self):
+        server = socket.socket()
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+        print(DEBUG_PORT_PREFIX + str(server.getsockname()[1]), flush=True)
+        server.settimeout(DEBUG_TIMEOUT)
+        conn, _ = server.accept()
+        server.close()
+        self.conn = conn
+        self.reader = conn.makefile("r", encoding="utf-8", newline="\n")
+
+    def send(self, payload: dict) -> bool:
+        """False means the desktop is gone; the caller then stops pausing."""
+        try:
+            self.conn.sendall((json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8"))
+            return True
+        except OSError:
+            return False
+
+    def recv(self) -> dict | None:
+        try:
+            line = self.reader.readline()
+        except OSError:
+            return None
+        if not line:
+            return None
+        try:
+            message = json.loads(line)
+        except ValueError:
+            return None
+        return message if isinstance(message, dict) else None
+
+    def close(self) -> None:
+        try:
+            self.conn.close()
+        except OSError:
+            pass
+
+
+class Debugger(bdb.Bdb):
+    """Steps a learner program: every executed line of their file is one stop,
+    with the stack and the names the desktop needs to show."""
+
+    def __init__(self, channel: DebugChannel, display: str, mode: str):
+        super().__init__()
+        self.channel = channel
+        self.display = display
+        self.nice = mode == "nice"  # faster mode skips the insides of functions
+
+    # ---- what the learner sees: file lines only
+    def user_line(self, frame):
+        if frame.f_code.co_filename != self.display:
+            return  # inside a module import or another library: keep tracing, don't stop
+        if not self.nice and frame.f_code.co_name != "<module>":
+            return  # faster mode steps whole functions, not their insides
+        if self.send_pause(frame):
+            self.wait(frame)
+
+    def send_pause(self, frame) -> bool:
+        payload = {
+            "kind": "paused",
+            "line": frame.f_lineno,
+            "frames": self.frame_stack(frame),
+            "locals": snapshot(frame.f_locals, is_module=frame.f_code.co_name == "<module>"),
+            "values": (
+                line_values(frame, linecache.getline(self.display, frame.f_lineno))
+                if self.nice
+                else []
+            ),
+        }
+        return self.channel.send(payload)
+
+    def wait(self, frame) -> bool:
+        """Read one command and continue; nothing else to do at this stop."""
+        command = self.channel.recv()
+        if command is None:
+            # The desktop is gone (window closed, crash). Detach and let the
+            # program finish on its own instead of killing it.
+            self.set_continue()
+            return True
+        action = str(command.get("action", ""))
+        if action == "over":
+            self.set_next(frame)
+        elif action == "out":
+            self.set_return(frame)
+        elif action == "into":
+            self.set_step()
+        elif action == "run_to":
+            line = int(command.get("line") or 0)
+            if line > 0:
+                self.set_break(self.display, line, temporary=True)
+            self.set_continue()
+        else:  # resume, stop, anything unknown: run to the end
+            self.set_continue()
+        return True
+
+    def frame_stack(self, frame) -> list[dict]:
+        frames = []
+        while frame is not None and len(frames) < MAX_FRAMES:
+            filename = frame.f_code.co_filename
+            if os.path.normcase(os.path.abspath(filename)) == RUNNER_FILE:
+                break  # that's us; everything above is bdb and the runner
+            frames.append(
+                {
+                    "file": filename,
+                    "line": frame.f_lineno,
+                    "function": frame.f_code.co_name,
+                    "code": linecache.getline(filename, frame.f_lineno).strip() or None,
+                    "isUser": filename == self.display,
+                }
+            )
+            frame = frame.f_back
+        return frames
+
+    # Program running under stepping must never pause on returns/exceptions by itself.
+    def user_return(self, frame, return_value):
+        pass
+
+    def user_exception(self, frame, exception_info):
+        pass
+
+    def exec_module(self, code, module_globals) -> None:
+        """Run the learner's code object with stepping, keeping its real file name."""
+        self.run(code, module_globals)
+
+    def close(self) -> None:
+        self.channel.close()
+
+
+def attach_debugger(mode: str) -> Debugger | None:
+    """Open the control channel and wrap it in a Debugger; None when the desktop
+    could not be reached."""
+    try:
+        return Debugger(DebugChannel(), sys.argv[0], mode)
+    except (OSError, socket.timeout):
+        return None
+
+
+# --------------------------------------------------------------------------- trace
+
+
+class LineTrace:
+    """Birds-eye-style helper: records the values each executed line leaves
+    behind, without pausing anything. The values are captured when the program
+    moves on, so ``x = 1`` shows ``x = 1`` and not the empty before-state."""
+
+    def __init__(self, display: str):
+        self.display = display
+        self.records: list[dict] = []
+        self.skipped = False
+        self.pending: tuple[int, str] | None = None  # line the program is currently finishing
+
+    def hook(self, frame, event, arg):
+        if event == "call":
+            return self.line if frame.f_code.co_filename == self.display else None
+        return self.line
+
+    def line(self, frame, event, arg):
+        if frame.f_code.co_filename != self.display:
+            return self.line  # inside an imported module or library call
+        if event == "return":
+            self.flush(frame)
+            return self.line
+        if event != "line":
+            return self.line
+        if len(self.records) >= TRACE_LINES:
+            self.skipped = True
+            return None  # stop tracing from here on: protect the desktop's memory
+        self.flush(frame)
+        self.pending = (frame.f_lineno, linecache.getline(self.display, frame.f_lineno))
+        return self.line
+
+    def flush(self, frame) -> None:
+        line_no, source = self.pending or (None, None)
+        self.pending = None
+        if line_no is None:
+            return
+        values = line_values(frame, source)
+        if values and len(self.records) < TRACE_LINES:
+            self.records.append({"line": line_no, "values": values})
 
 
 def base_report(kind: str, exc: BaseException, display: str) -> dict:

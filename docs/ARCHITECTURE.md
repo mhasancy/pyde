@@ -25,13 +25,16 @@
 ## What happens when the learner presses Run
 
 1. `App.tsx` builds a `RunRequest`. A saved file is saved first and run from its own folder, like Thonny
-   does. An unsaved document is sent as `code` with the display name `untitled.py`.
+   does. An unsaved document is sent as `code` with the display name `untitled.py`; code over 5 MB is
+   refused before anything is written, like opening a file.
 2. `desktopBackend.run` opens a Tauri `Channel` and invokes `run_program`.
 3. `run_program` (Rust, on a blocking thread):
    - resolves Python through `PythonCache` (probed once, then cached);
    - `prepare` creates a per-run temp folder (`<tmp>/pyde-<version>-<pid>/run-<id>/`) and writes unsaved code there;
    - spawns Python with the embedded runner script. The child gets its own process group (Unix) or a
-     hidden console (Windows), so `kill_tree` can stop it and anything it started;
+     hidden console (Windows), so `kill_tree` can stop it and anything it started; it also dies with
+     PyDE itself (Windows job object, Linux `PR_SET_PDEATHSIG`), and stale `pyde-*` folders are
+     swept at startup;
    - starts two reader threads (stdout/stderr) feeding a forwarder thread that batches output roughly
      every 16 ms, up to 64 KB per event, and stops forwarding after 4 MB (the pipes keep draining so
      the program never blocks);
@@ -92,8 +95,7 @@ full solution. Nothing happens until the learner has Ollama installed and presse
 
 ## Known limitations (scaffold)
 
-- One document at a time. No tabs, REPL, debugger or settings dialog yet.
-- `input()` is answered in the input box under the output, not inline.
+- Several files open in tabs, one active at a time. No REPL, debugger or settings dialog yet.
 - Exceptions raised inside a background thread of the learner's program are printed but not explained.
 - If a program leaves a background child process holding the output pipes, the UI waits up to 2 s
   for output before reporting the exit.
