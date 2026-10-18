@@ -41,4 +41,34 @@ describe("appendOutput", () => {
     expect(buffer.segments[1]!.text).toBe("y");
     expect(buffer.total).toBe(MAX_SEGMENT_CHARS + 1);
   });
+
+  it("lets a carriage return overwrite the current line, like a progress bar", () => {
+    let buffer = appendOutput(EMPTY_OUTPUT, "stdout", "Loading\n10%");
+    buffer = appendOutput(buffer, "stdout", "\r50%");
+    buffer = appendOutput(buffer, "stdout", "\r100%\ndone\n");
+    expect(buffer.segments).toEqual([{ kind: "stdout", text: "Loading\n100%\ndone\n" }]);
+    expect(buffer.total).toBe("Loading\n100%\ndone\n".length);
+  });
+
+  it("erases across segments back to the last line break", () => {
+    let buffer = appendOutput(EMPTY_OUTPUT, "stdout", "a\nb");
+    buffer = appendOutput(buffer, "stderr", "c");
+    buffer = appendOutput(buffer, "stdout", "\rd");
+    expect(buffer.segments).toEqual([{ kind: "stdout", text: "a\nd" }]);
+    expect(buffer.total).toBe(3);
+  });
+
+  it("keeps a line whose \\r\\n ending is split over two events", () => {
+    let buffer = appendOutput(EMPTY_OUTPUT, "stdout", "one\r");
+    expect(buffer.carriage).toBe(true);
+    buffer = appendOutput(buffer, "stdout", "\ntwo\r\n");
+    expect(buffer.segments).toEqual([{ kind: "stdout", text: "one\ntwo\n" }]);
+    expect(buffer.carriage).toBe(false);
+  });
+
+  it("leaves carriage returns in typed input and PyDE messages alone", () => {
+    let buffer = appendOutput(EMPTY_OUTPUT, "stdout", "Name? \r");
+    buffer = appendOutput(buffer, "input", "Ada\n");
+    expect(buffer.segments.map((s) => s.text).join("")).toBe("Name? Ada\n");
+  });
 });
