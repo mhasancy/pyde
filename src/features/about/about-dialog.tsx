@@ -2,17 +2,15 @@ import { GlobeIcon, MailIcon, MapPinIcon, ScaleIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "@/components/logo";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
-import { APP, AUTHOR, BUILT_WITH } from "@/config/about";
+import { APP, AUTHOR } from "@/config/about";
 import { backend } from "@/lib/backend";
 
 function GithubIcon(props: { className?: string }) {
@@ -50,7 +48,7 @@ export function AboutDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-sm">
         <DialogHeader className="items-center text-center">
           <Logo className="size-14" />
           <DialogTitle className="text-xl">{APP.name}</DialogTitle>
@@ -60,13 +58,7 @@ export function AboutDialog({
 
         <Separator />
 
-        <section aria-labelledby="about-author" className="space-y-2">
-          <p
-            id="about-author"
-            className="text-xs font-medium tracking-wide text-muted-foreground uppercase"
-          >
-            Made by
-          </p>
+        <section className="space-y-2">
           <div className="flex items-center gap-3">
             <div className="flex size-11 items-center justify-center rounded-full bg-primary/15 font-semibold text-primary">
               {AUTHOR.name
@@ -78,7 +70,6 @@ export function AboutDialog({
             </div>
             <div className="min-w-0">
               <p className="font-medium">{AUTHOR.name}</p>
-              <p className="text-sm text-muted-foreground">{AUTHOR.role}</p>
             </div>
           </div>
           <div className="grid gap-0.5">
@@ -108,19 +99,9 @@ export function AboutDialog({
 
         <Separator />
 
-        <div className="space-y-2 text-sm text-muted-foreground">
-          <p className="flex items-center gap-2">
-            <ScaleIcon className="size-4" /> {APP.license} License · open source
-          </p>
-          <p>Built with {BUILT_WITH.join(", ")}.</p>
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => void backend.openExternal(APP.repository)}>
-            <GithubIcon className="size-4" /> Source code
-          </Button>
-          <Button onClick={() => onOpenChange(false)}>Close</Button>
-        </DialogFooter>
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <ScaleIcon className="size-4" /> {APP.license} License
+        </p>
       </DialogContent>
     </Dialog>
   );

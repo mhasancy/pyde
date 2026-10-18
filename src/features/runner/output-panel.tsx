@@ -1,10 +1,8 @@
-import { CornerDownLeftIcon, EraserIcon, TerminalIcon } from "lucide-react";
+import { EraserIcon, TerminalIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
 import type { OutputSegment, SegmentKind } from "./output-buffer";
 import type { RunState } from "./use-runner";
 
@@ -41,7 +39,7 @@ export function OutputPanel({
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
-  }, [output]);
+  }, [output, line]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") {
@@ -83,14 +81,16 @@ export function OutputPanel({
           const el = event.currentTarget;
           stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
         }}
-        className="min-h-0 flex-1 overflow-auto px-3 py-2"
+        // Clicking anywhere in the output is how the learner gets back to typing.
+        onClick={() => inputRef.current?.focus()}
+        className="min-h-0 flex-1 cursor-text overflow-auto px-3 py-2"
         role="log"
         aria-live="polite"
       >
-        {output.length === 0 ? (
+        {output.length === 0 && !running ? (
           <p className="text-sm text-muted-foreground">
             Press <Kbd>F5</Kbd> or <span className="font-medium text-foreground">Run</span> to start
-            your program. Its output appears here.
+            your program. Its output appears here, and you type your answers right in it.
           </p>
         ) : (
           <pre className="font-mono text-[13px] leading-relaxed break-words whitespace-pre-wrap">
@@ -99,38 +99,23 @@ export function OutputPanel({
                 {segment.text}
               </span>
             ))}
+            {/* Typing happens where the prompt is, like in Thonny. */}
+            {running && (
+              <input
+                ref={inputRef}
+                value={line}
+                onChange={(event) => setLine(event.target.value)}
+                onKeyDown={onKeyDown}
+                aria-label="Type your answer for the program"
+                title="Type your answer, then press Enter"
+                spellCheck={false}
+                autoComplete="off"
+                style={{ width: `${Math.max(1, line.length + 1)}ch` }}
+                className="max-w-full border-0 bg-transparent p-0 align-baseline font-mono text-[13px] leading-relaxed font-semibold text-ctp-green caret-primary outline-none"
+              />
+            )}
           </pre>
         )}
-      </div>
-
-      <div className="flex shrink-0 items-center gap-2 border-t px-3 py-2">
-        <Input
-          ref={inputRef}
-          value={running ? line : ""}
-          onChange={(event) => setLine(event.target.value)}
-          onKeyDown={onKeyDown}
-          disabled={!running}
-          placeholder={
-            running
-              ? "Type input for your program and press Enter"
-              : "Input is available while a program runs"
-          }
-          aria-label="Program input"
-          className={cn("h-8 font-mono text-[13px]", running && "border-primary/40")}
-          spellCheck={false}
-          autoComplete="off"
-        />
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={!running}
-          onClick={() => {
-            onSendLine(line);
-            setLine("");
-          }}
-        >
-          <CornerDownLeftIcon /> Send
-        </Button>
       </div>
     </section>
   );

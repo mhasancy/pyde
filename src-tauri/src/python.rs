@@ -7,13 +7,19 @@
 use std::path::Path;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use serde::Serialize;
 
-use crate::process::hide_console;
+use crate::process::{bounded_output, hide_console};
 
 const MIN_VERSION: (u32, u32) = (3, 10);
 const PROBE: &str = "import sys; print(sys.executable); print('%d.%d.%d' % sys.version_info[:3])";
+
+/// A broken PATH entry or a stuck wrapper must not freeze the first Run forever.
+const PROBE_DEADLINE: Duration = Duration::from_secs(10);
+/// Big pip installs can take a while, but an answer should still come.
+const PIP_DEADLINE: Duration = Duration::from_secs(60);
 
 pub const NOT_FOUND: &str = "Python 3.10 or newer was not found. Install it from https://www.python.org/downloads/ \
 (on Windows tick \"Add python.exe to PATH\"), then restart PyDE.";
@@ -93,7 +99,7 @@ fn probe(command: &[String]) -> Result<PythonInfo, String> {
     let mut cmd = Command::new(program);
     cmd.args(args).args(["-c", PROBE]);
     hide_console(&mut cmd);
-    let output = cmd.output().map_err(|e| e.to_string())?;
+    let output = bounded_output(&mut cmd, PROBE_DEADLINE)?;
     if !output.status.success() {
         return Err(format!("exited with {}", output.status));
     }
@@ -128,6 +134,80 @@ pub async fn detect_python(
     tauri::async_runtime::spawn_blocking(move || cache.resolve(preferred.as_deref()))
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// One installed pip package, as the Tools menu's "Manage packages…" shows it.
+#[derive(serde::Serialize)]
+pub struct PackageInfo {
+    pub name: String,
+    pub version: String,
+}
+
+#[derive(serde::Deserialize)]
+struct RawPackage {
+    name: String,
+    version: String,
+}
+
+/// `pip list --format json`, without a console window flashing on Windows.
+#[tauri::command]
+pub async fn pip_list(python: Option<String>) -> Result<Vec<PackageInfo>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut command = std::process::Command::new(python.unwrap_or_else(|| "python".into()));
+        command
+            .args([
+                "-m",
+                "pip",
+                "list",
+                "--format",
+                "json",
+                "--disable-pip-version-check",
+            ])
+            .env("PYTHONIOENCODING", "utf-8")
+            .env("PYTHONUTF8", "1");
+        crate::process::hide_console(&mut command);
+        let output = bounded_output(&mut command, PIP_DEADLINE).map_err(|error| {
+            if error.starts_with("gave up") {
+                "pip did not answer within 60 s. Try Reload again in a moment, or pick a \
+                 different interpreter under Run > Configure interpreter."
+                    .to_string()
+            } else {
+                "This interpreter could not be started. Check Run > Configure interpreter."
+                    .to_string()
+            }
+        })?;
+        if !output.status.success() {
+            return Err(format!(
+                "pip did not answer.{}",
+                error_tail(&String::from_utf8_lossy(&output.stderr))
+            ));
+        }
+        let raw: Vec<RawPackage> = serde_json::from_slice(&output.stdout)
+            .map_err(|_| "pip's answer was not understandable.".to_string())?;
+        Ok(raw
+            .into_iter()
+            .map(|p| PackageInfo {
+                name: p.name,
+                version: p.version,
+            })
+            .collect())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// The last bit of pip's complaint, since the start is usually boilerplate.
+fn error_tail(text: &str) -> String {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return "\nThe Python did not say why.".to_string();
+    }
+    let start = trimmed
+        .char_indices()
+        .rev()
+        .find(|(index, _)| trimmed.len() - index <= 160)
+        .map_or(0, |(index, _)| index);
+    format!("\n{}", &trimmed[start..])
 }
 
 #[cfg(test)]

@@ -89,8 +89,7 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · adding error expl
 | Stop                        | <kbd>Shift</kbd>+<kbd>F5</kbd> or <kbd>Ctrl</kbd>+<kbd>F2</kbd>                                                    |
 | New / Open / Save / Save as | <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>O</kbd> / <kbd>S</kbd> / <kbd>Shift</kbd>+<kbd>S</kbd> (<kbd>⌘</kbd> on macOS) |
 | Bigger / smaller text       | <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd>                                                        |
-| End input (EOF)             | <kbd>Ctrl</kbd>+<kbd>D</kbd> in an empty input box                                                                 |
-
+| End input (EOF)             | <kbd>Ctrl</kbd>+<kbd>D</kbd> before typing an answer                                                               |
 
 ## License
 

@@ -1,20 +1,17 @@
-import { useCallback, useRef, useState } from "react";
-import type { ErrorReport } from "@/features/assistant/explain";
-import { backend, type RunRequest } from "@/lib/backend";
-import { appendOutput, type OutputSegment, type SegmentKind } from "./output-buffer";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { backend, type DebugEvent, type RunRequest } from "@/lib/backend";
+import { appendOutput, EMPTY_OUTPUT, type OutputBuffer, type SegmentKind } from "./output-buffer";
+import {
+  decideRunEvent,
+  exitedState,
+  isRunLive,
+  type RunOutcome,
+  type RunState,
+} from "./run-events";
+import { errorText } from "@/lib/utils";
 
-export type RunState = "idle" | "starting" | "running" | "finished" | "failed" | "stopped";
-
-export interface RunOutcome {
-  code: number | null;
-  stopped: boolean;
-  durationMs: number;
-  report: ErrorReport | null;
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
+export type { RunOutcome, RunState } from "./run-events";
+export type { DebugEvent } from "@/lib/backend";
 
 function exitSummary({ code, stopped, durationMs }: Omit<RunOutcome, "report">): string {
   if (stopped) return "\n■ Stopped.\n";
@@ -25,51 +22,73 @@ function exitSummary({ code, stopped, durationMs }: Omit<RunOutcome, "report">):
 }
 
 /** Runs one program at a time and collects its output. */
-export function useRunner() {
+export function useRunner({
+  onExit,
+  onPause,
+}: { onExit?: (outcome: RunOutcome) => void; onPause?: (pause: DebugEvent) => void } = {}) {
+  const onExitRef = useRef(onExit);
+  const onPauseRef = useRef(onPause);
+  useEffect(() => {
+    onExitRef.current = onExit;
+    onPauseRef.current = onPause;
+  });
   const [state, setState] = useState<RunState>("idle");
-  const [output, setOutput] = useState<OutputSegment[]>([]);
+  const [buffer, setBuffer] = useState<OutputBuffer>(EMPTY_OUTPUT);
   const [outcome, setOutcome] = useState<RunOutcome | null>(null);
+  const [pause, setPause] = useState<DebugEvent | null>(null);
   const runId = useRef<number | null>(null);
   // Bumped on every start so late events from an earlier run are ignored.
   const generation = useRef(0);
+  // `busy` is React state and lags behind fast key repeats, so a ref blocks a second start
+  // in the same tick, which would spawn a process no one can see or stop.
+  const busyRef = useRef(false);
 
   const append = useCallback((kind: SegmentKind, text: string) => {
-    setOutput((previous) => appendOutput(previous, kind, text));
+    setBuffer((previous) => appendOutput(previous, kind, text));
   }, []);
 
   const start = useCallback(
     async (request: RunRequest) => {
-      if (runId.current !== null) await backend.stop(runId.current).catch(() => undefined);
+      if (busyRef.current) return;
+      busyRef.current = true;
       const current = ++generation.current;
       let exited = false;
       runId.current = null;
-      setOutput([]);
+      setBuffer(EMPTY_OUTPUT);
       setOutcome(null);
+      setPause(null);
       setState("starting");
       try {
         const id = await backend.run(request, (event) => {
-          if (current !== generation.current) return;
-          switch (event.event) {
+          const action = decideRunEvent(current, generation.current, event);
+          switch (action.kind) {
+            case "ignore":
+              return;
             case "started":
-              runId.current = event.data.runId;
+              runId.current = action.runId;
               setState("running");
-              break;
+              return;
             case "output":
-              append(event.data.stream, event.data.text);
-              break;
+              append(action.stream, action.text);
+              return;
+            case "pauses":
+              setPause(action.pause);
+              onPauseRef.current?.(action.pause);
+              return;
             case "exited":
               exited = true;
               runId.current = null;
-              append("system", exitSummary(event.data));
-              setOutcome(event.data);
-              setState(
-                event.data.stopped ? "stopped" : event.data.code === 0 ? "finished" : "failed",
-              );
-              break;
+              busyRef.current = false;
+              setPause(null);
+              append("system", exitSummary(action.outcome));
+              setOutcome(action.outcome);
+              setState(exitedState(action.outcome));
+              onExitRef.current?.(action.outcome);
           }
         });
-        if (current === generation.current && !exited) runId.current = id;
+        if (isRunLive(current, generation.current, exited)) runId.current = id;
       } catch (error) {
+        busyRef.current = false;
         if (current !== generation.current) return;
         append("system", `${errorText(error)}\n`);
         setState("failed");
@@ -82,6 +101,13 @@ export function useRunner() {
     if (runId.current === null) return;
     await backend.stop(runId.current).catch((error) => append("system", `${errorText(error)}\n`));
   }, [append]);
+
+  /** Tell a paused program to continue: "over", "into", "out", "resume" or "run_to". */
+  const debugCommand = useCallback(async (action: string, line?: number) => {
+    if (runId.current === null) return;
+    setPause(null);
+    await backend.debugCommand(runId.current, action, line).catch(() => undefined);
+  }, []);
 
   /** Send one line typed by the learner; it is echoed into the output. */
   const sendLine = useCallback(
@@ -101,8 +127,20 @@ export function useRunner() {
     await backend.closeInput(runId.current).catch(() => undefined);
   }, []);
 
-  const clear = useCallback(() => setOutput([]), []);
+  const clear = useCallback(() => setBuffer(EMPTY_OUTPUT), []);
 
   const busy = state === "starting" || state === "running";
-  return { state, busy, output, outcome, start, stop, sendLine, closeInput, clear };
+  return {
+    state,
+    busy,
+    output: buffer.segments,
+    outcome,
+    pause,
+    start,
+    stop,
+    debugCommand,
+    sendLine,
+    closeInput,
+    clear,
+  };
 }

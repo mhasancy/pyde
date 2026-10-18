@@ -1,15 +1,20 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { backend } from "@/lib/backend";
+import { addRecent, loadRecents } from "@/lib/recents";
+import { errorText } from "@/lib/utils";
+import { nextDocumentId, nextUntitledName } from "./documents";
 import { fileName, withPyExtension } from "./paths";
+import { loadSession, saveSession, type StoredDocument } from "./session";
 
-export interface PyDocument {
-  /** Changes whenever a different file is loaded into the editor. */
+export interface PyDocument extends StoredDocument {
+  /** Changes whenever the file is loaded into the editor; each open tab has its own id. */
   id: number;
-  path: string | null;
-  name: string;
-  text: string;
-  savedText: string;
+}
+
+interface DocumentsState {
+  docs: PyDocument[];
+  activeId: number;
 }
 
 export const STARTER_CODE = `# Welcome to PyDE!
@@ -22,73 +27,235 @@ age = input("How old are you? ")
 print("Next year you will be", int(age) + 1)
 `;
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+function blankDocument(docs: readonly PyDocument[]): PyDocument {
+  return {
+    id: nextDocumentId(docs),
+    path: null,
+    name: nextUntitledName(docs.map((doc) => doc.name)),
+    text: "",
+    savedText: "",
+  };
 }
 
-/** The single open document: new / open / save / save as, with unsaved-change checks. */
-export function useDocument() {
-  const [doc, setDoc] = useState<PyDocument>({
+/** The tabs to open on start: the last session when there is one, otherwise a welcome file. */
+function initialDocuments(): DocumentsState {
+  const session = loadSession();
+  if (session) {
+    // shortcut: the text comes back exactly as it was, so a file changed on disk by another
+    // program is not re-read; read clean files again on start when that limit matters.
+    const docs: PyDocument[] = session.docs.map((doc, index) => ({ ...doc, id: index + 1 }));
+    return { docs, activeId: docs[session.activeIndex]!.id };
+  }
+  const starter: PyDocument = {
     id: 1,
     path: null,
     name: "untitled.py",
     text: STARTER_CODE,
     savedText: STARTER_CODE,
-  });
-  const dirty = doc.text !== doc.savedText;
+  };
+  return { docs: [starter], activeId: starter.id };
+}
 
-  const setText = useCallback((text: string) => setDoc((d) => ({ ...d, text })), []);
+/**
+ * Open files, one tab each: new / open / save / save as / switch / close, with unsaved-change
+ * checks. Every change goes through one updater, so two New clicks in the same batch still get
+ * different names.
+ */
+export function useDocument() {
+  const [state, setState] = useState<DocumentsState>(initialDocuments);
+  const [recents, setRecents] = useState<string[]>(loadRecents);
+  const { docs, activeId } = state;
+  const active = docs.find((doc) => doc.id === activeId) ?? docs[0]!;
+  const dirty = active.text !== active.savedText;
+  /** Every tab with changes that are not on disk yet. */
+  const dirtyDocs = docs.filter((doc) => doc.text !== doc.savedText);
 
-  const confirmDiscard = useCallback(async () => {
-    if (!dirty) return true;
-    return backend.confirm(`"${doc.name}" has unsaved changes. Discard them?`, "Unsaved changes");
-  }, [dirty, doc.name]);
+  const update = useCallback((id: number, patch: Partial<PyDocument>) => {
+    setState((current) => ({
+      ...current,
+      docs: current.docs.map((doc) => (doc.id === id ? { ...doc, ...patch } : doc)),
+    }));
+  }, []);
 
-  const newFile = useCallback(async () => {
-    if (!(await confirmDiscard())) return;
-    setDoc((d) => ({ id: d.id + 1, path: null, name: "untitled.py", text: "", savedText: "" }));
-  }, [confirmDiscard]);
+  // Written after a pause in typing, not on every keystroke.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      saveSession({
+        docs: docs.map(({ path, name, text, savedText }) => ({ path, name, text, savedText })),
+        activeIndex: docs.findIndex((doc) => doc.id === activeId),
+      });
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [docs, activeId]);
+
+  const setText = useCallback((text: string) => update(active.id, { text }), [active.id, update]);
+
+  const remember = useCallback((path: string) => setRecents(addRecent(path)), []);
+
+  /** A new empty tab; the open ones stay open. */
+  const newFile = useCallback(() => {
+    setState((current) => {
+      const doc = blankDocument(current.docs);
+      return { docs: [...current.docs, doc], activeId: doc.id };
+    });
+  }, []);
+
+  /** Read one file on disk into a tab (reusing its tab when already open). */
+  const openPath = useCallback(
+    async (path: string) => {
+      try {
+        const text = await backend.readTextFile(path);
+        setState((current) => {
+          // Already open: show that tab and keep any unsaved edits in it.
+          const open = current.docs.find((doc) => doc.path === path);
+          if (open) return { ...current, activeId: open.id };
+          const doc: PyDocument = {
+            id: nextDocumentId(current.docs),
+            path,
+            name: fileName(path),
+            text,
+            savedText: text,
+          };
+          return { docs: [...current.docs, doc], activeId: doc.id };
+        });
+        remember(path);
+      } catch (error) {
+        toast.error("Could not open the file", { description: errorText(error) });
+      }
+    },
+    [remember],
+  );
 
   const openFile = useCallback(async () => {
-    try {
-      if (!(await confirmDiscard())) return;
-      const path = await backend.pickFileToOpen();
-      if (!path) return;
-      const text = await backend.readTextFile(path);
-      setDoc((d) => ({ id: d.id + 1, path, name: fileName(path), text, savedText: text }));
-    } catch (error) {
-      toast.error("Could not open the file", { description: errorText(error) });
-    }
-  }, [confirmDiscard]);
+    const picked = await backend.pickFileToOpen();
+    if (picked) await openPath(picked);
+  }, [openPath]);
 
-  const saveAs = useCallback(async (): Promise<string | null> => {
+  /** Save one document by id. Asks for a path when it has none, or when `askPath` is set. */
+  const saveDocument = useCallback(
+    async (id: number, askPath = false): Promise<string | null> => {
+      const doc = docs.find((candidate) => candidate.id === id);
+      if (!doc) return null;
+      try {
+        let path = doc.path;
+        if (!path || askPath) {
+          const picked = await backend.pickFileToSave(path ?? doc.name);
+          if (!picked) return null;
+          path = withPyExtension(picked);
+        }
+        const text = doc.text;
+        await backend.writeTextFile(path, text);
+        update(id, { path, name: fileName(path), savedText: text });
+        // A path asked for now ("first save" / "Save as") belongs in Recent files.
+        if (!doc.path || askPath) remember(path);
+        return path;
+      } catch (error) {
+        toast.error("Could not save the file", { description: errorText(error) });
+        return null;
+      }
+    },
+    [docs, remember, update],
+  );
+
+  /** Save the open tab (or ask for a path). Resolves to the saved path, or null. */
+  const save = useCallback(() => saveDocument(active.id), [active.id, saveDocument]);
+
+  /** Save the open tab under a new name. */
+  const saveAs = useCallback(() => saveDocument(active.id, true), [active.id, saveDocument]);
+
+  /** Write the open tab to a new file without changing the tab. */
+  const saveCopy = useCallback(async () => {
     try {
-      const picked = await backend.pickFileToSave(doc.name);
-      if (!picked) return null;
+      const picked = await backend.pickFileToSave(active.name);
+      if (!picked) return;
       const path = withPyExtension(picked);
-      const text = doc.text;
-      await backend.writeTextFile(path, text);
-      setDoc((d) => ({ ...d, path, name: fileName(path), savedText: text }));
-      return path;
+      await backend.writeTextFile(path, active.text);
+      remember(path);
     } catch (error) {
-      toast.error("Could not save the file", { description: errorText(error) });
-      return null;
+      toast.error("Could not save the copy", { description: errorText(error) });
     }
-  }, [doc.name, doc.text]);
+  }, [active.name, active.text, remember]);
 
-  /** Save to the current path (or ask for one). Resolves to the saved path, or null. */
-  const save = useCallback(async (): Promise<string | null> => {
-    if (!doc.path) return saveAs();
+  /** Move a saved file on disk to a new path, keeping this tab on the moved file. */
+  const renameDocument = useCallback(async () => {
+    const doc = docs.find((candidate) => candidate.id === active.id);
+    if (!doc?.path) return;
     try {
-      const text = doc.text;
-      await backend.writeTextFile(doc.path, text);
-      setDoc((d) => ({ ...d, savedText: text }));
-      return doc.path;
+      // The unsaved edits belong to the file, so a rename has to save them first.
+      if (doc.text !== doc.savedText && !(await saveDocument(doc.id))) return;
+      const picked = await backend.pickFileToSave(doc.name);
+      if (!picked) return;
+      const newPath = withPyExtension(picked);
+      await backend.renameFile(doc.path, newPath);
+      update(doc.id, { path: newPath, name: fileName(newPath) });
+      remember(newPath);
     } catch (error) {
-      toast.error("Could not save the file", { description: errorText(error) });
-      return null;
+      toast.error("Could not move the file", { description: errorText(error) });
     }
-  }, [doc.path, doc.text, saveAs]);
+  }, [active.id, docs, remember, saveDocument, update]);
 
-  return { doc, dirty, setText, newFile, openFile, save, saveAs };
+  /** Close one tab, asking first if it has unsaved changes. The last tab is replaced by a new one. */
+  const closeDocument = useCallback(
+    async (id: number) => {
+      const doc = docs.find((candidate) => candidate.id === id);
+      if (!doc) return;
+      if (doc.text !== doc.savedText) {
+        const discard = await backend.confirm(
+          `"${doc.name}" has unsaved changes. Discard them?`,
+          "Unsaved changes",
+        );
+        if (!discard) return;
+      }
+      setState((current) => {
+        const index = current.docs.findIndex((candidate) => candidate.id === id);
+        if (index === -1) return current;
+        const rest = current.docs.filter((candidate) => candidate.id !== id);
+        if (rest.length === 0) {
+          const doc = blankDocument(rest);
+          return { docs: [doc], activeId: doc.id };
+        }
+        const stillActive =
+          current.activeId === id ? rest[Math.min(index, rest.length - 1)]!.id : current.activeId;
+        return { docs: rest, activeId: stillActive };
+      });
+    },
+    [docs],
+  );
+
+  const selectDocument = useCallback((id: number) => {
+    setState((current) => ({ ...current, activeId: id }));
+  }, []);
+
+  /** Close every tab in order, asking per tab with unsaved changes. */
+  const closeAllDocuments = useCallback(async () => {
+    const ids = docs.map((doc) => doc.id);
+    for (const id of ids) await closeDocument(id);
+  }, [closeDocument, docs]);
+
+  /** Write every tab that has changes, one dialog per untitled tab. */
+  const saveAll = useCallback(async () => {
+    for (const doc of dirtyDocs) await saveDocument(doc.id);
+  }, [dirtyDocs, saveDocument]);
+
+  return {
+    docs,
+    activeId,
+    doc: active,
+    dirty,
+    dirtyDocs,
+    recents,
+    setText,
+    newFile,
+    openFile,
+    openPath,
+    save,
+    saveAs,
+    saveCopy,
+    saveAll,
+    saveDocument,
+    renameDocument,
+    closeDocument,
+    closeAllDocuments,
+    selectDocument,
+  };
 }

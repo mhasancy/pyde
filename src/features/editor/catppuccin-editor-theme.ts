@@ -55,6 +55,10 @@ export function catppuccinEditorTheme({ flavor, accent }: ThemeChoice): Extensio
         backgroundColor: `${c("red")}26`,
         boxShadow: `inset 3px 0 0 ${c("red")}`,
       },
+      ".cm-pyde-debug-line": {
+        backgroundColor: `${c("blue")}26`,
+        boxShadow: `inset 3px 0 0 ${c("blue")}`,
+      },
     },
     { dark },
   );

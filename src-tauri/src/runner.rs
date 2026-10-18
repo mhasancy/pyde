@@ -10,7 +10,8 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, BufRead, Read, Write};
+use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -23,7 +24,10 @@ use serde::{Deserialize, Serialize};
 use tauri::Manager;
 use tauri::ipc::Channel;
 
-use crate::process::{hide_console, kill_tree, new_process_group};
+use crate::process::{
+    attach_to_parent_job, die_with_parent, hide_console, kill_tree, new_process_group,
+    process_alive,
+};
 use crate::python::{PythonCache, PythonInfo};
 use crate::utf8::Utf8Decoder;
 
@@ -49,6 +53,10 @@ pub struct RunRequest {
     pub display_name: Option<String>,
     /// Interpreter chosen in settings; `None` means auto-detect.
     pub python: Option<String>,
+    /// Words for the program's `sys.argv` ("Program arguments" in the View menu).
+    pub args: Option<Vec<String>>,
+    /// `nice`/`fast` = step debugger, `trace` = record values per line, `None` = plain run.
+    pub debug: Option<String>,
 }
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,12 +85,20 @@ pub enum RunEvent {
         stream: Stream,
         text: String,
     },
+    /// One debugger stop (or a debugger problem): a JSON payload from the runner.
+    Debug {
+        data: serde_json::Value,
+    },
     Exited {
         code: Option<i32>,
         stopped: bool,
         duration_ms: u64,
         /// Parsed `report.json` from the runner, if the program crashed.
         report: Option<serde_json::Value>,
+        /// Top-level variable values from the runner (`variables.json`), the Variables view's data.
+        variables: Option<serde_json::Value>,
+        /// Per-line recorded values from the runner (`trace.json`), the Bird's eye view's data.
+        trace: Option<serde_json::Value>,
     },
 }
 
@@ -95,7 +111,30 @@ pub struct Prepared {
     pub display_name: String,
     pub cwd: PathBuf,
     pub run_dir: PathBuf,
+    /// Extra words after the script name; the program reads them in `sys.argv[1:]`.
+    pub args: Vec<String>,
+    /// `nice`/`fast`/`trace` when the Run menu asked for the debugger or a trace run.
+    pub debug: Option<String>,
 }
+
+/// What the stdout reader needs to catch the debugger's announce line.
+struct DebugSpawn {
+    runs: Runs,
+    id: RunId,
+    sink: Sink,
+}
+
+enum DebugWatch {
+    /// Waiting for the `@PYDE_DEBUG <port>` line to be complete. Windows pipes
+    /// can split the announce anywhere, even inside the prefix, so the bytes
+    /// that arrived before its newline are held here and never shipped on.
+    Armed { spawn: DebugSpawn, held: String },
+    /// Not a debug run, or the announce is over.
+    Off,
+}
+
+/// The line the runner prints before exec'ing the program in debug mode.
+const DEBUG_PORT_PREFIX: &str = "@PYDE_DEBUG ";
 
 struct ActiveRun {
     pid: u32,
@@ -109,6 +148,8 @@ static NEXT_ID: AtomicU32 = AtomicU32::new(1);
 #[derive(Default)]
 struct RunsInner {
     active: Mutex<HashMap<RunId, ActiveRun>>,
+    /// Write half of the debugger socket per run, when the runner is paused.
+    debug_writes: Mutex<HashMap<RunId, Arc<Mutex<Option<TcpStream>>>>>,
 }
 
 /// All running programs. Cheap to clone; clones share state.
@@ -131,6 +172,8 @@ impl Runs {
     ) -> io::Result<RunId> {
         let runner = runner_script()?;
         let report_path = prepared.run_dir.join("report.json");
+        let variables_path = prepared.run_dir.join("variables.json");
+        let trace_path = prepared.run_dir.join("trace.json");
 
         let mut command = Command::new(&python.executable);
         command
@@ -139,10 +182,25 @@ impl Runs {
             .arg(&runner)
             .arg("--report")
             .arg(&report_path)
+            .arg("--globals")
+            .arg(&variables_path)
             .arg("--display-name")
-            .arg(&prepared.display_name)
+            .arg(&prepared.display_name);
+        match prepared.debug.as_deref() {
+            Some("nice") | Some("fast") => {
+                command
+                    .arg("--debug")
+                    .arg(prepared.debug.as_deref().unwrap_or_default());
+            }
+            Some("trace") => {
+                command.arg("--trace").arg(&trace_path);
+            }
+            _ => {}
+        }
+        command
             .arg("--")
             .arg(&prepared.script)
+            .args(&prepared.args)
             .current_dir(&prepared.cwd)
             .env("PYTHONUNBUFFERED", "1")
             .env("PYTHONIOENCODING", "utf-8")
@@ -151,6 +209,7 @@ impl Runs {
             .stderr(Stdio::piped());
         hide_console(&mut command);
         new_process_group(&mut command);
+        die_with_parent(&mut command);
 
         let started = Instant::now();
         let mut child = match command.spawn() {
@@ -160,6 +219,7 @@ impl Runs {
                 return Err(error);
             }
         };
+        attach_to_parent_job(child.id());
         let stdout = child.stdout.take().expect("stdout is piped");
         let stderr = child.stderr.take().expect("stderr is piped");
         let stdin = Arc::new(Mutex::new(child.stdin.take()));
@@ -180,8 +240,14 @@ impl Runs {
         });
 
         let (tx, rx) = mpsc::channel::<(Stream, String)>();
-        spawn_reader(stdout, Stream::Stdout, tx.clone());
-        spawn_reader(stderr, Stream::Stderr, tx);
+        let watch =
+            matches!(prepared.debug.as_deref(), Some("nice") | Some("fast")).then(|| DebugSpawn {
+                runs: self.clone(),
+                id,
+                sink: sink.clone(),
+            });
+        spawn_reader(stdout, Stream::Stdout, tx.clone(), watch);
+        spawn_reader(stderr, Stream::Stderr, tx, None);
         let forward_sink = sink.clone();
         let forwarder = thread::spawn(move || forward(rx, forward_sink));
 
@@ -189,6 +255,7 @@ impl Runs {
         thread::spawn(move || {
             let code = child.wait().ok().and_then(|status| status.code());
             runs.lock().remove(&id);
+            runs.drop_debug_writer(&id);
             let deadline = Instant::now() + DRAIN_GRACE;
             while !forwarder.is_finished() && Instant::now() < deadline {
                 thread::sleep(Duration::from_millis(10));
@@ -199,12 +266,20 @@ impl Runs {
             let report = fs::read_to_string(&report_path)
                 .ok()
                 .and_then(|text| serde_json::from_str(&text).ok());
+            let variables = fs::read_to_string(&variables_path)
+                .ok()
+                .and_then(|text| serde_json::from_str(&text).ok());
+            let trace = fs::read_to_string(&trace_path)
+                .ok()
+                .and_then(|text| serde_json::from_str(&text).ok());
             let _ = fs::remove_dir_all(&prepared.run_dir);
             sink(RunEvent::Exited {
                 code,
                 stopped: stopped.load(Ordering::SeqCst),
                 duration_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
                 report,
+                variables,
+                trace,
             });
         });
         Ok(id)
@@ -227,20 +302,77 @@ impl Runs {
     }
 
     pub fn stop(&self, id: RunId) -> Result<(), String> {
-        let active = self.lock();
-        let run = active
-            .get(&id)
-            .ok_or("This program has already finished.")?;
-        run.stopped.store(true, Ordering::SeqCst);
-        kill_tree(run.pid);
-        Ok(())
+        // Copy the pid and flag the stop under the lock, then kill outside it:
+        // a slow taskkill must not block input or a second Stop.
+        let pid = {
+            let active = self.lock();
+            let run = active
+                .get(&id)
+                .ok_or("This program has already finished.")?;
+            run.stopped.store(true, Ordering::SeqCst);
+            run.pid
+        };
+        kill_tree(pid)
     }
 
+    /// Kill everything still running; used when the app exits.
     pub fn stop_all(&self) {
         for run in self.lock().values() {
             run.stopped.store(true, Ordering::SeqCst);
-            kill_tree(run.pid);
+            let _ = kill_tree(run.pid);
         }
+    }
+
+    /// Send one step command to the paused program's debugger channel.
+    pub fn send_debug_command(
+        &self,
+        id: RunId,
+        action: &str,
+        line: Option<u64>,
+    ) -> Result<(), String> {
+        let writer = {
+            let writes = self
+                .inner
+                .debug_writes
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            writes.get(&id).cloned().ok_or_else(|| {
+                "The debugger is not waiting at a pause point at the moment.".to_string()
+            })?
+        };
+        let mut pipe = writer.lock().unwrap_or_else(|e| e.into_inner());
+        let stream = pipe
+            .as_mut()
+            .ok_or_else(|| "The debugger is no longer attached.".to_string())?;
+        let payload = match line {
+            Some(line) => serde_json::json!({ "action": action, "line": line }),
+            None => serde_json::json!({ "action": action }),
+        };
+        stream
+            .write_all(payload.to_string().as_bytes())
+            .and_then(|()| stream.write_all(b"\n"))
+            .and_then(|()| stream.flush())
+            .map_err(|_| {
+                *pipe = None;
+                "The debugger went away; the program keeps running without pause points."
+                    .to_string()
+            })
+    }
+
+    fn register_debug_writer(&self, id: RunId, writer: Arc<Mutex<Option<TcpStream>>>) {
+        self.inner
+            .debug_writes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id, writer);
+    }
+
+    fn drop_debug_writer(&self, id: &RunId) {
+        self.inner
+            .debug_writes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(id);
     }
 
     fn stdin_of(&self, id: RunId) -> Result<Arc<Mutex<Option<ChildStdin>>>, String> {
@@ -260,24 +392,111 @@ fn spawn_reader(
     mut pipe: impl Read + Send + 'static,
     stream: Stream,
     tx: mpsc::Sender<(Stream, String)>,
+    debug: Option<DebugSpawn>,
 ) {
     thread::spawn(move || {
         let mut decoder = Utf8Decoder::default();
         let mut buffer = [0u8; READ_CHUNK];
+        let mut watch = match debug {
+            Some(spawn) => DebugWatch::Armed {
+                spawn,
+                held: String::new(),
+            },
+            None => DebugWatch::Off,
+        };
         loop {
             match pipe.read(&mut buffer) {
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
-                    let text = decoder.push(&buffer[..n]);
+                    let mut text = decoder.push(&buffer[..n]);
+                    // The very first stdout line announces the debugger port; keep
+                    // it away from the learner's output, but only once it is
+                    // complete: a split inside `@PYDE…` must not leak or lose it.
+                    match std::mem::replace(&mut watch, DebugWatch::Off) {
+                        DebugWatch::Off => {}
+                        DebugWatch::Armed { spawn, mut held } => {
+                            held.push_str(&text);
+                            match held.find('\n') {
+                                Some(break_at) => {
+                                    let first = &held[..break_at];
+                                    match first
+                                        .strip_prefix(DEBUG_PORT_PREFIX)
+                                        .and_then(|port| port.trim().parse().ok())
+                                    {
+                                        Some(port) => {
+                                            spawn_debug_client(
+                                                &spawn.runs,
+                                                spawn.id,
+                                                &spawn.sink,
+                                                port,
+                                            );
+                                            text = held[break_at + 1..].to_string();
+                                        }
+                                        None => text = held,
+                                    }
+                                }
+                                None => {
+                                    // Line not complete yet; keep holding.
+                                    text = String::new();
+                                    watch = DebugWatch::Armed { spawn, held };
+                                }
+                            }
+                        }
+                    }
                     if !text.is_empty() && tx.send((stream, text)).is_err() {
                         break;
                     }
                 }
             }
         }
-        let rest = decoder.finish();
+        let mut rest = decoder.finish();
+        // A held announce that never saw its newline still belongs on screen.
+        if let DebugWatch::Armed { held, .. } = watch {
+            rest.insert_str(0, &held);
+        }
         if !rest.is_empty() {
             let _ = tx.send((stream, rest));
+        }
+    });
+}
+
+/// Attach to the runner's debugger socket: its stop reports become Debug events,
+/// and the stored write half is how step commands reach the program. The
+/// announce line is caught in [`spawn_reader`] however the pipe splits it.
+fn spawn_debug_client(runs: &Runs, id: RunId, sink: &Sink, port: u16) {
+    let runs = runs.clone();
+    let sink = sink.clone();
+    thread::spawn(move || match TcpStream::connect(("127.0.0.1", port)) {
+        Ok(stream) => {
+            let writer = stream
+                .try_clone()
+                .ok()
+                .map(|w| Arc::new(Mutex::new(Some(w))));
+            if let Some(writer) = &writer {
+                runs.register_debug_writer(id, writer.clone());
+            }
+            let mut reader = io::BufReader::new(stream);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                match reader.read_line(&mut line) {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {
+                        if let Ok(value) = serde_json::from_str::<serde_json::Value>(line.trim()) {
+                            sink(RunEvent::Debug { data: value });
+                        }
+                    }
+                }
+            }
+            runs.drop_debug_writer(&id);
+        }
+        Err(error) => {
+            sink(RunEvent::Debug {
+                data: serde_json::json!({
+                    "kind": "error",
+                    "message": format!("The debugger could not connect ({error}); the program runs without pause points.")
+                }),
+            });
         }
     });
 }
@@ -360,22 +579,80 @@ pub fn cleanup() {
     let _ = fs::remove_dir_all(base_dir());
 }
 
+/// A folder whose pid died gets removed whenever this instance spots it. One
+/// escape: when the pid is alive but the folder is this old, the live process
+/// almost certainly just reused the pid of a crashed instance (pid numbers are
+/// recycled), so sweep it anyway instead of keeping the folder forever.
+/// Unreadable or future dates count as young and are kept — sweep less, not more.
+/// shortcut: a live second PyDE idle longer than this loses its temp files;
+/// `prepare` and `runner_script` re-create everything on the next Run/App start.
+const STALE_AGE: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+
+/// Remove `pyde-<version>-<pid>` folders left behind by instances that died without
+/// cleanup (crash, Task Manager, power loss). A folder from a live process is kept,
+/// so a second PyDE running at the same time is never disturbed.
+pub fn sweep_temp_dirs() {
+    let Ok(entries) = fs::read_dir(std::env::temp_dir()) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some((prefix, pid)) = name.to_str().and_then(|name| name.rsplit_once('-')) else {
+            continue;
+        };
+        if !prefix.starts_with("pyde-") {
+            continue;
+        }
+        let Ok(pid) = pid.parse::<u32>() else {
+            continue;
+        };
+        if pid == std::process::id() {
+            continue; // our own files
+        }
+        let young = entry
+            .metadata()
+            .ok()
+            .and_then(|metadata| metadata.modified().ok())
+            .and_then(|modified| modified.elapsed().ok())
+            .is_none_or(|age| age < STALE_AGE);
+        if process_alive(pid) && young {
+            continue;
+        }
+        let _ = fs::remove_dir_all(entry.path());
+    }
+}
+
 /// Work out what to run and where. Unsaved code is written to a per-run temp folder.
 pub fn prepare(
     id: RunId,
     request: &RunRequest,
     default_cwd: Option<&Path>,
 ) -> io::Result<Prepared> {
+    let path = request.path.as_deref().filter(|p| !p.is_empty());
+    if let Some(path) = path
+        && !Path::new(path).is_file()
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("{path} does not exist"),
+        ));
+    }
+    let code = request.code.as_deref().unwrap_or_default();
+    if path.is_none() && code.len() as u64 > crate::files::MAX_FILE_BYTES {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "This code is larger than 5 MB, which is too big to run in PyDE.",
+        ));
+    }
     let run_dir = base_dir().join(format!("run-{id}"));
     fs::create_dir_all(&run_dir)?;
-    if let Some(path) = request.path.as_deref().filter(|p| !p.is_empty()) {
+    let args = request
+        .args
+        .as_ref()
+        .map(|list| list.iter().filter(|arg| !arg.is_empty()).cloned().collect())
+        .unwrap_or_default();
+    if let Some(path) = path {
         let script = PathBuf::from(path);
-        if !script.is_file() {
-            return Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                format!("{path} does not exist"),
-            ));
-        }
         let cwd = script
             .parent()
             .map(Path::to_path_buf)
@@ -385,6 +662,8 @@ pub fn prepare(
             script,
             cwd,
             run_dir,
+            args,
+            debug: request.debug.clone(),
         });
     }
     let display_name = request
@@ -393,7 +672,7 @@ pub fn prepare(
         .filter(|name| !name.trim().is_empty())
         .unwrap_or_else(|| "untitled.py".into());
     let script = run_dir.join("untitled.py");
-    fs::write(&script, request.code.as_deref().unwrap_or_default())?;
+    fs::write(&script, code)?;
     let cwd = default_cwd
         .filter(|dir| dir.is_dir())
         .map(Path::to_path_buf)
@@ -403,6 +682,8 @@ pub fn prepare(
         display_name,
         cwd,
         run_dir,
+        args,
+        debug: request.debug.clone(),
     })
 }
 
@@ -447,6 +728,24 @@ pub fn stop_program(runs: tauri::State<'_, Runs>, run_id: RunId) -> Result<(), S
     runs.stop(run_id)
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DebugCommand {
+    /// `over`, `into`, `out`, `resume`, `run_to`.
+    pub action: String,
+    /// Target line for `run_to`, otherwise `None`.
+    pub line: Option<u64>,
+}
+
+#[tauri::command]
+pub fn debug_command(
+    runs: tauri::State<'_, Runs>,
+    run_id: RunId,
+    command: DebugCommand,
+) -> Result<(), String> {
+    runs.send_debug_command(run_id, &command.action, command.line)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -482,6 +781,11 @@ mod tests {
 
     /// Start `code` as an unsaved document. Returns `None` when no Python is installed.
     fn start(code: &str) -> Option<(Runs, RunId, Recorder)> {
+        start_with_args(code, &[])
+    }
+
+    /// Start a run in one of the Run menu's debug/trace modes.
+    fn start_debug(code: &str, mode: &str) -> Option<(Runs, RunId, Recorder)> {
         let python = match find_python(None) {
             Ok(python) => python,
             Err(_) => {
@@ -493,6 +797,73 @@ mod tests {
         let id = runs.allocate_id();
         let request = RunRequest {
             code: Some(code.into()),
+            debug: Some(mode.into()),
+            ..Default::default()
+        };
+        let prepared = prepare(id, &request, None).unwrap();
+        let (tx, rx) = mpsc::channel();
+        let sink: Sink = Arc::new(move |event| {
+            let _ = tx.send(event);
+        });
+        runs.start(id, &python, prepared, sink).unwrap();
+        Some((runs, id, Recorder { events: rx }))
+    }
+
+    /// Step the debugger through a run: one command per pause, drain to exit.
+    fn drive_debug(
+        runs: &Runs,
+        id: RunId,
+        recorder: &Recorder,
+        commands: &[&str],
+    ) -> (Vec<(u64, serde_json::Value)>, String, String) {
+        let mut pauses = Vec::new();
+        let mut stdout = String::new();
+        let mut stderr = String::new();
+        let mut next = 0;
+        loop {
+            let event = recorder
+                .events
+                .recv_timeout(Duration::from_secs(60))
+                .expect("debug run timed out");
+            match event {
+                RunEvent::Output {
+                    stream: Stream::Stdout,
+                    text,
+                } => stdout.push_str(&text),
+                RunEvent::Output {
+                    stream: Stream::Stderr,
+                    text,
+                } => stderr.push_str(&text),
+                RunEvent::Debug { data } => {
+                    if let Some(&command) = commands.get(next) {
+                        next += 1;
+                        let line = data["line"].as_u64().expect("pause has a line");
+                        pauses.push((line, data));
+                        runs.send_debug_command(id, command, None)
+                            .unwrap_or_else(|e| panic!("{e}"));
+                    }
+                    // later debug events are detritus; the run ends on its own
+                }
+                RunEvent::Exited { .. } => break,
+                _ => {}
+            }
+        }
+        (pauses, stdout, stderr)
+    }
+
+    fn start_with_args(code: &str, args: &[&str]) -> Option<(Runs, RunId, Recorder)> {
+        let python = match find_python(None) {
+            Ok(python) => python,
+            Err(_) => {
+                eprintln!("skipping: no Python 3.10+ on PATH");
+                return None;
+            }
+        };
+        let runs = Runs::default();
+        let id = runs.allocate_id();
+        let request = RunRequest {
+            code: Some(code.into()),
+            args: Some(args.iter().map(|arg| (*arg).to_string()).collect()),
             ..Default::default()
         };
         let prepared = prepare(id, &request, None).unwrap();
@@ -552,6 +923,40 @@ mod tests {
         assert_eq!(report["type"], "NameError");
         assert_eq!(report["line"], 2);
         assert_eq!(report["details"]["suggestion"], "print");
+    }
+
+    #[test]
+    fn sends_the_final_variables() {
+        let Some((_, _, recorder)) = start("x = 1\nprint(x)\n") else {
+            return;
+        };
+        let (_, _, exited) = recorder.wait_for_exit();
+        let RunEvent::Exited { variables, .. } = exited else {
+            unreachable!()
+        };
+        let variables = variables.expect("variables");
+        let items = variables["variables"].as_array().expect("items");
+        let x = items
+            .iter()
+            .find(|item| item["name"] == "x")
+            .expect("x listed");
+        assert_eq!(x["type"], "int");
+        assert_eq!(x["repr"], "1");
+    }
+
+    #[test]
+    fn program_arguments_reach_sys_argv() {
+        let Some((_, _, recorder)) =
+            start_with_args("import sys\nprint(sys.argv[1:])\n", &["-n", "5"])
+        else {
+            return;
+        };
+        let (stdout, _, exited) = recorder.wait_for_exit();
+        assert_eq!(stdout, "['-n', '5']\n");
+        let RunEvent::Exited { code, .. } = exited else {
+            unreachable!()
+        };
+        assert_eq!(code, Some(0));
     }
 
     #[test]
@@ -617,5 +1022,229 @@ mod tests {
         assert_eq!(prepared.cwd, dir);
         let _ = fs::remove_dir_all(&prepared.run_dir);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn refuses_unsaved_code_over_the_size_limit() {
+        let id = Runs::default().allocate_id();
+        let request = RunRequest {
+            code: Some("x".repeat(crate::files::MAX_FILE_BYTES as usize + 1)),
+            ..Default::default()
+        };
+        let error = prepare(id, &request, None).unwrap_err();
+        assert!(error.to_string().contains("5 MB"));
+        assert!(
+            !base_dir().join(format!("run-{id}")).exists(),
+            "nothing should be written for refused code"
+        );
+    }
+
+    #[test]
+    fn sweep_removes_dead_temp_dirs_only() {
+        // `--list` makes the test binary print its tests and exit, giving us a really dead pid.
+        let mut exited = Command::new(std::env::current_exe().unwrap())
+            .arg("--list")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let dead_pid = exited.id();
+        exited.wait().unwrap();
+        drop(exited); // release the handle so the OS can fully retire the pid
+
+        let temp = std::env::temp_dir();
+        let stale = temp.join(format!("pyde-0.0.0-{dead_pid}"));
+        let live = temp.join(format!("pyde-0.0.0-{}", std::process::id()));
+        let weird = temp.join("pyde-0.0.0-not-a-pid");
+        for dir in [&stale, &live, &weird] {
+            fs::create_dir_all(dir).unwrap();
+        }
+
+        sweep_temp_dirs();
+
+        assert!(
+            !stale.exists(),
+            "a dead instance's folder should be removed"
+        );
+        assert!(live.exists(), "the running instance's folder must stay");
+        assert!(weird.exists(), "unrecognised names must stay");
+        let _ = fs::remove_dir_all(&live);
+        let _ = fs::remove_dir_all(&weird);
+    }
+
+    #[test]
+    fn debug_steps_to_every_module_line() {
+        let Some((runs, id, recorder)) = start_debug("a = 1\nb = 2\nprint(a + b)\n", "nice") else {
+            return;
+        };
+        let (pauses, stdout, stderr) = drive_debug(&runs, id, &recorder, &["over", "over", "over"]);
+        let lines: Vec<u64> = pauses.iter().map(|(line, _)| *line).collect();
+        assert_eq!(lines, [1, 2, 3]);
+        // the announce line never reaches the learner, the program output does
+        assert_eq!(stdout, "3\n");
+        assert!(stderr.is_empty(), "{stderr:?}");
+    }
+
+    #[test]
+    fn debug_into_enters_a_function_and_fast_mode_skips_them() {
+        let source = "def double(n):\n    return n * 2\n\ntotal = double(2)\nprint(total)\n";
+        let Some((runs, id, recorder)) = start_debug(source, "nice") else {
+            return;
+        };
+        let (pauses, stdout, _) =
+            drive_debug(&runs, id, &recorder, &["into", "into", "out", "resume"]);
+        let lines: Vec<u64> = pauses.iter().map(|(line, _)| *line).collect();
+        assert_eq!(lines, [1, 4, 2, 5]);
+        assert_eq!(stdout, "4\n");
+        let (_, data) = &pauses[2];
+        assert_eq!(data["frames"][0]["function"], "double");
+
+        let Some((runs, id, recorder)) = start_debug(source, "fast") else {
+            return;
+        };
+        let (pauses, _, _) = drive_debug(&runs, id, &recorder, &["over", "over", "over"]);
+        let lines: Vec<u64> = pauses.iter().map(|(line, _)| *line).collect();
+        assert_eq!(lines, [1, 4, 5]);
+    }
+
+    #[test]
+    fn debug_pause_carries_locals_and_values() {
+        let Some((runs, id, recorder)) = start_debug("x = 1\ny = x + 1\nprint(y)\n", "nice") else {
+            return;
+        };
+        let (pauses, _, _) = drive_debug(&runs, id, &recorder, &["over", "over", "over"]);
+        let (_, second) = &pauses[1];
+        assert_eq!(second["line"], 2);
+        let names: Vec<&str> = second["locals"]
+            .as_array()
+            .expect("locals")
+            .iter()
+            .map(|item| item["name"].as_str().expect("name"))
+            .collect();
+        assert_eq!(names, ["x"]);
+        assert_eq!(second["values"][0]["repr"], "1");
+    }
+
+    #[test]
+    fn trace_records_values_per_line() {
+        let Some((_, _, recorder)) = start_debug("x = 1\ny = x + 1\nprint(y)\n", "trace") else {
+            return;
+        };
+        let (stdout, _, exited) = recorder.wait_for_exit();
+        assert_eq!(stdout, "2\n");
+        let RunEvent::Exited {
+            code,
+            trace,
+            variables,
+            ..
+        } = exited
+        else {
+            unreachable!()
+        };
+        assert_eq!(code, Some(0));
+        let trace = trace.expect("trace");
+        let lines = trace["lines"].as_array().expect("lines");
+        assert_eq!(lines.len(), 3);
+        let by_line = |line: u64| {
+            lines
+                .iter()
+                .find(|row| row["line"] == line)
+                .and_then(|row| row["values"].as_array())
+                .map(|values| {
+                    values
+                        .iter()
+                        .map(|value| (value["name"].as_str().expect("name"), value["repr"].clone()))
+                        .collect::<Vec<(&str, serde_json::Value)>>()
+                })
+                .expect("line recorded")
+        };
+        assert_eq!(by_line(1), [("x", "1".into())]);
+        assert_eq!(by_line(2), [("y", "2".into()), ("x", "1".into())]);
+        assert_eq!(by_line(3), [("y", "2".into())]);
+        assert!(variables.is_some(), "globals still arrive with trace runs");
+    }
+
+    /// A pipe that hands out its bytes in one bounded read and then the rest,
+    /// so any split the OS pipe could make is replayed exactly.
+    struct SlicedPipe {
+        first: Vec<u8>,
+        rest: Vec<u8>,
+        stage: u8,
+    }
+
+    impl Read for SlicedPipe {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            loop {
+                let chunk = match self.stage {
+                    0 => {
+                        self.stage = 1;
+                        std::mem::take(&mut self.first)
+                    }
+                    1 => {
+                        self.stage = 2;
+                        std::mem::take(&mut self.rest)
+                    }
+                    _ => return Ok(0),
+                };
+                if chunk.is_empty() {
+                    continue; // an empty side is not end-of-stream
+                }
+                buf[..chunk.len()].copy_from_slice(&chunk);
+                return Ok(chunk.len());
+            }
+        }
+    }
+
+    #[test]
+    fn announce_survives_a_split_anywhere() {
+        let announce = format!("{DEBUG_PORT_PREFIX}0\n"); // port 0: connect is refused
+        let program = "the program's line\n";
+        let runs = Runs::default();
+        let client_tries = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        for cut in 0..=announce.len() {
+            let tries = Arc::clone(&client_tries);
+            let sink: Sink = Arc::new(move |_| {
+                tries.fetch_add(1, Ordering::SeqCst);
+            });
+            let (tx, rx) = mpsc::channel();
+            spawn_reader(
+                SlicedPipe {
+                    first: announce.as_bytes()[..cut].to_vec(),
+                    rest: announce.as_bytes()[cut..]
+                        .iter()
+                        .chain(program.as_bytes())
+                        .copied()
+                        .collect(),
+                    stage: 0,
+                },
+                Stream::Stdout,
+                tx,
+                Some(DebugSpawn {
+                    runs: runs.clone(),
+                    id: runs.allocate_id(),
+                    sink,
+                }),
+            );
+            let mut shipped = String::new();
+            loop {
+                match rx.recv_timeout(Duration::from_secs(2)) {
+                    Ok((_, text)) => shipped.push_str(&text),
+                    Err(RecvTimeoutError::Timeout) => panic!("reader hung after cut {cut}"),
+                    Err(RecvTimeoutError::Disconnected) => break,
+                }
+            }
+            assert_eq!(shipped, program, "announce leaked at cut {cut}");
+            // The connect attempt (to refused port 0) reached the sink.
+            for _ in 0..50 {
+                if client_tries.load(Ordering::SeqCst) > cut {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(20));
+            }
+            assert!(
+                client_tries.load(Ordering::SeqCst) > cut,
+                "no connect attempt after cut {cut}"
+            );
+        }
     }
 }

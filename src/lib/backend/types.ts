@@ -1,11 +1,36 @@
-import type { ErrorReport } from "@/features/assistant/explain/types";
+import type { ErrorReport, FrameInfo, ValueInfo } from "@/features/assistant/explain/types";
 
 export type StreamName = "stdout" | "stderr" | "system";
+
+/** How the Run menu wants the program traced: stepping, module lines only, or a value log. */
+export type DebugMode = "nice" | "fast" | "trace";
+
+/** One debugger stop, sent while the runner waits at a pause point.
+ *  Mirrors the payloads of `Debugger` in python/pyde_runner.py. */
+export type DebugEvent =
+  | {
+      kind: "paused";
+      /** 1-based line the program is waiting on. */
+      line: number;
+      /** Innermost first; `isUser` marks frames from the learner's file. */
+      frames: FrameInfo[];
+      locals: ValueInfo[];
+      /** Values of the names on the current line. */
+      values: ValueInfo[];
+    }
+  | { kind: "error"; message: string };
+
+/** One recorded line of the Bird's eye trace (`trace.json`). */
+export interface TraceLine {
+  line: number;
+  values: ValueInfo[];
+}
 
 /** Events streamed while a program runs. Mirrors `RunEvent` in src-tauri/src/runner.rs. */
 export type RunEvent =
   | { event: "started"; data: { runId: number; python: string; cwd: string } }
   | { event: "output"; data: { stream: StreamName; text: string } }
+  | { event: "debug"; data: DebugEvent }
   | {
       event: "exited";
       data: {
@@ -13,6 +38,10 @@ export type RunEvent =
         stopped: boolean;
         durationMs: number;
         report: ErrorReport | null;
+        /** Top-level values from the runner's `variables.json`, for the Variables view. */
+        variables: { variables: ValueInfo[] } | null;
+        /** Per-line value log from the runner's `trace.json`, for the Bird's eye view. */
+        trace: { lines: TraceLine[]; skipped: boolean } | null;
       };
     };
 
@@ -25,6 +54,16 @@ export interface RunRequest {
   displayName?: string;
   /** Interpreter path from settings; omit to auto-detect. */
   python?: string | null;
+  /** Words for the program's `sys.argv` ("Program arguments"). */
+  args?: string[] | null;
+  /** `nice`/`fast` step in the debugger, `trace` records a value log, omit for a plain run. */
+  debug?: DebugMode | null;
+}
+
+/** One entry of the Files view. */
+export interface FileEntry {
+  name: string;
+  isDir: boolean;
 }
 
 export interface PythonInfo {
@@ -38,6 +77,12 @@ export interface LocalModelStatus {
   error: string | null;
 }
 
+/** One installed pip package, for the Tools menu's "Manage packages…". */
+export interface PackageInfo {
+  name: string;
+  version: string;
+}
+
 /** Everything the UI needs from the desktop side. */
 export interface Backend {
   readonly kind: "desktop" | "browser";
@@ -47,8 +92,24 @@ export interface Backend {
   sendInput(runId: number, text: string): Promise<void>;
   closeInput(runId: number): Promise<void>;
   stop(runId: number): Promise<void>;
+  /** Tells the paused program to continue: "over", "into", "out", "resume" or a line for "run_to". */
+  debugCommand(runId: number, action: string, line?: number): Promise<void>;
+  /** Runs a saved file in its own terminal window, outside PyDE. */
+  runInTerminal(script: string, python?: string | null): Promise<void>;
+  /** Installed pip packages of the interpreter (Tools > Manage packages…). */
+  pipList(python?: string | null): Promise<PackageInfo[]>;
+  /** Installs or uninstalls a package with pip, in its own terminal window. */
+  pipChange(action: "install" | "uninstall", pkg: string, python?: string | null): Promise<void>;
+  /** Opens the operating system's shell in a terminal window (Tools > Open system shell…). */
+  openSystemTerminal(): Promise<void>;
+  /** Shows the folder PyDE is installed in (Tools > Open PyDE program folder…). */
+  revealAppFolder(): Promise<void>;
   readTextFile(path: string): Promise<string>;
   writeTextFile(path: string, contents: string): Promise<void>;
+  /** Moves a saved file to a new path ("Move / rename…"). */
+  renameFile(path: string, newPath: string): Promise<void>;
+  /** The entries of a folder, folders first (Files view). */
+  listFiles(dir: string): Promise<FileEntry[]>;
   /** Native "Open" dialog. Resolves null when cancelled. */
   pickFileToOpen(): Promise<string | null>;
   /** Native "Save as" dialog. Resolves null when cancelled. */
@@ -57,6 +118,23 @@ export interface Backend {
   confirm(message: string, title: string): Promise<boolean>;
   openExternal(url: string): Promise<void>;
   appVersion(): Promise<string>;
+  /** Title of the OS window, e.g. "PyDE - hello.py". The full path is shown in the status bar. */
+  setWindowTitle(title: string): Promise<void>;
+  /**
+   * Runs when the learner clicks the window's close button. Resolves true to let the window
+   * close, false to keep it open. The resolved function stops listening.
+   */
+  onCloseRequested(handler: () => Promise<boolean>): Promise<() => void>;
+  /** Title-bar controls, drawn by the UI because the window has no OS decorations. */
+  minimizeWindow(): Promise<void>;
+  toggleMaximizeWindow(): Promise<void>;
+  /** Asks to close, so the unsaved-changes guard still runs. */
+  closeWindow(): Promise<void>;
+  /**
+   * Reports whether the window is maximized now and on every later resize.
+   * The resolved function stops listening.
+   */
+  onWindowResized(handler: (maximized: boolean) => void): Promise<() => void>;
   localModelStatus(): Promise<LocalModelStatus>;
   localModelGenerate(model: string, prompt: string): Promise<string>;
 }
