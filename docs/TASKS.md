@@ -191,3 +191,58 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [ ] Code signing / notarization for Windows and macOS installers
 - [ ] Auto-update (`@tauri-apps/plugin-updater`)
 - [ ] Translations of explanations (e.g. Bangla)
+
+## Repository knowledge map
+
+- [x] Detect supported files and build the repository knowledge graph.
+- [x] Check graph integrity and export the interactive map and report (integrity limits recorded).
+
+## Complete code review, October 19, 2026
+
+- [x] Review tests and implementation across frontend, Rust backend, Python runner, and configuration.
+- [x] Run available quality checks and verify actionable findings.
+- [x] Report prioritized findings and verification limits.
+
+## Review fixes and verification, October 19, 2026
+
+- [x] Fix Python preview side effects and per-frame trace recording with regression tests.
+- [x] Fix blocking stdin, output flush timing, pip errors, and local-only tutor requests with tests.
+- [x] Fix document IDs, Save As ownership, Shell Stop, navigation, and note draft retention.
+- [x] Run quality gates and dependency vulnerability scans.
+- [x] Exercise the Windows desktop and assess Linux/macOS verification availability (Windows smoke and Linux Python passed; full Linux/macOS desktop checks unavailable locally).
+
+## Main branch review team, October 19, 2026
+
+- [x] Verify the remote main revision and prepare an isolated review snapshot (ec6334e).
+- [x] Run the eleven focused reviewers against the same main revision.
+- [x] Run available checks and reproduce actionable findings (all standard Windows gates passed; focused checks reproduced document, debugger, save-link, tutor-proxy, and Linux process-lifetime failures).
+- [x] Deduplicate and report prioritized findings with verification limits (20 findings; report saved separately from the source tree).
+
+## Fix all main review findings, October 19, 2026
+
+- [x] 1. Fix debugger event serialization and test the IPC contract.
+- [x] 2. Verify local tutor endpoints, proxy bypass, redirects, and explicit model selection.
+- [x] 3. Save through an exclusively created temporary file and test linked-path protection.
+- [x] 4. Verify input, EOF, and Stop run outside the UI thread.
+- [x] 5. Keep Linux Python children alive until the app exits, including warm runners.
+- [x] 6. Verify Shell interruption targets the active process.
+- [x] 7. Verify fresh editor identities when the final tab closes.
+- [x] 8. Verify note drafts survive file and view navigation.
+- [x] 9. Verify debugger previews cannot execute learner-defined methods.
+- [x] 10. Keep fallback error reports complete and safe for the UI.
+- [x] 11. Verify Save As, Save Copy, and rename destination ownership.
+- [x] 12. Fix folder entry serialization and test the IPC contract.
+- [x] 13. Use private, uniquely created instance directories on Unix.
+- [x] 14. Verify output flushes on a deadline during continuous output.
+- [x] 15. Verify trace records use the originating frame.
+- [x] 16. Verify document and runtime view navigation.
+- [x] 17. Verify readable pip failures, including Unicode text.
+- [x] 18. Fail Rust integration tests when Python discovery is broken in CI.
+- [x] 19. Honor the macOS modifier for the Debug shortcut.
+- [x] 20. Route package confirmation through the backend interface.
+- [x] Run all required quality gates and regenerate error-report fixtures.
+- [~] Exercise the desktop workflows in Latte and Mocha; record platform limits (current Run/input passed in an isolated profile; remaining manual checks blocked by the desktop helper after recovery failed).
+- [x] Rerun relevant focused reviewers and address remaining findings.
+- [x] Reject Ollama cloud aliases before sending prompts, prevent metaclass preview side effects, and reap discarded warm processes.
+- [x] Commit the completed fixes on the branch and open pull request #4.
+- [x] Confirm the hosted Linux, Windows, and macOS checks pass (all 10 CI jobs passed).

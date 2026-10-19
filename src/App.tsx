@@ -25,7 +25,7 @@ import { ExceptionView } from "@/features/views/exception-view";
 import { FilesView } from "@/features/views/files-view";
 import { InspectorView } from "@/features/views/inspector-view";
 import { ArgsView } from "@/features/views/args-view";
-import { NoteView } from "@/features/views/note-view";
+import { NoteView, type NoteDraft } from "@/features/views/note-view";
 import { PlotView, type RunHistory } from "@/features/views/plot-view";
 import { OutlineView, TodoView, TreeView } from "@/features/views/list-views";
 import { StackView } from "@/features/views/stack-view";
@@ -74,6 +74,8 @@ export default function App() {
   const shell = useRunner();
   const shellInputRef = useRef<HTMLInputElement>(null);
   const [bottomTab, setBottomTab] = useState<"output" | "shell">("output");
+  const activeRunner = bottomTab === "shell" ? shell : runner;
+  const [notes, setNotes] = useState<Record<string, NoteDraft>>({});
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [cursor, setCursor] = useState<CursorPosition>({ line: 1, column: 1 });
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -94,6 +96,7 @@ export default function App() {
   const [python, setPython] = useState<string | null>(null);
   const [pythonProblem, setPythonProblem] = useState<string | null>(null);
   const [ranCode, setRanCode] = useState("");
+  const [ranDocumentId, setRanDocumentId] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const updateSettings = useCallback(
@@ -186,6 +189,7 @@ export default function App() {
         request = { code: file.doc.text, displayName: file.doc.name };
       }
       setRanCode(file.doc.text);
+      setRanDocumentId(file.doc.id);
       // Also reopen Output, so a program that asks for input is never invisible.
       setOutputOpen(true);
       setBottomTab("output");
@@ -214,10 +218,10 @@ export default function App() {
       if (event.key === "F5") {
         event.preventDefault();
         // Run menu: F5 run, Ctrl+F5 nice debugger, Shift+F5 fast debugger.
-        void run(event.ctrlKey ? "nice" : event.shiftKey ? "fast" : "plain");
+        void run(mod ? "nice" : event.shiftKey ? "fast" : "plain");
       } else if (event.key === "F2" && mod) {
         event.preventDefault();
-        void runner.stop();
+        void activeRunner.stop();
       } else if (event.key === "F6" && !mod) {
         event.preventDefault();
         void runner.debugCommand("over");
@@ -264,7 +268,7 @@ export default function App() {
         setGotoOpen(true);
       } else if (mod && key === "l") {
         event.preventDefault();
-        runner.clear();
+        activeRunner.clear();
       } else if (mod && key === "p") {
         event.preventDefault();
         printSource(file.doc.name, file.doc.text);
@@ -284,18 +288,24 @@ export default function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [bottomTab, cursor.line, file, run, runInTerminal, runner, settings.fontSize, updateSettings]);
+  }, [
+    activeRunner,
+    bottomTab,
+    cursor.line,
+    file,
+    run,
+    runInTerminal,
+    runner,
+    settings.fontSize,
+    updateSettings,
+  ]);
 
-  /**
-   * Jumps when the reported lines belong to the file now in the editor; null
-   * otherwise, so the views' rows silently do not jump.
-   */
-  const jump =
-    report && report.file === (file.doc.path ?? file.doc.name)
-      ? (line: number) => {
-          if (viewRef.current) showLine(viewRef.current, line);
-        }
-      : null;
+  const jump = (line: number) => {
+    if (viewRef.current) showLine(viewRef.current, line);
+  };
+  const showingRun = file.doc.id === ranDocumentId && file.doc.text === ranCode;
+  const runJump = showingRun ? jump : null;
+  const reportJump = report?.file === (file.doc.path ?? file.doc.name) ? runJump : null;
 
   /** Tick or untick a view; unticking the top one puts another on top. */
   const toggleView = (id: ViewId) => {
@@ -330,7 +340,7 @@ export default function App() {
         onToggleView={toggleView}
         onOpenHelp={() => setHelpOpen(true)}
         onFocusEditor={() => viewRef.current?.focus()}
-        onFocusShell={() => inputRef.current?.focus()}
+        onFocusShell={() => (bottomTab === "shell" ? shellInputRef : inputRef).current?.focus()}
         onMinimize={() => void backend.minimizeWindow()}
         onIncreaseFont={() =>
           updateSettings({ fontSize: Math.min(FONT_SIZES.max, settings.fontSize + 1) })
@@ -339,8 +349,9 @@ export default function App() {
           updateSettings({ fontSize: Math.max(FONT_SIZES.min, settings.fontSize - 1) })
         }
         onGotoLine={() => setGotoOpen(true)}
-        onClearShell={() => runner.clear()}
+        onClearShell={() => activeRunner.clear()}
         runnerBusy={runner.busy}
+        outputBusy={activeRunner.busy}
         paused={runner.pause !== null}
         hasSavedFile={file.doc.path !== null}
         onRun={() => void run("plain")}
@@ -349,8 +360,8 @@ export default function App() {
         onRunInTerminal={() => void runInTerminal()}
         onStep={(action) => void runner.debugCommand(action)}
         onRunToLine={() => void runner.debugCommand("run_to", cursor.line)}
-        onSendEof={() => void runner.closeInput()}
-        onInterrupt={() => void runner.stop()}
+        onSendEof={() => void activeRunner.closeInput()}
+        onInterrupt={() => void activeRunner.stop()}
         onVisualize={() => setVisualizeOpen(true)}
         onConfigureInterpreter={() => setInterpreterOpen(true)}
         onManagePackages={() => setPackagesOpen(true)}
@@ -364,9 +375,9 @@ export default function App() {
         onAbout={() => setAboutOpen(true)}
         toolbar={
           <Toolbar
-            runState={runner.state}
+            runState={activeRunner.state}
             onRun={() => void run("plain")}
-            onStop={() => void runner.stop()}
+            onStop={() => void activeRunner.stop()}
           />
         }
       />
@@ -403,7 +414,9 @@ export default function App() {
                     moduleMembers={moduleMembers}
                     errorLine={errorLine}
                     debugLine={
-                      runner.pause && runner.pause.kind === "paused" ? runner.pause.line : null
+                      showingRun && runner.pause && runner.pause.kind === "paused"
+                        ? runner.pause.line
+                        : null
                     }
                     onChange={file.setText}
                     onCursorChange={setCursor}
@@ -486,8 +499,12 @@ export default function App() {
                 {activeView === "outline" && <OutlineView text={file.doc.text} onJump={jump} />}
                 {activeView === "tree" && <TreeView text={file.doc.text} onJump={jump} />}
                 {activeView === "todo" && <TodoView text={file.doc.text} onJump={jump} />}
-                {activeView === "notes" && <NoteView programPath={file.doc.path} />}
-                {activeView === "exception" && <ExceptionView report={report} onJump={jump} />}
+                {activeView === "notes" && (
+                  <NoteView programPath={file.doc.path} drafts={notes} setDrafts={setNotes} />
+                )}
+                {activeView === "exception" && (
+                  <ExceptionView report={report} onJump={reportJump} />
+                )}
                 {activeView === "stack" && (
                   <StackView
                     frames={
@@ -495,7 +512,7 @@ export default function App() {
                         ? runner.pause.frames
                         : (report?.frames ?? null)
                     }
-                    onJump={jump}
+                    onJump={runner.pause ? runJump : reportJump}
                   />
                 )}
                 {activeView === "variables" && (
@@ -532,7 +549,7 @@ export default function App() {
                     lines={runner.outcome?.trace ?? null}
                     source={ranCode}
                     skipped={runner.outcome?.traceSkipped ?? false}
-                    onJump={jump}
+                    onJump={runJump}
                   />
                 )}
                 {activeView === "inspector" && (

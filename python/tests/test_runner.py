@@ -248,6 +248,37 @@ class RuntimeErrorTests(unittest.TestCase):
         self.assertIn("ZeroDivisionError", result.stderr)
         self.assertNotIn("pyde_runner", result.stderr)
 
+    def test_report_fallback_keeps_every_required_field(self):
+        result = run(
+            """\
+            class BrokenList(list):
+                def __len__(self):
+                    raise RuntimeError("cannot inspect length")
+            items = BrokenList()
+            1 / 0
+            """
+        )
+        self.assertEqual(result.code, 1)
+        self.assertIn("ZeroDivisionError", result.stderr)
+        report = result.report
+        expected = {
+            "version": 1,
+            "kind": "internal",
+            "type": "ReportError",
+            "message": "RuntimeError('cannot inspect length')",
+            "line": None,
+            "column": None,
+            "endLine": None,
+            "endColumn": None,
+            "sourceLine": None,
+            "frames": [],
+            "values": [],
+            "locals": [],
+            "details": {},
+        }
+        self.assertLessEqual(expected.keys(), report.keys())
+        self.assertEqual({key: report[key] for key in expected}, expected)
+
     def test_display_name_and_source_line(self):
         result = run('x = 1\nprint(y)\n', display_name="untitled.py")
         self.assertIn('File "untitled.py", line 2', result.stderr)
@@ -464,6 +495,65 @@ class DebugTests(unittest.TestCase):
         steps = session.pause()["steps"]
         self.assertEqual(steps, ["total = 10 + price * 2", "total = 10 + 3 * 2", "total = 10 + 6", "total = 16"])
 
+    def test_expression_preview_does_not_call_properties_or_overloaded_operators(self):
+        source = textwrap.dedent("""\
+            events = []
+            class Item(int):
+                @property
+                def value(self):
+                    events.append('property')
+                    return 1
+                def __add__(self, other):
+                    events.append('add')
+                    return 2
+                def __getitem__(self, key):
+                    events.append('index')
+                    return 3
+                def __bool__(self):
+                    events.append('bool')
+                    return True
+            item = Item(3)
+            a = item.value
+            b = item + 1
+            c = item[0]
+            d = not item
+            print(events)
+            """)
+        with DebugRun(source) as session:
+            session.pause()
+            for statement in ('a = item.value', 'b = item + 1', 'c = item[0]', 'd = not item'):
+                line = source.splitlines().index(statement) + 1
+                session.send(action="run_to", line=line)
+                self.assertEqual(session.pause()["line"], line)
+            session.send(action="resume")
+            session.wait()
+            self.assertEqual(session.process.returncode, 0, msg=session.stderr)
+            self.assertEqual(session.stdout.strip(), "['property', 'add', 'index', 'bool']")
+
+    def test_expression_preview_does_not_compare_custom_metaclasses(self):
+        source = textwrap.dedent("""\
+            events = []
+            class Meta(type):
+                def __eq__(cls, other):
+                    events.append('compare')
+                    return True
+            class Item(metaclass=Meta):
+                def __add__(self, other):
+                    events.append('add')
+                    return 3
+            item = Item()
+            answer = item + 1
+            print(events)
+            """)
+        with DebugRun(source) as session:
+            session.pause()
+            session.send(action="run_to", line=source.splitlines().index("answer = item + 1") + 1)
+            session.pause()
+            session.send(action="resume")
+            session.wait()
+            self.assertEqual(session.process.returncode, 0, msg=session.stderr)
+            self.assertEqual(session.stdout.strip(), "['add']")
+
 
 class BdbDebugTests(DebugTests):
     """The same stepping rules with the bdb debugger Python 3.10/3.11 use."""
@@ -546,6 +636,21 @@ class StartupTests(unittest.TestCase):
 
 
 class TraceTests(unittest.TestCase):
+    def test_assignment_after_a_call_uses_the_callers_completed_values(self):
+        result = run("def f(x):\n    return x + 1\nx = 1\nx = f(99)\nprint(x)\n", trace=True)
+        assignment = next(record for record in result.trace["lines"] if record["line"] == 4)
+        self.assertEqual({v["name"]: v["repr"] for v in assignment["values"]}, {"x": "100"})
+
+    def test_recursive_calls_keep_each_frames_pending_assignment(self):
+        result = run(
+            "def f(x):\n    if x == 0:\n        return 0\n    x = f(x - 1) + 1\n    return x\nresult = f(2)\n",
+            trace=True,
+        )
+        assignments = [record for record in result.trace["lines"] if record["line"] == 4]
+        self.assertEqual([record["values"][0]["repr"] for record in assignments], ["1", "2"])
+        final = next(record for record in result.trace["lines"] if record["line"] == 6)
+        self.assertEqual(final["values"][0]["repr"], "2")
+
     def test_records_names_and_values_of_executed_lines(self):
         result = run("x = 1\ny = x + 1\nprint(y)\n", trace=True)
         records = result.trace["lines"]

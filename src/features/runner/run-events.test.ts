@@ -28,6 +28,20 @@ describe("decideRunEvent", () => {
     });
   });
 
+  it("passes the debugger payload directly to the paused UI", () => {
+    const pause = {
+      kind: "paused" as const,
+      line: 1,
+      frames: [],
+      locals: [],
+      values: [],
+    };
+    expect(decideRunEvent(2, 2, { event: "debug", data: pause })).toEqual({
+      kind: "pauses",
+      pause,
+    });
+  });
+
   it("carries the outcome when the process exits", () => {
     expect(decideRunEvent(2, 2, exited)).toEqual({
       kind: "exited",

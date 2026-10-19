@@ -296,7 +296,9 @@ def write_report(path: str, build) -> None:
     try:
         report = build()
     except Exception as exc:  # a broken report must never hide the real error
-        report = {"version": REPORT_VERSION, "kind": "internal", "type": "ReportError", "message": repr(exc)}
+        report = base_report("internal", exc, "")
+        report["type"] = "ReportError"
+        report["message"] = repr(exc)
     tmp = f"{path}.tmp"
     with open(tmp, "w", encoding="utf-8") as handle:
         json.dump(report, handle, ensure_ascii=False)
@@ -600,7 +602,6 @@ def attach_debugger(mode: str):
 
 _STEP_NODES = (
     ast.Name,
-    ast.Attribute,
     ast.Subscript,
     ast.Slice,
     ast.BinOp,
@@ -618,14 +619,21 @@ _STEP_NODES = (
 def expression_steps(frame, source_line: str) -> list[str]:
     """Thonny-style: how the current line's expressions boil down to values, one
     innermost part at a time (``total + price * 2`` -> ``10 + 3 * 2`` -> ``10 + 6``
-    -> ``16``). Calls are never made here (they could change things); a line that
-    has one keeps that part as written."""
+    -> ``16``). Only literal values and exact built-in scalar names are evaluated,
+    so properties and overloaded operators cannot change the learner's state."""
     try:
         tree = ast.parse(source_line.strip())
     except (SyntaxError, ValueError):
         return []  # e.g. the first line of a multi-line statement
     parents: dict[int, tuple[ast.AST, str, int | None]] = {}
     order: list[ast.expr] = []
+    scope = dict(frame.f_globals)
+    scope.update(frame.f_locals)
+    # shortcut: names are scalar-only; container previews need recursive safe-type checks.
+    scope = {
+        name: value for name, value in scope.items()
+        if any(type(value) is scalar for scalar in (type(None), bool, int, float, complex, str, bytes))
+    }
 
     def visit(node: ast.AST) -> bool:
         for field, value in ast.iter_fields(node):
@@ -637,7 +645,9 @@ def expression_steps(frame, source_line: str) -> list[str]:
         if not isinstance(node, ast.expr):
             return not isinstance(node, (ast.stmt, ast.keyword, ast.comprehension, ast.arguments))
         ok = all(children_ok) and isinstance(node, _STEP_NODES)
-        if isinstance(node, (ast.Name, ast.Attribute, ast.Subscript)) and not isinstance(node.ctx, ast.Load):
+        if isinstance(node, ast.Name) and node.id not in scope:
+            ok = False
+        if isinstance(node, (ast.Name, ast.Subscript)) and not isinstance(node.ctx, ast.Load):
             ok = False  # an assignment target is not a value yet
         if ok and not isinstance(node, ast.Constant):
             order.append(node)
@@ -646,15 +656,11 @@ def expression_steps(frame, source_line: str) -> list[str]:
     visit(tree)
     values = []
     for node in order:
-        if isinstance(node, ast.Attribute) and node.attr.startswith("__"):
-            break
         try:
             expression = ast.fix_missing_locations(ast.Expression(body=copy.deepcopy(node)))
-            value = eval(compile(expression, "<step>", "eval"), frame.f_globals, dict(frame.f_locals))
+            value = eval(compile(expression, "<step>", "eval"), {"__builtins__": {}}, scope)
         except Exception:
             break  # e.g. a name that does not exist yet: stop where Python would
-        if isinstance(value, _SKIP_TYPES):
-            continue  # `print` itself is not worth spelling out
         values.append((node, safe_repr(value)))
     steps: list[str] = []
     try:
@@ -691,7 +697,7 @@ class LineTrace:
         self.display = display
         self.records: list[dict] = []
         self.skipped = False
-        self.pending: tuple[int, str] | None = None  # line the program is currently finishing
+        self.pending: dict[types.FrameType, tuple[int, str]] = {}
 
     def hook(self, frame, event, arg):
         if event == "call":
@@ -708,14 +714,14 @@ class LineTrace:
             return self.line
         if len(self.records) >= TRACE_LINES:
             self.skipped = True
+            self.pending.clear()
             return None  # stop tracing from here on: protect the desktop's memory
         self.flush(frame)
-        self.pending = (frame.f_lineno, linecache.getline(self.display, frame.f_lineno))
+        self.pending[frame] = (frame.f_lineno, linecache.getline(self.display, frame.f_lineno))
         return self.line
 
     def flush(self, frame) -> None:
-        line_no, source = self.pending or (None, None)
-        self.pending = None
+        line_no, source = self.pending.pop(frame, (None, None))
         if line_no is None:
             return
         values = line_values(frame, source)

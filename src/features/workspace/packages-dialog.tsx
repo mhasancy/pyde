@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { ask } from "@tauri-apps/plugin-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -63,16 +62,18 @@ export function PackagesDialog({
 
   /** Remove a package, but only after the learner says so. */
   const uninstall = (pkg: PackageInfo) => {
-    void ask(`Remove ${pkg.name} from this Python? Programs that import it stop working.`, {
-      title: "Uninstall package",
-      kind: "warning",
-    }).then((confirmed) => {
-      if (!confirmed) return;
-      unloadBackToWork();
-      void backend
-        .pipChange("uninstall", pkg.name, pythonPath || null)
-        .then(() => undefined, failed);
-    });
+    void backend
+      .confirm(
+        `Remove ${pkg.name} from this Python? Programs that import it stop working.`,
+        "Uninstall package",
+      )
+      .then((confirmed) => {
+        if (!confirmed) return;
+        unloadBackToWork();
+        void backend
+          .pipChange("uninstall", pkg.name, pythonPath || null)
+          .then(() => undefined, failed);
+      });
   };
 
   const reload = load;
