@@ -1,6 +1,6 @@
 # Review fixes and verification — October 19, 2026
 
-All eleven code-review findings have local fixes on `agents/review-fixes`. No changes were pushed and no PR was opened, as requested.
+All twenty main-branch review findings have fixes on `agents/review-fixes`, including the eleven fixes already present before the main review. Three additional findings from the follow-up review were also fixed: cloud-model forwarding, metaclass preview side effects, and discarded warm-process reaping.
 
 ## Fixes
 
@@ -11,34 +11,39 @@ All eleven code-review findings have local fixes on `agents/review-fixes`. No ch
 - Stop controls target the selected Output/Shell process. Document navigation works without a crash report.
 - Notes retain drafts across view/file switches. Save note is still required before closing the app.
 - Generated graph artifacts are excluded from formatting/linting without modifying those artifacts.
+- Debugger events and folder entries now match their TypeScript serialization contracts. Fallback error reports retain every required field.
+- Saves use exclusive temporary files and preserve permissions. Instance folders have random names and owner-only Unix permissions.
+- Linux Python spawning uses a thread that stays alive with the app. Discarded warm processes are reaped. Missing Python now fails process tests.
+- The macOS Debug shortcut honors Command. Package confirmation goes through the backend interface.
+- Tutor generation checks the installed model's metadata again and refuses cloud-backed aliases before sending a prompt.
 
 ## Automated verification
 
 | Check                                       | Result                                       |
 | ------------------------------------------- | -------------------------------------------- |
 | `pnpm check`                                | Passed: formatting, lint, types; no warnings |
-| `pnpm test`                                 | Passed: 152 tests in 16 files                |
+| `pnpm test`                                 | Passed: 153 tests in 16 files                |
 | `pnpm build`                                | Passed                                       |
-| Windows Python tests                        | Passed: 60 tests                             |
-| Linux WSL Python 3.14.4 tests               | Passed: 60 tests                             |
+| Windows Python tests                        | Passed: 63 tests                             |
+| Linux WSL Python 3.14.4 tests               | Passed: 63 tests                             |
 | `cargo fmt --check`                         | Passed                                       |
 | `cargo clippy --all-targets -- -D warnings` | Passed                                       |
-| `cargo test`                                | Passed: 41 tests                             |
+| `cargo test`                                | Passed: 48 tests on Windows                  |
 
 Windows process-termination tests require execution outside the tool sandbox; sandboxed taskkill fails. The full suite passed with that access.
 
 ## Live Windows desktop
 
-Started the actual Tauri app with `pnpm app:dev`, retaining the existing unsaved user document and creating separate test tabs.
+The earlier eleven-fix verification exercised the actual Tauri app with `pnpm app:dev`, retaining the existing unsaved user document and creating separate test tabs:
 
 - Ran `name = input("Name: "); print("Hello", name)`, entered `Ada`, and observed `Hello Ada` and successful completion.
 - Ran `while True: pass` in Shell, submitted a blank line, interrupted with Ctrl+F2, and observed `Stopped` plus Restart shell.
 - Ran `print(1 / 0)` and observed the traceback, highlighted source line, and “Dividing by zero” explanation.
 - Visually inspected Latte light and Mocha dark editor/output/controls.
 
-These are smoke checks, not exhaustive manual coverage of every view. Document ownership, draft retention, debugger behavior, and output timing also have regression tests.
+This pass started the updated app with an isolated identifier and confirmed the starter program accepted `Ada` and printed `Hello, Ada!` before asking for age. Further desktop input was blocked by the Windows helper reporting a minimized window and detected input, including after refreshing and retrying. Stop, debugger rendering, error rendering, Latte, and Mocha were not rechecked in this pass. Document ownership, draft retention, debugger behavior, and output timing also have regression tests.
 
-## Dependency scans
+## Earlier dependency scans (not rerun in this pass)
 
 - `pnpm audit --prod --json`: no reported advisories (122 dependency entries).
 - `pnpm audit --json`: one high-severity development dependency advisory, [GHSA-vfj7-8cjw-p6xm](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm), affecting `braces@3.0.3` through shadcn/fast-glob. The registry reports no published patched version. This remains unresolved.
@@ -46,4 +51,4 @@ These are smoke checks, not exhaustive manual coverage of every view. Document o
 
 ## Platform limits
 
-Linux Python was exercised under Ubuntu WSL. That environment has neither Node nor Cargo installed, so the complete Linux build and desktop suite was not run. No local macOS environment is available. Hosted CI was not triggered because publishing the branch was declined. Windows installers, macOS/Linux desktop windows, and release packaging remain unverified.
+Linux Python was exercised under Ubuntu WSL. That environment has neither Node nor Cargo installed, so the complete Linux build and desktop suite was not run locally. No local macOS environment is available. The pull request's hosted checks provide the Linux, Windows, and macOS build/test matrix. Windows installers, macOS/Linux desktop windows, and release packaging remain unverified.
