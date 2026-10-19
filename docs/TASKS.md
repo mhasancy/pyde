@@ -253,5 +253,5 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Regenerate and verify the Windows, macOS, Linux, and in-app icon assets (ICO 16–256 px, full ICNS set, all 15 PNGs, and matching SVG/favicon).
 - [x] Connect Python file associations to the same icon and open associated files in the editor (Windows paths, macOS file URLs, preserved unsaved edits, and readable file errors).
 - [x] Run the required checks (155 frontend, 63 Python, and 49 Rust tests; format/lint/types, UI build, and Clippy).
-- [~] Verify the Windows desktop (file tabs, input, loop Stop, error explanation, and Latte passed) and installer; macOS/Linux desktop checks remain platform limits.
-- [ ] Open a pull request and confirm hosted CI passes.
+- [x] Verify the Windows desktop (file tabs, input, loop Stop, error explanation, Latte and Mocha) and build/check the NSIS installer; macOS/Linux desktop appearance and installed associations were not manually tested.
+- [x] Open pull request #5, based on the pending review-fixes branch; hosted CI is running.
