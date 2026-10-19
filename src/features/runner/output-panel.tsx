@@ -21,6 +21,7 @@ const SEGMENT_CLASS: Record<SegmentKind, string> = {
 };
 
 interface OutputPanelProps {
+  fontSize: number;
   output: OutputSegment[];
   state: RunState;
   inputRef: RefObject<HTMLInputElement | null>;
@@ -34,6 +35,7 @@ interface OutputPanelProps {
 }
 
 export function OutputPanel({
+  fontSize,
   output,
   state,
   inputRef,
@@ -118,7 +120,10 @@ export function OutputPanel({
             </p>
           ))
         ) : (
-          <pre className="font-mono text-[13px] leading-relaxed break-words whitespace-pre-wrap">
+          <pre
+            style={{ fontSize }}
+            className="font-mono leading-relaxed break-words whitespace-pre-wrap"
+          >
             {output.map((segment, index) => (
               <span key={index} className={SEGMENT_CLASS[segment.kind]}>
                 {segment.text}
@@ -136,7 +141,7 @@ export function OutputPanel({
                 spellCheck={false}
                 autoComplete="off"
                 style={{ width: `${Math.max(1, line.length + 1)}ch` }}
-                className="max-w-full border-0 bg-transparent p-0 align-baseline font-mono text-[13px] leading-relaxed font-semibold text-ctp-green caret-primary outline-none"
+                className="max-w-full border-0 bg-transparent p-0 align-baseline font-mono text-[length:inherit] leading-[inherit] font-semibold text-ctp-green caret-primary outline-none"
               />
             )}
           </pre>

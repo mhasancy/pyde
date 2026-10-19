@@ -276,3 +276,13 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Inspect typography, window chrome, controls, motion, accessibility, and desktop integration against macOS guidance (including contrast calculations for all 90 flavor/accent combinations).
 - [~] Inspect the running interface in light and dark themes and record runtime verification limits (preview started, but the available browser cannot reach localhost and native inspection is unavailable; saved screenshots predate the current title bar).
 - [x] Report the current strengths and prioritize the gaps that prevent a convincing Mac app experience (window/menu behavior, shortcuts, motion preferences, contrast, keyboard access, and visual consistency).
+
+## Complete the Mac app experience, October 19, 2026
+
+- [x] Define the implementation scope and work on a dedicated feature branch (`agents/mac-app-experience`).
+- [x] Make every theme readable, scale the interface and output, and apply consistent accessible motion and materials (all 90 theme combinations checked; interface scaling 100–200%; frontend checks, 158 tests, and build passed).
+- [ ] Complete desktop menu and keyboard behavior, replace inconsistent icons, and update learner help.
+- [ ] Remember the workspace arrangement and finish keyboard navigation for tabs and views.
+- [ ] Add native macOS menus, window controls, Settings presentation, and window lifecycle behavior while keeping the backend contracts in sync.
+- [ ] Run all required checks and exercise Run, input, Stop, errors, themes, keyboard access, and reduced motion in the app where available.
+- [ ] Review the final changes, update documentation, open a pull request, and verify hosted CI.

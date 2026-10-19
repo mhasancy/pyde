@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   ACCENTS,
+  contrastRatio,
   DEFAULT_THEME,
   FLAVORS,
   isDark,
   parseThemeChoice,
   resolveTheme,
   themeVariables,
+  readableHex,
+  colorHex,
+  accentHex,
 } from "./themes";
 
 describe("themeVariables", () => {
@@ -43,18 +47,45 @@ describe("themeVariables", () => {
   });
 
   it("uses the PyLabs brand teal for the PyLabs accent", () => {
-    expect(themeVariables({ flavor: "latte", accent: "pylabs" })["--primary"]).toBe("#0b6a83");
+    expect(accentHex("latte", "pylabs")).toBe("#0b6a83");
     expect(themeVariables({ flavor: "mocha", accent: "pylabs" })["--primary"]).toBe("#22d3ee");
     expect(parseThemeChoice({ accent: "pylabs" }).accent).toBe("pylabs");
   });
 
-  it("puts dark text on accents in dark flavors and light text in Latte", () => {
+  it("puts readable text on accents in light and dark flavors", () => {
     expect(themeVariables({ flavor: "mocha", accent: "blue" })["--primary-foreground"]).toBe(
       "#11111b",
     );
     expect(themeVariables({ flavor: "latte", accent: "blue" })["--primary-foreground"]).toBe(
-      "#eff1f5",
+      "#ffffff",
     );
+  });
+
+  it("keeps controls, secondary text, and syntax readable in all 90 themes", () => {
+    expect(contrastRatio("#000000", "#ffffff")).toBe(21);
+    expect(contrastRatio("#777777", "#ffffff")).toBeCloseTo(4.478, 3);
+    for (const flavor of FLAVORS) {
+      for (const accent of ACCENTS) {
+        const vars = themeVariables({ flavor, accent });
+        expect(
+          contrastRatio(vars["--primary"]!, vars["--primary-foreground"]!),
+        ).toBeGreaterThanOrEqual(4.5);
+        for (const surface of ["--background", "--card", "--muted"]) {
+          for (const text of [
+            "--primary",
+            "--muted-foreground",
+            "--destructive",
+            "--ctp-green",
+            "--ctp-yellow",
+          ]) {
+            expect(contrastRatio(vars[text]!, vars[surface]!)).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+        expect(
+          contrastRatio(readableHex(flavor, colorHex(flavor, "overlay2")), vars["--background"]!),
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 
   it("knows which flavors are dark", () => {
