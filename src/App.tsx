@@ -218,7 +218,7 @@ export default function App() {
       if (event.key === "F5") {
         event.preventDefault();
         // Run menu: F5 run, Ctrl+F5 nice debugger, Shift+F5 fast debugger.
-        void run(event.ctrlKey ? "nice" : event.shiftKey ? "fast" : "plain");
+        void run(mod ? "nice" : event.shiftKey ? "fast" : "plain");
       } else if (event.key === "F2" && mod) {
         event.preventDefault();
         void activeRunner.stop();
