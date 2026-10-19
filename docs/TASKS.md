@@ -246,3 +246,12 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Reject Ollama cloud aliases before sending prompts, prevent metaclass preview side effects, and reap discarded warm processes.
 - [x] Commit the completed fixes on the branch and open pull request #4.
 - [x] Confirm the hosted Linux, Windows, and macOS checks pass (all 10 CI jobs passed).
+
+## Flat app icon and file associations, October 19, 2026
+
+- [x] Replace the glossy app icon with a flat mark that stays clear at taskbar sizes.
+- [x] Regenerate and verify the Windows, macOS, Linux, and in-app icon assets (ICO 16–256 px, full ICNS set, all 15 PNGs, and matching SVG/favicon).
+- [x] Connect Python file associations to the same icon and open associated files in the editor (Windows paths, macOS file URLs, preserved unsaved edits, and readable file errors).
+- [x] Run the required checks (155 frontend, 63 Python, and 49 Rust tests; format/lint/types, UI build, and Clippy).
+- [~] Verify the Windows desktop (file tabs, input, loop Stop, error explanation, and Latte passed) and installer; macOS/Linux desktop checks remain platform limits.
+- [ ] Open a pull request and confirm hosted CI passes.

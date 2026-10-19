@@ -1,5 +1,6 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open, save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -56,6 +57,18 @@ export const desktopBackend: Backend = {
   },
 
   pickFileToSave: (suggestedName) => save({ defaultPath: suggestedName, filters: PYTHON_FILES }),
+
+  async onOpenFiles(handler) {
+    const receive = async () => handler(await invoke<string[]>("take_open_files"));
+    const unlisten = await listen("pyde:open-files", () => void receive());
+    try {
+      await receive();
+      return unlisten;
+    } catch (error) {
+      unlisten();
+      throw error;
+    }
+  },
 
   confirm: (message, title) => ask(message, { title, kind: "warning" }),
   openExternal: (url) => openUrl(url),

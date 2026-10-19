@@ -50,6 +50,7 @@ export const browserBackend: Backend = {
   listFiles: () => Promise.reject(new Error(DESKTOP_ONLY)),
   pickFileToOpen: () => Promise.reject(new Error(DESKTOP_ONLY)),
   pickFileToSave: () => Promise.reject(new Error(DESKTOP_ONLY)),
+  onOpenFiles: () => Promise.resolve(() => {}),
   confirm: (message) => Promise.resolve(window.confirm(message)),
   openExternal: (url) => {
     window.open(url, "_blank", "noopener,noreferrer");
