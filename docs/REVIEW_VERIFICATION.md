@@ -19,16 +19,18 @@ All twenty main-branch review findings have fixes on `agents/review-fixes`, incl
 
 ## Automated verification
 
-| Check                                       | Result                                       |
-| ------------------------------------------- | -------------------------------------------- |
-| `pnpm check`                                | Passed: formatting, lint, types; no warnings |
-| `pnpm test`                                 | Passed: 153 tests in 16 files                |
-| `pnpm build`                                | Passed                                       |
-| Windows Python tests                        | Passed: 63 tests                             |
-| Linux WSL Python 3.14.4 tests               | Passed: 63 tests                             |
-| `cargo fmt --check`                         | Passed                                       |
-| `cargo clippy --all-targets -- -D warnings` | Passed                                       |
-| `cargo test`                                | Passed: 48 tests on Windows                  |
+| Check                                       | Result                                                |
+| ------------------------------------------- | ----------------------------------------------------- |
+| `pnpm check`                                | Passed: formatting, lint, types; no warnings          |
+| `pnpm test`                                 | Passed: 153 tests in 16 files                         |
+| `pnpm build`                                | Passed                                                |
+| Windows Python tests                        | Passed: 63 tests                                      |
+| Linux WSL Python 3.14.4 tests               | Passed: 63 tests                                      |
+| `cargo fmt --check`                         | Passed                                                |
+| `cargo clippy --all-targets -- -D warnings` | Passed                                                |
+| `cargo test`                                | Passed: 48 tests on Windows                           |
+| Hosted desktop CI                           | Passed: Linux/macOS 51 Rust tests each; Windows 48    |
+| Hosted Python CI                            | Passed: Python 3.10 and 3.13 on Linux, Windows, macOS |
 
 Windows process-termination tests require execution outside the tool sandbox; sandboxed taskkill fails. The full suite passed with that access.
 
@@ -51,4 +53,4 @@ This pass started the updated app with an isolated identifier and confirmed the 
 
 ## Platform limits
 
-Linux Python was exercised under Ubuntu WSL. That environment has neither Node nor Cargo installed, so the complete Linux build and desktop suite was not run locally. No local macOS environment is available. The pull request's hosted checks provide the Linux, Windows, and macOS build/test matrix. Windows installers, macOS/Linux desktop windows, and release packaging remain unverified.
+Linux Python was exercised under Ubuntu WSL. That environment has neither Node nor Cargo installed, so the complete Linux build and desktop suite was not run locally. No local macOS environment is available. Hosted desktop checks passed on Linux, Windows, and macOS, including formatting, Clippy, and Rust tests. The pull request's hosted checks also provide the Python 3.10/3.13 matrix. Windows installers, macOS/Linux desktop windows, and release packaging remain unverified.
