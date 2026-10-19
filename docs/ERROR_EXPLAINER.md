@@ -2,6 +2,10 @@
 
 The Assistant panel is PyDE's main feature. This guide covers how to add or improve an explanation.
 
+The v0.1.0 explainer covers more than 55 common mistakes. Its fixture generator currently produces
+59 real-Python reports. The runner supports Python 3.10+; CI exercises Python 3.10 and 3.13 on
+Windows, macOS and Linux. Keep rules independent of one interpreter's exact error wording.
+
 ## Pipeline
 
 ```
@@ -28,6 +32,17 @@ learner code ──► python/pyde_runner.py ──► ErrorReport (JSON facts)
 4. **Test it.** Add `"my-case": "my-rule-id"` to `expectedRule` in `explain.test.ts`, plus a specific
    assertion if the rule uses values or details.
 5. Run `pnpm test`, then try the real thing in `pnpm app:dev`.
+
+## Safe facts and previews
+
+The Python runner reports facts; learner-facing explanations belong in TypeScript. Preview only
+bounded portions of exact built-in values. Do not call a learner object's `repr`, iteration, length,
+properties or dynamic attribute hooks while collecting facts. Custom objects and container subclasses
+use type placeholders. Keep these guarantees in the error report, debugger and end-of-run variables.
+
+When changing the report shape, update `python/pyde_runner.py`, `explain/types.ts`, the Python tests
+and the generated fixtures together. Keep a regression for any new preview behavior. The debugger
+and trace have their own bounded snapshots; recording stops after 500 trace records.
 
 ## Style guide for explanations
 
