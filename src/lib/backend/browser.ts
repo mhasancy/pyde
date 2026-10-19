@@ -37,6 +37,8 @@ export const browserBackend: Backend = {
   closeInput: () => Promise.resolve(),
   stop: () => Promise.resolve(),
   debugCommand: () => Promise.resolve(),
+  lint: () => Promise.resolve([]),
+  moduleMembers: () => Promise.resolve([]),
   runInTerminal: () => Promise.reject(new Error(DESKTOP_ONLY)),
   pipList: () => Promise.reject(new Error(DESKTOP_ONLY)),
   pipChange: () => Promise.reject(new Error(DESKTOP_ONLY)),
@@ -61,6 +63,7 @@ export const browserBackend: Backend = {
   /** Nothing to close here; the desktop window owns this. */
   onCloseRequested: () => Promise.resolve(() => {}),
   minimizeWindow: () => Promise.resolve(),
+  showWindow: () => Promise.resolve(),
   toggleMaximizeWindow: () => Promise.resolve(),
   /** A browser tab is closed by the browser, not by this button. */
   closeWindow: () => Promise.resolve(),

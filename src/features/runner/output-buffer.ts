@@ -24,13 +24,43 @@ export const EMPTY_OUTPUT: OutputBuffer = { segments: [], total: 0 };
 
 /**
  * Append text, merging with the previous segment when it has the same kind and still has room,
- * and drop the oldest text beyond `maxChars`. Returns a new buffer.
+ * and drop the oldest text beyond `maxChars`. A lone `\r` (progress bars, spinners) goes back to
+ * the start of the line, like a terminal, so the line is rewritten instead of repeated.
+ * Returns a new buffer.
  */
 export function appendOutput(
   buffer: OutputBuffer,
   kind: SegmentKind,
   text: string,
   maxChars = MAX_OUTPUT_CHARS,
+): OutputBuffer {
+  if (!text) return buffer;
+  if (text.includes("\r")) {
+    const [first, ...rewrites] = text.replace(/\r\n/g, "\n").split("\r");
+    let result = appendPlain(buffer, kind, first!, maxChars);
+    for (const part of rewrites)
+      result = appendPlain(backToLineStart(result, kind), kind, part, maxChars);
+    return result;
+  }
+  return appendPlain(buffer, kind, text, maxChars);
+}
+
+/** Drop the current (unfinished) line of the last segment, when it is ours. */
+function backToLineStart(buffer: OutputBuffer, kind: SegmentKind): OutputBuffer {
+  const last = buffer.segments.at(-1);
+  if (!last || last.kind !== kind) return buffer;
+  // ponytail: only rewinds inside the last segment; a line split across segments keeps its head.
+  const keep = last.text.slice(0, last.text.lastIndexOf("\n") + 1);
+  const segments = buffer.segments.slice(0, -1);
+  if (keep) segments.push({ kind, text: keep });
+  return { segments, total: buffer.total - (last.text.length - keep.length) };
+}
+
+function appendPlain(
+  buffer: OutputBuffer,
+  kind: SegmentKind,
+  text: string,
+  maxChars: number,
 ): OutputBuffer {
   if (!text) return buffer;
   const segments = buffer.segments.slice();

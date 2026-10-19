@@ -71,6 +71,14 @@ CASES: list[tuple[str, str, str, dict[str, str]]] = [
     ("assertion", "x = 3\nassert x > 5, 'x is too small'\n", "", {}),
     ("keyboard-interrupt", "raise KeyboardInterrupt\n", "", {}),
     ("generic", "raise RuntimeError('boom')\n", "", {}),
+    ("else-if", "x = 1\nif x == 1:\n    pass\nelse if x == 2:\n    pass\n", "", {}),
+    ("keyword-as-name", "class = 5\n", "", {}),
+    ("str-item-assignment", 'word = "hello"\nword[0] = "H"\n', "", {}),
+    ("range-of-input", 'n = input("How many? ")\nfor i in range(n):\n    pass\n', "3\n", {}),
+    ("list-index-str", 'names = ["Ada"]\nfor name in names:\n    print(names[name])\n', "", {}),
+    ("remove-missing", "items = [1, 2, 3]\nitems.remove(5)\n", "", {}),
+    ("math-domain", "import math\nx = -1\nprint(math.sqrt(x))\n", "", {}),
+    ("overflow", "x = 2.0\nprint(x ** 10000)\n", "", {}),
 ]
 
 
@@ -97,6 +105,7 @@ def report_for(source: str, stdin: str, files: dict[str, str]) -> dict:
         # Make the file independent of the machine that generated it.
         for path in {os.path.realpath(workdir), workdir}:
             raw = raw.replace(json.dumps(path)[1:-1], "/project")
+        raw = raw.replace("/project\\\\", "/project/")  # Windows separators after the folder
         report = json.loads(raw)
     report["python"] = "fixture"
     for frame in report["frames"]:

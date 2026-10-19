@@ -42,9 +42,28 @@ export function useRunner({
   // `busy` is React state and lags behind fast key repeats, so a ref blocks a second start
   // in the same tick, which would spawn a process no one can see or stop.
   const busyRef = useRef(false);
+  // Output is gathered and painted once per frame: a program printing in a tight
+  // loop then costs one render per frame instead of one per event.
+  const pending = useRef<[SegmentKind, string][]>([]);
+  const frame = useRef<number | null>(null);
 
   const append = useCallback((kind: SegmentKind, text: string) => {
-    setBuffer((previous) => appendOutput(previous, kind, text));
+    pending.current.push([kind, text]);
+    if (frame.current !== null) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = null;
+      const parts = pending.current;
+      pending.current = [];
+      setBuffer((previous) =>
+        parts.reduce((buffer, [kind, text]) => appendOutput(buffer, kind, text), previous),
+      );
+    });
+  }, []);
+
+  const dropPending = useCallback(() => {
+    pending.current = [];
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    frame.current = null;
   }, []);
 
   const start = useCallback(
@@ -54,6 +73,7 @@ export function useRunner({
       const current = ++generation.current;
       let exited = false;
       runId.current = null;
+      dropPending();
       setBuffer(EMPTY_OUTPUT);
       setOutcome(null);
       setPause(null);
@@ -94,7 +114,7 @@ export function useRunner({
         setState("failed");
       }
     },
-    [append],
+    [append, dropPending],
   );
 
   const stop = useCallback(async () => {
@@ -127,7 +147,10 @@ export function useRunner({
     await backend.closeInput(runId.current).catch(() => undefined);
   }, []);
 
-  const clear = useCallback(() => setBuffer(EMPTY_OUTPUT), []);
+  const clear = useCallback(() => {
+    dropPending();
+    setBuffer(EMPTY_OUTPUT);
+  }, [dropPending]);
 
   const busy = state === "starting" || state === "running";
   return {

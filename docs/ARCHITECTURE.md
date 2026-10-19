@@ -87,15 +87,20 @@ full solution. Nothing happens until the learner has Ollama installed and presse
 
 ## Performance notes
 
-- Python discovery is cached. Run costs one process spawn.
+- Python discovery is cached, and a runner is started ahead of time (`--wait`) for the chosen
+  interpreter, so Run usually costs no process spawn at all; a cold spawn is the fallback.
 - Output batching keeps IPC to about 60 messages per second, even for `while True: print(...)`.
 - The bundle is about 330 KB gzipped (React DOM and CodeMirror are most of it), loaded from local disk.
-- Next steps are tracked in `docs/TASKS.md`: a pre-warmed Python process, a virtualized output view,
-  and a bundled CPython.
+- The UI paints output once per animation frame, however many events arrive.
+- Release builds can ship a standalone CPython (`src-tauri/tauri.bundle-python.conf.json`).
+- The editor's live check and `math.` completions run `pyde_runner.py --tool` with `-I`: the code is
+  only parsed, never run, and only standard-library modules are imported for completions.
+- Debugging uses `sys.monitoring` on Python 3.12+ (no cost while running freely) and `bdb` before.
 
 ## Known limitations (scaffold)
 
-- Several files open in tabs, one active at a time. No REPL, debugger or settings dialog yet.
+- Several files open in tabs, one active at a time. The Shell tab is its own Python process; it
+  does not share names with the last Run (Thonny does).
 - Exceptions raised inside a background thread of the learner's program are printed but not explained.
 - If a program leaves a background child process holding the output pipes, the UI waits up to 2 s
   for output before reporting the exit.

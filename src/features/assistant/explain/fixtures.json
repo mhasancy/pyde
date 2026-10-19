@@ -864,7 +864,7 @@
     "version": 1,
     "kind": "runtime",
     "type": "ValueError",
-    "message": "too many values to unpack (expected 2)",
+    "message": "too many values to unpack (expected 2, got 3)",
     "file": "main.py",
     "line": 1,
     "column": 1,
@@ -1594,6 +1594,284 @@
     ],
     "values": [],
     "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "else-if": {
+    "version": 1,
+    "kind": "syntax",
+    "type": "SyntaxError",
+    "message": "expected ':'",
+    "file": "main.py",
+    "line": 4,
+    "column": 6,
+    "endLine": 4,
+    "endColumn": 8,
+    "sourceLine": "else if x == 2:",
+    "frames": [],
+    "values": [],
+    "locals": [],
+    "details": {
+      "previousLine": "    pass"
+    },
+    "python": "fixture"
+  },
+  "keyword-as-name": {
+    "version": 1,
+    "kind": "syntax",
+    "type": "SyntaxError",
+    "message": "invalid syntax",
+    "file": "main.py",
+    "line": 1,
+    "column": 7,
+    "endLine": 1,
+    "endColumn": 8,
+    "sourceLine": "class = 5",
+    "frames": [],
+    "values": [],
+    "locals": [],
+    "details": {},
+    "python": "fixture"
+  },
+  "str-item-assignment": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "TypeError",
+    "message": "'str' object does not support item assignment",
+    "file": "main.py",
+    "line": 2,
+    "column": 1,
+    "endLine": 2,
+    "endColumn": 8,
+    "sourceLine": "word[0] = \"H\"",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "<module>",
+        "code": "word[0] = \"H\"",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "word",
+        "type": "str",
+        "repr": "'hello'",
+        "length": 5
+      }
+    ],
+    "locals": [
+      {
+        "name": "word",
+        "type": "str",
+        "repr": "'hello'",
+        "length": 5
+      }
+    ],
+    "details": {},
+    "python": "fixture"
+  },
+  "range-of-input": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "TypeError",
+    "message": "'str' object cannot be interpreted as an integer",
+    "file": "main.py",
+    "line": 2,
+    "column": 10,
+    "endLine": 2,
+    "endColumn": 18,
+    "sourceLine": "for i in range(n):",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "<module>",
+        "code": "for i in range(n):",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "n",
+        "type": "str",
+        "repr": "'3'",
+        "length": 1
+      }
+    ],
+    "locals": [
+      {
+        "name": "n",
+        "type": "str",
+        "repr": "'3'",
+        "length": 1
+      }
+    ],
+    "details": {},
+    "python": "fixture"
+  },
+  "list-index-str": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "TypeError",
+    "message": "list indices must be integers or slices, not str",
+    "file": "main.py",
+    "line": 3,
+    "column": 11,
+    "endLine": 3,
+    "endColumn": 22,
+    "sourceLine": "print(names[name])",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 3,
+        "function": "<module>",
+        "code": "print(names[name])",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "names",
+        "type": "list",
+        "repr": "['Ada']",
+        "length": 1
+      },
+      {
+        "name": "name",
+        "type": "str",
+        "repr": "'Ada'",
+        "length": 3
+      }
+    ],
+    "locals": [
+      {
+        "name": "names",
+        "type": "list",
+        "repr": "['Ada']",
+        "length": 1
+      },
+      {
+        "name": "name",
+        "type": "str",
+        "repr": "'Ada'",
+        "length": 3
+      }
+    ],
+    "details": {},
+    "python": "fixture"
+  },
+  "remove-missing": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "ValueError",
+    "message": "list.remove(x): x not in list",
+    "file": "main.py",
+    "line": 2,
+    "column": 1,
+    "endLine": 2,
+    "endColumn": 16,
+    "sourceLine": "items.remove(5)",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "<module>",
+        "code": "items.remove(5)",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "items",
+        "type": "list",
+        "repr": "[1, 2, 3]",
+        "length": 3
+      }
+    ],
+    "locals": [
+      {
+        "name": "items",
+        "type": "list",
+        "repr": "[1, 2, 3]",
+        "length": 3
+      }
+    ],
+    "details": {},
+    "python": "fixture"
+  },
+  "math-domain": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "ValueError",
+    "message": "expected a nonnegative input, got -1.0",
+    "file": "main.py",
+    "line": 3,
+    "column": 7,
+    "endLine": 3,
+    "endColumn": 19,
+    "sourceLine": "print(math.sqrt(x))",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 3,
+        "function": "<module>",
+        "code": "print(math.sqrt(x))",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "x",
+        "type": "int",
+        "repr": "-1"
+      }
+    ],
+    "locals": [
+      {
+        "name": "x",
+        "type": "int",
+        "repr": "-1"
+      }
+    ],
+    "details": {},
+    "python": "fixture"
+  },
+  "overflow": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "OverflowError",
+    "message": "(34, 'Result too large')",
+    "file": "main.py",
+    "line": 2,
+    "column": 7,
+    "endLine": 2,
+    "endColumn": 17,
+    "sourceLine": "print(x ** 10000)",
+    "frames": [
+      {
+        "file": "main.py",
+        "line": 2,
+        "function": "<module>",
+        "code": "print(x ** 10000)",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "x",
+        "type": "float",
+        "repr": "2.0"
+      }
+    ],
+    "locals": [
+      {
+        "name": "x",
+        "type": "float",
+        "repr": "2.0"
+      }
+    ],
     "details": {},
     "python": "fixture"
   }

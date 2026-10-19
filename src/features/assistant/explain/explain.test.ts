@@ -64,6 +64,14 @@ const expectedRule: Record<string, string> = {
   assertion: "assertion",
   "keyboard-interrupt": "keyboard-interrupt",
   generic: "generic",
+  "else-if": "syntax-else-if",
+  "keyword-as-name": "syntax-keyword-as-name",
+  "str-item-assignment": "type-str-item-assignment",
+  "range-of-input": "type-str-as-int",
+  "list-index-str": "type-index-not-int",
+  "remove-missing": "value-not-in-list",
+  "math-domain": "value-math-domain",
+  overflow: "overflow",
 };
 
 describe("explainError", () => {
@@ -84,10 +92,25 @@ describe("explainError", () => {
     // Rules without a fixture yet; add a case to make_explainer_fixtures.py to remove one.
     expect(unused).toEqual([
       "syntax-generic",
+      // Linux/macOS only: Windows reports a folder as PermissionError.
+      "is-a-directory",
       "attribute-partially-initialized",
       "permission-error",
       "memory",
     ]);
+  });
+
+  it("links to Python's own documentation for the error", () => {
+    expect(explain("name-typo").learnMore).toEqual({
+      label: "NameError in the Python documentation",
+      url: "https://docs.python.org/3/library/exceptions.html#NameError",
+    });
+    expect(explain("missing-colon").learnMore?.url).toBe(
+      "https://docs.python.org/3/tutorial/errors.html#syntax-errors",
+    );
+    expect(explain("generic").learnMore?.url).toContain("#RuntimeError");
+    const custom = { ...reports.generic!, type: "MyOwnError" };
+    expect(explainError(custom).learnMore).toBeUndefined();
   });
 
   it("names the misspelled function and its fix", () => {

@@ -190,6 +190,18 @@ function ExplanationView({
         </section>
       )}
 
+      {explanation.learnMore && (
+        <button
+          type="button"
+          className="text-left text-sm text-primary underline-offset-2 hover:underline"
+          onClick={() =>
+            void backend.openExternal(explanation.learnMore!.url).catch(() => undefined)
+          }
+        >
+          Learn more: {explanation.learnMore.label} ↗
+        </button>
+      )}
+
       <details className="rounded-lg border bg-card px-3 py-2 text-sm">
         <summary className="cursor-pointer text-muted-foreground">
           Python's original message

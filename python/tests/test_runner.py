@@ -397,6 +397,95 @@ class DebugTests(unittest.TestCase):
         self.assertEqual(report["type"], "NameError")
 
 
+    def test_pause_spells_out_expression_steps(self):
+        session = DebugRun("price = 3\ntotal = 10 + price * 2\n")
+        self.addCleanup(session.close)
+        session.pause()
+        session.send(action="over")
+        steps = session.pause()["steps"]
+        self.assertEqual(steps, ["total = 10 + price * 2", "total = 10 + 3 * 2", "total = 10 + 6", "total = 16"])
+
+
+class BdbDebugTests(DebugTests):
+    """The same stepping rules with the bdb debugger Python 3.10/3.11 use."""
+
+    def setUp(self):
+        os.environ["PYDE_BDB"] = "1"
+        self.addCleanup(os.environ.pop, "PYDE_BDB", None)
+
+
+class ToolTests(unittest.TestCase):
+    """Editor helpers: `--tool` answers one JSON request without running learner code."""
+
+    def ask(self, request: dict):
+        done = subprocess.run(
+            [sys.executable, "-I", RUNNER, "--tool"],
+            input=json.dumps(request),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=30,
+        )
+        return json.loads(done.stdout)
+
+    def test_syntax_error_is_one_problem(self):
+        (problem,) = self.ask({"kind": "lint", "code": "if x\n    pass\n"})
+        self.assertEqual((problem["kind"], problem["line"]), ("syntax", 1))
+
+    def test_undefined_names_but_not_defined_ones(self):
+        code = "import math\ndef f(a):\n    return a + b\nfor i in range(3):\n    print(i, math.pi, totl)\ntotal = 1\n"
+        problems = self.ask({"kind": "lint", "code": code})
+        self.assertEqual([(p["name"], p["line"]) for p in problems], [("b", 3), ("totl", 5)])
+        self.assertEqual(problems[1]["suggestion"], "total")
+
+    def test_star_import_turns_the_name_check_off(self):
+        self.assertEqual(self.ask({"kind": "lint", "code": "from math import *\nprint(pi)\n"}), [])
+
+    def test_lint_never_runs_the_code(self):
+        self.assertEqual(self.ask({"kind": "lint", "code": "open('x', 'w')\n"}), [])
+        self.assertFalse(os.path.exists("x"))
+
+    def test_members_only_for_the_standard_library(self):
+        self.assertIn("sqrt", self.ask({"kind": "members", "module": "math"}))
+        self.assertEqual(self.ask({"kind": "members", "module": "not_a_module_xyz"}), [])
+
+
+class StartupTests(unittest.TestCase):
+    def test_wait_mode_takes_its_arguments_from_the_first_line(self):
+        with tempfile.TemporaryDirectory() as workdir:
+            script = os.path.join(workdir, "main.py")
+            with open(script, "w", encoding="utf-8") as handle:
+                handle.write("import os, sys\nprint(sys.argv[1:], os.path.basename(os.getcwd()) == os.path.basename(%r))\nprint(input())\n" % workdir)
+            request = {"cwd": workdir, "argv": ["--report", os.path.join(workdir, "r.json"), "--", script, "a"]}
+            done = subprocess.run(
+                [sys.executable, "-u", "-X", "utf8", RUNNER, "--wait"],
+                input=json.dumps(request) + "\nhello\n",
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=30,
+            )
+        self.assertEqual(done.stdout.splitlines(), ["['a'] True", "hello"], msg=done.stderr)
+
+    def test_repl_keeps_the_programs_names(self):
+        with tempfile.TemporaryDirectory() as workdir:
+            script = os.path.join(workdir, "main.py")
+            with open(script, "w", encoding="utf-8") as handle:
+                handle.write("x = 20\n")
+            done = subprocess.run(
+                [sys.executable, "-u", "-X", "utf8", RUNNER, "--report", os.path.join(workdir, "r.json"), "--repl", "--", script],
+                input="print(x + 1)\n1/0\nprint('still here')\n",
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=30,
+            )
+        self.assertIn("21", done.stdout)
+        self.assertIn("still here", done.stdout)
+        self.assertIn("ZeroDivisionError", done.stderr)
+        self.assertEqual(done.returncode, 0)
+
+
 class TraceTests(unittest.TestCase):
     def test_records_names_and_values_of_executed_lines(self):
         result = run("x = 1\ny = x + 1\nprint(y)\n", trace=True)

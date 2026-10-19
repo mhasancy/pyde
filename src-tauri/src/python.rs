@@ -1,12 +1,13 @@
 //! Finding a usable Python interpreter.
 //!
-//! Order: the path the learner chose in settings, `PYDE_PYTHON`, then the usual
-//! commands for the platform. The result is cached so pressing Run does not pay
-//! for a probe every time. Bundling a standalone CPython is tracked in docs/TASKS.md.
+//! Order: the path the learner chose in settings, `PYDE_PYTHON`, the Python that
+//! ships inside PyDE (release builds made with `tauri.bundle-python.conf.json`),
+//! then the usual commands for the platform. The result is cached so pressing Run
+//! does not pay for a probe every time.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -33,6 +34,24 @@ pub struct PythonInfo {
 }
 
 type CacheEntry = (Option<String>, PythonInfo);
+
+static BUNDLED_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+/// Where the app's resources live; a bundled Python sits in its `python/` folder.
+pub fn set_bundled_dir(resources: PathBuf) {
+    let _ = BUNDLED_DIR.set(resources.join("python"));
+}
+
+/// The interpreter shipped with PyDE, if this build has one.
+fn bundled_python() -> Option<String> {
+    let dir = BUNDLED_DIR.get()?;
+    let exe = if cfg!(windows) {
+        dir.join("python.exe")
+    } else {
+        dir.join("bin").join("python3")
+    };
+    exe.is_file().then(|| exe.display().to_string())
+}
 
 /// Remembers the last interpreter found for a given preferred path. Cheap to clone.
 #[derive(Default, Clone)]
@@ -67,6 +86,9 @@ fn candidates(preferred: Option<&str>) -> Vec<Vec<String>> {
     if let Ok(path) = std::env::var("PYDE_PYTHON")
         && !path.trim().is_empty()
     {
+        list.push(vec![path]);
+    }
+    if let Some(path) = bundled_python() {
         list.push(vec![path]);
     }
     let defaults: &[&[&str]] = if cfg!(windows) {
@@ -127,13 +149,18 @@ pub fn parse_probe(stdout: &str) -> Result<PythonInfo, String> {
 #[tauri::command]
 pub async fn detect_python(
     cache: tauri::State<'_, PythonCache>,
+    runs: tauri::State<'_, crate::runner::Runs>,
     preferred: Option<String>,
 ) -> Result<PythonInfo, String> {
     let cache = cache.inner().clone();
+    let runs = runs.inner().clone();
     // The probe spawns a process; keep it off the async runtime's worker threads.
-    tauri::async_runtime::spawn_blocking(move || cache.resolve(preferred.as_deref()))
+    let info = tauri::async_runtime::spawn_blocking(move || cache.resolve(preferred.as_deref()))
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())??;
+    // Have a runner waiting before the first Run.
+    runs.prewarm(info.clone());
+    Ok(info)
 }
 
 /// One installed pip package, as the Tools menu's "Manage packages…" shows it.
