@@ -57,6 +57,24 @@ export const browserBackend: Backend = {
     return Promise.resolve();
   },
   appVersion: () => Promise.resolve("dev (browser preview)"),
+  setAppMenu: () => Promise.resolve(),
+  openSettings: () => Promise.resolve(),
+  publishPreference: () => Promise.resolve(),
+  onPreferenceChange: () => Promise.resolve(() => {}),
+  quitApp: () => Promise.resolve(),
+  onWindowState: (handler) => {
+    const receive = () =>
+      handler({ focused: document.hasFocus(), fullscreen: document.fullscreenElement !== null });
+    window.addEventListener("focus", receive);
+    window.addEventListener("blur", receive);
+    document.addEventListener("fullscreenchange", receive);
+    receive();
+    return Promise.resolve(() => {
+      window.removeEventListener("focus", receive);
+      window.removeEventListener("blur", receive);
+      document.removeEventListener("fullscreenchange", receive);
+    });
+  },
   setWindowTitle: (title) => {
     document.title = title;
     return Promise.resolve();
@@ -66,6 +84,11 @@ export const browserBackend: Backend = {
   minimizeWindow: () => Promise.resolve(),
   showWindow: () => Promise.resolve(),
   toggleMaximizeWindow: () => Promise.resolve(),
+  setWindowTheme: () => Promise.resolve(),
+  toggleFullscreenWindow: () =>
+    document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen(),
   /** A browser tab is closed by the browser, not by this button. */
   closeWindow: () => Promise.resolve(),
   localModelStatus: () => Promise.resolve({ available: false, models: [], error: DESKTOP_ONLY }),

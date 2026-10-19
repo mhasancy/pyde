@@ -4,15 +4,13 @@ import { Kbd } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ThemeMenu } from "@/features/theme/theme-menu";
 import type { RunState } from "@/features/runner/use-runner";
+import { shortcutLabel } from "@/lib/platform";
 
 interface ToolbarProps {
   runState: RunState;
   onRun: () => void;
   onStop: () => void;
 }
-
-const MOD =
-  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 
 /** Run/Stop and the theme button; they sit at the right end of the title bar (`MenuBar`). */
 export function Toolbar({ runState, onRun, onStop }: ToolbarProps) {
@@ -33,7 +31,7 @@ export function Toolbar({ runState, onRun, onStop }: ToolbarProps) {
             </Button>
           </TooltipTrigger>
           <TooltipContent className="flex items-center gap-2">
-            Stop the program <Kbd>{`${MOD}+F2`}</Kbd>
+            Stop the program <Kbd>{shortcutLabel("CmdOrCtrl+F2")}</Kbd>
           </TooltipContent>
         </Tooltip>
       ) : (

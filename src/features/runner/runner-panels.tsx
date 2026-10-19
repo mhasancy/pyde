@@ -1,0 +1,95 @@
+import { EraserIcon, RotateCcwIcon, TerminalIcon } from "lucide-react";
+import type { RefObject } from "react";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { OutputPanel } from "./output-panel";
+import type { useRunner } from "./use-runner";
+
+export function RunnerPanels({
+  runner,
+  shell,
+  tab,
+  onTabChange,
+  onRestartShell,
+  inputRef,
+  shellInputRef,
+  fontSize,
+}: {
+  runner: ReturnType<typeof useRunner>;
+  shell: ReturnType<typeof useRunner>;
+  tab: "output" | "shell";
+  onTabChange: (tab: "output" | "shell") => void;
+  onRestartShell: () => void;
+  inputRef: RefObject<HTMLInputElement | null>;
+  shellInputRef: RefObject<HTMLInputElement | null>;
+  fontSize: number;
+}) {
+  const active = tab === "shell" ? shell : runner;
+  return (
+    <Tabs
+      value={tab}
+      onValueChange={(value) => onTabChange(value === "shell" ? "shell" : "output")}
+      className="h-full min-h-0 gap-0"
+    >
+      <header className="flex min-h-9 shrink-0 items-center gap-2 border-b bg-card px-3">
+        <TerminalIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        <TabsList aria-label="Program output and Python shell" className="h-7">
+          <TabsTrigger value="output">Output</TabsTrigger>
+          <TabsTrigger value="shell">Shell</TabsTrigger>
+        </TabsList>
+        {tab === "shell" && !shell.busy && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Restart shell"
+                onClick={onRestartShell}
+              >
+                <RotateCcwIcon />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Restart shell</TooltipContent>
+          </Tooltip>
+        )}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              className="ml-auto"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Clear output"
+              onClick={active.clear}
+              disabled={!active.output.length}
+            >
+              <EraserIcon />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Clear output</TooltipContent>
+        </Tooltip>
+      </header>
+      <TabsContent value="output" forceMount className="min-h-0 data-[state=inactive]:hidden">
+        <OutputPanel
+          fontSize={fontSize}
+          output={runner.output}
+          state={runner.state}
+          inputRef={inputRef}
+          onSendLine={(line) => void runner.sendLine(line)}
+          onCloseInput={() => void runner.closeInput()}
+        />
+      </TabsContent>
+      <TabsContent value="shell" forceMount className="min-h-0 data-[state=inactive]:hidden">
+        <OutputPanel
+          fontSize={fontSize}
+          output={shell.output}
+          state={shell.state}
+          inputRef={shellInputRef}
+          onSendLine={(line) => void shell.sendLine(line)}
+          onCloseInput={() => void shell.closeInput()}
+          emptyHint={<p className="text-sm text-muted-foreground">Starting Python…</p>}
+        />
+      </TabsContent>
+    </Tabs>
+  );
+}

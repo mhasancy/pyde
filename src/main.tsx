@@ -14,6 +14,7 @@ import { backend } from "@/lib/backend";
 import { IS_MAC } from "@/lib/platform";
 import { loadSettings } from "@/lib/settings";
 import App from "./App";
+import { SettingsWindow } from "@/features/workspace/settings-window";
 import "./index.css";
 
 // Apply the saved Catppuccin theme before the first paint.
@@ -25,7 +26,11 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider>
       <TooltipProvider delayDuration={400}>
-        <App />
+        {new URLSearchParams(window.location.search).get("window") === "settings" ? (
+          <SettingsWindow />
+        ) : (
+          <App />
+        )}
         <Toaster position="bottom-right" />
       </TooltipProvider>
     </ThemeProvider>
