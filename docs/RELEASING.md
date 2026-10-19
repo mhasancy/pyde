@@ -83,3 +83,15 @@ version. Existing downloads cannot be recalled. No auto-update service is config
 
 Installers are unsigned and Mac apps are not notarized. Signing, native Mac/Linux desktop behavior,
 screen-reader checks and student-hardware testing remain tracked in `TASKS.md`.
+
+## v0.1.0 release record
+
+[PyDE v0.1.0](https://github.com/mhasancy/pyde/releases/tag/v0.1.0) was published on October 20, 2026.
+Its tag points to `bc8d52fa5b6abb9ac404fcae7e9e4df88345d695`, after all ten checks passed on
+[PR #11](https://github.com/mhasancy/pyde/pull/11). The
+[first Release run](https://github.com/mhasancy/pyde/actions/runs/39334308303) passed all four builds
+and the checksum job. Nine packages/app archives and `SHA256SUMS.txt` are available.
+
+Every downloaded asset matched its checksum. Bundled Python architectures were checked in both
+Mac app archives and the Linux Debian package; the Windows MSI database includes Python, SSL and
+the Python license. See [verification](REVIEW_VERIFICATION.md) for details and remaining device limits.
