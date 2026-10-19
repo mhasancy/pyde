@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { ValueChip } from "@/components/value-chip";
 import type { DebugEvent } from "@/lib/backend";
+import { shortcutLabel } from "@/lib/platform";
 
 /** The little bar above the editor while the debugger has the program paused. */
 export function DebugBar({
@@ -69,5 +70,5 @@ const STEP_LABELS = {
   over: "Step over (F6)",
   into: "Step into (F7)",
   out: "Step out (F8)",
-  resume: "Continue (Ctrl+F12)",
+  resume: `Continue (${shortcutLabel("CmdOrCtrl+F12")})`,
 } as const;

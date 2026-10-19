@@ -19,16 +19,18 @@ interface CloseGuard {
 export function useCloseGuard({
   dirtyDocs,
   save,
+  discard,
 }: {
   dirtyDocs: readonly PyDocument[];
   save: (id: number) => Promise<string | null>;
+  discard: (ids: readonly number[]) => void;
 }): CloseGuard {
   const [asking, setAsking] = useState<readonly PyDocument[] | null>(null);
   const answerRef = useRef<((answer: UnsavedAnswer) => void) | null>(null);
   // Read through a ref so the listener is registered once and still sees the current props.
-  const latest = useRef({ dirtyDocs, save });
+  const latest = useRef({ dirtyDocs, save, discard });
   useEffect(() => {
-    latest.current = { dirtyDocs, save };
+    latest.current = { dirtyDocs, save, discard };
   });
 
   useEffect(() => {
@@ -36,7 +38,7 @@ export function useCloseGuard({
     let gone = false;
     void backend
       .onCloseRequested(async () => {
-        const { dirtyDocs: dirty, save: saveOne } = latest.current;
+        const { dirtyDocs: dirty, save: saveOne, discard: discardChanges } = latest.current;
         const plan = planClose(dirty, answerRef.current !== null);
         if (plan.action === "allow") return true;
         if (plan.action === "block") return false;
@@ -52,6 +54,7 @@ export function useCloseGuard({
             if (saved === null) break;
           }
         }
+        if (answer === "discard") discardChanges(plan.docs.map((doc) => doc.id));
         return resolveClose(answer, results);
       })
       .then((off) => (gone ? off() : (unlisten = off)));

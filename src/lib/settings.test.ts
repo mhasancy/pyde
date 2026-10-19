@@ -18,6 +18,7 @@ describe("parseSettings", () => {
       parseSettings({ fontSize: 18, pythonPath: "/usr/bin/python3", localModel: "qwen" }),
     ).toEqual({
       fontSize: 18,
+      uiScale: 100,
       pythonPath: "/usr/bin/python3",
       localModel: "qwen",
       tabSize: 4,
@@ -28,5 +29,12 @@ describe("parseSettings", () => {
       liveCheck: false,
     });
     expect(parseSettings({ tabSize: 3 }).tabSize).toBe(4);
+  });
+
+  it("keeps supported interface scales and rejects corrupt values", () => {
+    expect(parseSettings({ uiScale: 200 }).uiScale).toBe(200);
+    expect(parseSettings({ uiScale: 125 }).uiScale).toBe(125);
+    expect(parseSettings({ uiScale: "200" }).uiScale).toBe(100);
+    expect(parseSettings({ uiScale: -1 }).uiScale).toBe(100);
   });
 });

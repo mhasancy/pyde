@@ -1,4 +1,3 @@
-import { EraserIcon, TerminalIcon } from "lucide-react";
 import {
   useLayoutEffect,
   useRef,
@@ -7,9 +6,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { OutputSegment, SegmentKind } from "./output-buffer";
 import type { RunState } from "./use-runner";
 
@@ -21,26 +18,23 @@ const SEGMENT_CLASS: Record<SegmentKind, string> = {
 };
 
 interface OutputPanelProps {
+  fontSize: number;
   output: OutputSegment[];
   state: RunState;
   inputRef: RefObject<HTMLInputElement | null>;
   onSendLine: (line: string) => void;
   onCloseInput: () => void;
-  onClear: () => void;
-  /** Header content (the Output / Shell tabs). */
-  title?: ReactNode;
   /** Shown while nothing has been printed yet. */
   emptyHint?: ReactNode;
 }
 
 export function OutputPanel({
+  fontSize,
   output,
   state,
   inputRef,
   onSendLine,
   onCloseInput,
-  onClear,
-  title,
   emptyHint,
 }: OutputPanelProps) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -77,27 +71,6 @@ export function OutputPanel({
 
   return (
     <section aria-label="Program output" className="flex h-full min-h-0 flex-col bg-card">
-      <header className="flex h-9 shrink-0 items-center gap-2 border-b px-3">
-        <TerminalIcon className="size-4 text-muted-foreground" />
-        {title ?? <h2 className="text-sm font-medium">Output</h2>}
-        <div className="ml-auto">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Clear output"
-                onClick={onClear}
-                disabled={!output.length}
-              >
-                <EraserIcon />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Clear output</TooltipContent>
-          </Tooltip>
-        </div>
-      </header>
-
       <div
         ref={scroller}
         onScroll={(event) => {
@@ -118,7 +91,10 @@ export function OutputPanel({
             </p>
           ))
         ) : (
-          <pre className="font-mono text-[13px] leading-relaxed break-words whitespace-pre-wrap">
+          <pre
+            style={{ fontSize }}
+            className="font-mono leading-relaxed break-words whitespace-pre-wrap"
+          >
             {output.map((segment, index) => (
               <span key={index} className={SEGMENT_CLASS[segment.kind]}>
                 {segment.text}
@@ -136,7 +112,7 @@ export function OutputPanel({
                 spellCheck={false}
                 autoComplete="off"
                 style={{ width: `${Math.max(1, line.length + 1)}ch` }}
-                className="max-w-full border-0 bg-transparent p-0 align-baseline font-mono text-[13px] leading-relaxed font-semibold text-ctp-green caret-primary outline-none"
+                className="max-w-full border-0 bg-transparent p-0 align-baseline font-mono text-[length:inherit] leading-[inherit] font-semibold text-ctp-green caret-primary outline-none"
               />
             )}
           </pre>

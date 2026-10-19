@@ -1,15 +1,30 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   ACCENTS,
+  contrastRatio,
   DEFAULT_THEME,
   FLAVORS,
   isDark,
   parseThemeChoice,
   resolveTheme,
   themeVariables,
+  readableHex,
+  colorHex,
+  accentHex,
 } from "./themes";
 
 describe("themeVariables", () => {
+  it("keeps selected view labels readable on their highlight", () => {
+    for (const flavor of FLAVORS) {
+      for (const accent of ACCENTS) {
+        const vars = themeVariables({ flavor, accent });
+        expect(
+          contrastRatio(vars["--primary"]!, vars["--accent"]!),
+          `${flavor}/${accent}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
   it("covers every flavor and accent combination", () => {
     for (const flavor of FLAVORS) {
       for (const accent of ACCENTS) {
@@ -24,7 +39,7 @@ describe("themeVariables", () => {
     const vars = themeVariables({ flavor: "mocha", accent: "mauve" });
     expect(vars["--background"]).toBe("#1e1e2e");
     expect(vars["--foreground"]).toBe("#cdd6f4");
-    expect(vars["--primary"]).toBe("#cba6f7");
+    expect(colorHex("mocha", "mauve")).toBe("#cba6f7");
   });
 
   it("swaps PyLabs surfaces into Latte/Mocha", () => {
@@ -43,22 +58,77 @@ describe("themeVariables", () => {
   });
 
   it("uses the PyLabs brand teal for the PyLabs accent", () => {
-    expect(themeVariables({ flavor: "latte", accent: "pylabs" })["--primary"]).toBe("#0b6a83");
+    expect(accentHex("latte", "pylabs")).toBe("#0b6a83");
     expect(themeVariables({ flavor: "mocha", accent: "pylabs" })["--primary"]).toBe("#22d3ee");
     expect(parseThemeChoice({ accent: "pylabs" }).accent).toBe("pylabs");
   });
 
-  it("puts dark text on accents in dark flavors and light text in Latte", () => {
+  it("puts readable text on accents in light and dark flavors", () => {
     expect(themeVariables({ flavor: "mocha", accent: "blue" })["--primary-foreground"]).toBe(
       "#11111b",
     );
     expect(themeVariables({ flavor: "latte", accent: "blue" })["--primary-foreground"]).toBe(
-      "#eff1f5",
+      "#ffffff",
     );
+  });
+
+  it("keeps controls, secondary text, and syntax readable in all 90 themes", () => {
+    expect(contrastRatio("#000000", "#ffffff")).toBe(21);
+    expect(contrastRatio("#777777", "#ffffff")).toBeCloseTo(4.478, 3);
+    for (const flavor of FLAVORS) {
+      for (const accent of ACCENTS) {
+        const vars = themeVariables({ flavor, accent });
+        expect(
+          contrastRatio(vars["--primary"]!, vars["--primary-foreground"]!),
+        ).toBeGreaterThanOrEqual(4.5);
+        for (const surface of ["--background", "--card", "--muted"]) {
+          for (const text of [
+            "--primary",
+            "--muted-foreground",
+            "--destructive",
+            "--ctp-green",
+            "--ctp-yellow",
+          ]) {
+            expect(contrastRatio(vars[text]!, vars[surface]!)).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+        expect(
+          contrastRatio(readableHex(flavor, colorHex(flavor, "overlay2")), vars["--background"]!),
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 
   it("knows which flavors are dark", () => {
     expect(FLAVORS.map(isDark)).toEqual([false, false, true, true, true, true]);
+  });
+
+  it("keeps Run and Stop labels readable when hovered and pressed", () => {
+    const composite = (foreground: string, background: string, alpha: number) =>
+      `#${[1, 3, 5]
+        .map((start) =>
+          Math.round(
+            Number.parseInt(foreground.slice(start, start + 2), 16) * alpha +
+              Number.parseInt(background.slice(start, start + 2), 16) * (1 - alpha),
+          )
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join("")}`;
+    for (const flavor of FLAVORS) {
+      for (const accent of ACCENTS) {
+        const vars = themeVariables({ flavor, accent });
+        for (const role of ["primary", "destructive"]) {
+          for (const alpha of [1, 0.9]) {
+            const background = composite(vars[`--${role}`]!, vars["--card"]!, alpha);
+            expect(
+              contrastRatio(vars[`--${role}-foreground`]!, background),
+              `${flavor}/${accent}/${role}/${alpha}`,
+            ).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+      }
+    }
   });
 });
 

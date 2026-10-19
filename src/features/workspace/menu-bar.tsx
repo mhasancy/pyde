@@ -1,15 +1,11 @@
 import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Button } from "@/components/ui/button";
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   undo,
   redo,
@@ -22,10 +18,23 @@ import {
 import { startCompletion } from "@codemirror/autocomplete";
 import { openSearchPanel } from "@codemirror/search";
 import type { EditorView } from "@codemirror/view";
-import type { ReactNode, RefObject } from "react";
-import { backend } from "@/lib/backend";
-import { WindowControls } from "@/features/workspace/window-controls";
-import { printSource } from "@/features/workspace/print";
+import { toast } from "sonner";
+import {
+  Menubar,
+  MenubarMenu,
+  MenubarTrigger,
+  MenubarContent,
+  MenubarItem,
+  MenubarCheckboxItem,
+  MenubarSeparator,
+  MenubarSub,
+  MenubarSubTrigger,
+  MenubarSubContent,
+} from "@/components/ui/menubar";
+import { backend, type AppMenu, type AppMenuItem } from "@/lib/backend";
+import { IS_MAC, shortcutLabel } from "@/lib/platform";
+import { WindowControls } from "./window-controls";
+import { printSource } from "./print";
 import {
   cutSelection,
   copySelection,
@@ -40,25 +49,12 @@ import { VIEW_DEFS } from "@/features/views/view-defs";
 
 type FileApi = ReturnType<typeof useDocument>;
 
-const MOD =
-  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
-
-/** A menu item's shortcut, right-aligned in plain text like a macOS menu. */
-function Shortcut({ keys }: { keys: string }) {
-  // macOS writes chords as symbols with no separators: ⌘⇧S.
-  const shown =
-    MOD === "⌘" ? keys.replace("Shift", "⇧").replace("Alt", "⌥").replaceAll("+", "") : keys;
-  return <span className="ml-auto pl-6 text-muted-foreground tabular-nums">{shown}</span>;
-}
-
-/** One Edit-menu command against the editor; does nothing when the editor is gone. */
 function withView(
   viewRef: RefObject<EditorView | null>,
   run: (view: EditorView) => boolean | void | Promise<void>,
-): () => void {
+) {
   return () => {
-    const view = viewRef.current;
-    if (view) void run(view);
+    if (viewRef.current) void run(viewRef.current);
   };
 }
 
@@ -147,289 +143,307 @@ export function MenuBar({
   /** Run/Stop and the theme button, drawn at the title bar's right end. */
   toolbar: ReactNode;
 }) {
-  const api = file;
+  const actions = new Map<string, () => void>();
+  const command = (
+    id: string,
+    text: string,
+    action: () => void,
+    shortcut?: string,
+    enabled = true,
+  ): AppMenuItem => {
+    actions.set(id, action);
+    return { id, text, shortcut, enabled };
+  };
+  const edit = (
+    id: string,
+    text: string,
+    run: (view: EditorView) => boolean | void | Promise<void>,
+    shortcut?: string,
+  ) => command(id, text, withView(viewRef, run), shortcut);
+  const menus: AppMenu[] = [
+    {
+      text: "File",
+      items: [
+        command("new", "New File", file.newFile, "CmdOrCtrl+N"),
+        ...(IS_MAC ? [command("new-tab", "New Tab", file.newFile, "CmdOrCtrl+T")] : []),
+        command("open", "Open…", () => void file.openFile(), "CmdOrCtrl+O"),
+        {
+          id: "recent",
+          text: "Recent Files",
+          enabled: file.recents.length > 0,
+          items: file.recents.map((path, i) =>
+            command(`recent-${i}`, path, () => void file.openPath(path)),
+          ),
+        },
+        null,
+        command(
+          "close-tab",
+          "Close File",
+          () => void file.closeDocument(file.activeId),
+          "CmdOrCtrl+W",
+        ),
+        command(
+          "close-all",
+          "Close All Files",
+          () => void file.closeAllDocuments(),
+          IS_MAC ? "CmdOrCtrl+Alt+W" : "CmdOrCtrl+Shift+W",
+        ),
+        ...(IS_MAC
+          ? [
+              command(
+                "close-window",
+                "Close Window",
+                () => void backend.closeWindow(),
+                "CmdOrCtrl+Shift+W",
+              ),
+            ]
+          : []),
+        null,
+        command("save", "Save", () => void file.save(), "CmdOrCtrl+S"),
+        command(
+          "save-all",
+          "Save All Files",
+          () => void file.saveAll(),
+          "CmdOrCtrl+Alt+S",
+          file.dirtyDocs.length > 0,
+        ),
+        command("save-as", "Save As…", () => void file.saveAs(), "CmdOrCtrl+Shift+S"),
+        command("save-copy", "Save Copy…", () => void file.saveCopy()),
+        command(
+          "rename",
+          "Move / Rename…",
+          () => void file.renameDocument(),
+          undefined,
+          Boolean(file.doc.path),
+        ),
+        null,
+        command("print", "Print…", () => printSource(file.doc.name, file.doc.text), "CmdOrCtrl+P"),
+        null,
+        command(
+          "quit",
+          IS_MAC ? "Quit PyDE" : "Exit",
+          () => void (IS_MAC ? backend.quitApp() : backend.closeWindow()),
+          IS_MAC ? "CmdOrCtrl+Q" : "Alt+F4",
+        ),
+      ],
+    },
+    {
+      text: "Edit",
+      items: [
+        edit("undo", "Undo", undo, "CmdOrCtrl+Z"),
+        edit("redo", "Redo", redo, "CmdOrCtrl+Shift+Z"),
+        null,
+        edit("cut", "Cut", cutSelection, "CmdOrCtrl+X"),
+        edit("copy", "Copy", copySelection, "CmdOrCtrl+C"),
+        edit("paste", "Paste", pasteClipboard, "CmdOrCtrl+V"),
+        edit("select-all", "Select All", selectAll, "CmdOrCtrl+A"),
+        null,
+        edit("indent", "Indent Selected Lines", indentAtCursor, "Tab"),
+        edit("dedent", "Dedent Selected Lines", indentLess, "Shift+Tab"),
+        edit("replace-tabs", "Replace Tabs with Spaces", replaceTabsWithSpaces),
+        null,
+        edit("toggle-comment", "Toggle Comment", toggleComment, "CmdOrCtrl+3"),
+        edit("comment", "Comment Out", lineComment, "Alt+3"),
+        edit("uncomment", "Uncomment", lineUncomment, "Alt+4"),
+        null,
+        command("go-to-line", "Go to Line…", onGotoLine, "CmdOrCtrl+G"),
+        edit("complete", "Auto-complete", startCompletion, "Ctrl+Space"),
+        edit("parameters", "Show Parameter Info", showParameterInfo, "CmdOrCtrl+Shift+Space"),
+        edit("find", "Find & Replace…", openSearchPanel, "CmdOrCtrl+F"),
+        null,
+        command("clear-shell", "Clear Shell", onClearShell, "CmdOrCtrl+L"),
+      ],
+    },
+    {
+      text: "View",
+      items: [
+        ...VIEW_DEFS.map((def) => ({
+          ...command(`view-${def.id}`, def.label, () => onToggleView(def.id)),
+          checked: openViews.includes(def.id),
+        })),
+        {
+          ...command("output", "Output and Shell", () =>
+            onPanelsChange({ ...panels, output: !panels.output }),
+          ),
+          checked: panels.output,
+        },
+        null,
+        command("font-increase", "Increase Text Size", onIncreaseFont, "CmdOrCtrl+="),
+        command("font-decrease", "Decrease Text Size", onDecreaseFont, "CmdOrCtrl+-"),
+        null,
+        command(
+          "focus-editor",
+          "Focus Editor",
+          onFocusEditor,
+          IS_MAC ? "CmdOrCtrl+Alt+1" : "Alt+E",
+        ),
+        command("focus-shell", "Focus Shell", onFocusShell, IS_MAC ? "CmdOrCtrl+Alt+2" : "Alt+S"),
+        null,
+        command(
+          "fullscreen",
+          "Enter / Exit Full Screen",
+          () => void backend.toggleFullscreenWindow(),
+          IS_MAC ? "Ctrl+Cmd+F" : "F11",
+        ),
+        command("minimize", "Minimize", onMinimize),
+      ],
+    },
+    {
+      text: "Run",
+      items: [
+        command("run", "Run Current Script", onRun, "F5", !runnerBusy),
+        command("debug-nice", "Debug Slowly", () => onDebug("nice"), "CmdOrCtrl+F5", !runnerBusy),
+        command("debug-fast", "Debug Faster", () => onDebug("fast"), "Shift+F5", !runnerBusy),
+        command("trace", "Record Values on Every Line", onTrace, undefined, !runnerBusy),
+        command(
+          "terminal",
+          "Run in a Terminal Window",
+          onRunInTerminal,
+          IS_MAC ? "CmdOrCtrl+Alt+T" : "CmdOrCtrl+T",
+          !runnerBusy && hasSavedFile,
+        ),
+        null,
+        command("run-to-line", "Run to Line", onRunToLine, "CmdOrCtrl+F8", paused),
+        command("step-over", "Step Over", () => onStep("over"), "F6", paused),
+        command("step-into", "Step Into", () => onStep("into"), "F7", paused),
+        command("step-out", "Step Out", () => onStep("out"), "F8", paused),
+        command("continue", "Continue", () => onStep("resume"), "CmdOrCtrl+F12", paused),
+        command("eof", "Send End-of-file to the Program", onSendEof, undefined, outputBusy),
+        command("stop", "Stop the Program", onInterrupt, "CmdOrCtrl+F2", outputBusy),
+        null,
+        command("visualize", "Visualize Program…", onVisualize),
+        command("interpreter", "Configure Interpreter…", onConfigureInterpreter),
+      ],
+    },
+    {
+      text: "Tools",
+      items: [
+        command("packages", "Manage Packages…", onManagePackages),
+        command("system-shell", "Open System Shell…", onOpenSystemShell),
+        null,
+        command("program-folder", "Open PyDE Program Folder…", onRevealAppFolder),
+        command("settings", "Settings…", onPreferences, "CmdOrCtrl+,"),
+      ],
+    },
+    {
+      text: "Help",
+      items: [
+        command("help", "PyDE Help", onOpenHelp),
+        null,
+        command("versions", "Version History", onVersionHistory),
+        command("report", "Report a Problem…", onReportProblems),
+        command("about", "About PyDE", onAbout),
+      ],
+    },
+  ];
+  const actionsRef = useRef(actions);
+  useLayoutEffect(() => {
+    actionsRef.current = actions;
+  });
+  const nativeMenus = IS_MAC && backend.kind === "desktop";
+  const [nativeReady, setNativeReady] = useState(nativeMenus);
+  const menuState = JSON.stringify(menus);
+  useEffect(() => {
+    if (!nativeMenus) return;
+    let active = true;
+    void backend
+      .setAppMenu(JSON.parse(menuState) as AppMenu[], (id) => {
+        if (document.querySelector('[data-slot="dialog-content"][data-state="open"]')) return;
+        actionsRef.current.get(id)?.();
+      })
+      .then(
+        () => {
+          if (active) setNativeReady(true);
+        },
+        () => {
+          if (active) {
+            setNativeReady(false);
+            toast.error("The system menu could not open. Use the menus in this window.");
+          }
+        },
+      );
+    return () => {
+      active = false;
+    };
+  }, [menuState, nativeMenus]);
+
   return (
-    <nav
-      aria-label="Menus"
-      // "deep": the row's empty part drags the window, the buttons inside it still work.
+    <header
+      data-titlebar
       data-tauri-drag-region="deep"
-      className="flex h-11 shrink-0 items-center gap-0.5 border-b bg-card pr-2 pl-4"
+      className="relative flex min-h-11 shrink-0 items-center gap-3 border-b bg-card/95 px-4"
     >
-      <div className="mr-3">
-        <WindowControls />
-      </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-7 px-2 text-sm font-normal text-foreground/80">
-            File
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="min-w-64">
-          <DropdownMenuItem onClick={() => api.newFile()}>
-            New <Shortcut keys={`${MOD}+N`} />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => void api.openFile()}>
-            Open… <Shortcut keys={`${MOD}+O`} />
-          </DropdownMenuItem>
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger disabled={!api.recents.length}>
-              <span className="truncate">Recent files</span>
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="max-w-md">
-              {api.recents.map((path) => (
-                <DropdownMenuItem
-                  key={path}
-                  className="font-mono text-xs"
-                  onClick={() => void api.openPath(path)}
-                >
-                  <span className="truncate">{path}</span>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => void api.closeDocument(api.activeId)}>
-            Close <Shortcut keys={`${MOD}+W`} />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => void api.closeAllDocuments()}>
-            Close all <Shortcut keys={`${MOD}+Shift+W`} />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => void api.save()}>
-            Save <Shortcut keys={`${MOD}+S`} />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => void api.saveAll()} disabled={!api.dirtyDocs.length}>
-            Save All files <Shortcut keys={`${MOD}+Alt+S`} />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => void api.saveAs()}>
-            Save as… <Shortcut keys={`${MOD}+Shift+S`} />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => void api.saveCopy()}>Save copy…</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => void api.renameDocument()} disabled={!api.doc.path}>
-            Move / rename…
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => printSource(api.doc.name, api.doc.text)}>
-            Print… <Shortcut keys={`${MOD}+P`} />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => void backend.closeWindow()}>
-            Exit <Shortcut keys="Alt+F4" />
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-7 px-2 text-sm font-normal text-foreground/80">
-            Edit
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="min-w-72">
-          <DropdownMenuItem onClick={withView(viewRef, (view) => undo(view))}>
-            Undo <Shortcut keys={`${MOD}+Z`} />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={withView(viewRef, (view) => redo(view))}>
-            Redo <Shortcut keys={`${MOD}+Y`} />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={withView(viewRef, (view) => cutSelection(view))}>
-            Cut <Shortcut keys={`${MOD}+X`} />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={withView(viewRef, (view) => copySelection(view))}>
-            Copy <Shortcut keys={`${MOD}+C`} />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={withView(viewRef, (view) => pasteClipboard(view))}>
-            Paste <Shortcut keys={`${MOD}+V`} />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={withView(viewRef, (view) => selectAll(view))}>
-            Select all <Shortcut keys={`${MOD}+A`} />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={withView(viewRef, (view) => indentAtCursor(view))}>
-            Indent selected lines <Shortcut keys="Tab" />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={withView(viewRef, (view) => indentLess(view))}>
-            Dedent selected lines <Shortcut keys="Shift+Tab" />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={withView(viewRef, (view) => replaceTabsWithSpaces(view))}>
-            Replace tabs with spaces
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={withView(viewRef, (view) => toggleComment(view))}>
-            Toggle comment <Shortcut keys={`${MOD}+3`} />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={withView(viewRef, (view) => lineComment(view))}>
-            Comment out <Shortcut keys="Alt+3" />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={withView(viewRef, (view) => lineUncomment(view))}>
-            Uncomment <Shortcut keys="Alt+4" />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={onGotoLine}>
-            Go to line… <Shortcut keys={`${MOD}+G`} />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={withView(viewRef, (view) => startCompletion(view))}>
-            Auto-complete <Shortcut keys={`${MOD}+Space`} />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={withView(viewRef, (view) => showParameterInfo(view))}>
-            Show parameter info <Shortcut keys={`${MOD}+Shift+Space`} />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={withView(viewRef, (view) => openSearchPanel(view))}>
-            Find &amp; Replace <Shortcut keys={`${MOD}+F`} />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={onClearShell}>
-            Clear shell <Shortcut keys={`${MOD}+L`} />
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-7 px-2 text-sm font-normal text-foreground/80">
-            View
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="min-w-64">
-          {VIEW_DEFS.map((def) => (
-            <DropdownMenuCheckboxItem
-              key={def.id}
-              checked={openViews.includes(def.id)}
-              onCheckedChange={() => onToggleView(def.id)}
-              onSelect={(event) => event.preventDefault()}
-            >
-              {def.label}
-            </DropdownMenuCheckboxItem>
+      <WindowControls />
+      {!nativeReady && (
+        <Menubar className="h-auto min-w-0 gap-0.5 overflow-x-auto rounded-none border-0 bg-transparent p-0">
+          {menus.map((menu) => (
+            <MenubarMenu key={menu.text}>
+              <MenubarTrigger className="h-7 px-2 font-normal">{menu.text}</MenubarTrigger>
+              <MenubarContent className="min-w-64">
+                <MenuItems items={menu.items} actions={actions} />
+              </MenubarContent>
+            </MenubarMenu>
           ))}
-          <DropdownMenuCheckboxItem
-            checked={panels.output}
-            onCheckedChange={(checked) => onPanelsChange({ ...panels, output: checked })}
-            onSelect={(event) => event.preventDefault()}
-          >
-            Shell (Output)
-          </DropdownMenuCheckboxItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={onIncreaseFont}>
-            Increase font size <Shortcut keys={`${MOD}++`} />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={onDecreaseFont}>
-            Decrease font size <Shortcut keys={`${MOD}+-`} />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={onFocusEditor}>
-            Focus editor <Shortcut keys="Alt+E" />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={onFocusShell}>
-            Focus shell <Shortcut keys="Alt+S" />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={onMinimize}>Minimize</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-7 px-2 text-sm font-normal text-foreground/80">
-            Run
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="min-w-72">
-          <DropdownMenuItem onClick={onRun} disabled={runnerBusy}>
-            Run current script <Shortcut keys="F5" />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onDebug("nice")} disabled={runnerBusy}>
-            Debug current script, nice and slow <Shortcut keys={`${MOD}+F5`} />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onDebug("fast")} disabled={runnerBusy}>
-            Debug current script, faster <Shortcut keys="Shift+F5" />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={onTrace} disabled={runnerBusy}>
-            Record values on every line
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={onRunInTerminal}
-            disabled={runnerBusy || !hasSavedFile}
-            title={
-              hasSavedFile
-                ? undefined
-                : "Only for files already saved; save the file first and try again."
-            }
-          >
-            Run current script in a terminal window <Shortcut keys={`${MOD}+T`} />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={onRunToLine} disabled={!paused}>
-            Run to line <Shortcut keys={`${MOD}+F8`} />
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled
-            title="Not possible here: Python Debugger has no rewind. Step through again instead."
-          >
-            Step back <Shortcut keys={`${MOD}+B`} />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => onStep("over")} disabled={!paused}>
-            Step over <Shortcut keys="F6" />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onStep("into")} disabled={!paused}>
-            Step into <Shortcut keys="F7" />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onStep("out")} disabled={!paused}>
-            Step out <Shortcut keys="F8" />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onStep("resume")} disabled={!paused}>
-            Continue <Shortcut keys={`${MOD}+F12`} />
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={onSendEof} disabled={!outputBusy}>
-            Send end-of-file to the program
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={onInterrupt} disabled={!outputBusy}>
-            Interrupt the program <Shortcut keys={`${MOD}+F2`} />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={onVisualize}>
-            Visualize program… (Python Tutor)
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={onConfigureInterpreter}>
-            Configure interpreter…
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-7 px-2 text-sm font-normal text-foreground/80">
-            Tools
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="min-w-64">
-          <DropdownMenuItem onClick={onManagePackages}>Manage packages…</DropdownMenuItem>
-          <DropdownMenuItem onClick={onOpenSystemShell}>Open system shell…</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={onRevealAppFolder}>Open PyDE program folder…</DropdownMenuItem>
-          <DropdownMenuItem onClick={onPreferences}>Settings…</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-7 px-2 text-sm font-normal text-foreground/80">
-            Help
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          <DropdownMenuItem onClick={onOpenHelp}>Help contents</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={onVersionHistory}>Version history</DropdownMenuItem>
-          <DropdownMenuItem onClick={onReportProblems}>Report problems</DropdownMenuItem>
-          <DropdownMenuItem onClick={onAbout}>About PyDE</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <div className="ml-auto flex items-center gap-1">{toolbar}</div>
-    </nav>
+        </Menubar>
+      )}
+      {nativeReady && (
+        <span
+          data-tauri-drag-region="deep"
+          className="min-w-0 flex-1 truncate text-center text-sm font-medium text-muted-foreground"
+        >
+          {file.doc.name}
+        </span>
+      )}
+      <div className="ml-auto flex shrink-0 items-center gap-1">{toolbar}</div>
+    </header>
   );
+}
+
+function MenuItems({
+  items,
+  actions,
+}: {
+  items: (AppMenuItem | null)[];
+  actions: Map<string, () => void>;
+}) {
+  return items.map((item, index) => {
+    if (!item) return <MenubarSeparator key={`separator-${index}`} />;
+    if (item.items)
+      return (
+        <MenubarSub key={item.id}>
+          <MenubarSubTrigger disabled={item.enabled === false}>{item.text}</MenubarSubTrigger>
+          <MenubarSubContent className="max-w-md">
+            <MenuItems items={item.items} actions={actions} />
+          </MenubarSubContent>
+        </MenubarSub>
+      );
+    const label = (
+      <>
+        <span className="truncate">{item.text}</span>
+        {item.shortcut && (
+          <span className="ml-auto pl-6 text-xs">{shortcutLabel(item.shortcut)}</span>
+        )}
+      </>
+    );
+    if (item.checked !== undefined)
+      return (
+        <MenubarCheckboxItem
+          key={item.id}
+          checked={item.checked}
+          onCheckedChange={() => actions.get(item.id)?.()}
+          onSelect={(event) => event.preventDefault()}
+        >
+          {label}
+        </MenubarCheckboxItem>
+      );
+    return (
+      <MenubarItem
+        key={item.id}
+        disabled={item.enabled === false}
+        onSelect={() => actions.get(item.id)?.()}
+      >
+        {label}
+      </MenubarItem>
+    );
+  });
 }

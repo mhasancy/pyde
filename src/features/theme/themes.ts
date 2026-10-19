@@ -173,6 +173,40 @@ export function accentHex(flavor: Flavor, accent: Accent): string {
   return colorHex(flavor, accent);
 }
 
+export function contrastRatio(first: string, second: string): number {
+  const luminance = (hex: string) => {
+    const rgb = [1, 3, 5].map((start) => {
+      const value = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return rgb[0]! * 0.2126 + rgb[1]! * 0.7152 + rgb[2]! * 0.0722;
+  };
+  const a = luminance(first);
+  const b = luminance(second);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+/** Keep each hue, bringing small text up to readable contrast on the app's surfaces. */
+export function readableHex(flavor: Flavor, hex: string): string {
+  const surfaces = ["base", "mantle", "surface0", ...(isDark(flavor) ? ["surface1"] : [])].map(
+    (name) => colorHex(flavor, name as ColorName),
+  );
+  const target = colorHex(flavor, "text");
+  for (let step = 0; step <= 20; step++) {
+    const mixed = `#${[1, 3, 5]
+      .map((start) => {
+        const from = Number.parseInt(hex.slice(start, start + 2), 16);
+        const to = Number.parseInt(target.slice(start, start + 2), 16);
+        return Math.round(from + (to - from) * (step / 20))
+          .toString(16)
+          .padStart(2, "0");
+      })
+      .join("")}`;
+    if (surfaces.every((surface) => contrastRatio(mixed, surface) >= 4.5)) return mixed;
+  }
+  return target;
+}
+
 /**
  * CSS custom properties for a flavor + accent. They feed the shadcn/ui tokens
  * (`--background`, `--primary`, …) and expose every Catppuccin color as
@@ -180,8 +214,9 @@ export function accentHex(flavor: Flavor, accent: Accent): string {
  */
 export function themeVariables({ flavor, accent }: Theme): Record<string, string> {
   const c = (name: ColorName) => colorHex(flavor, name);
-  const a = accentHex(flavor, accent);
-  const onColor = isDark(flavor) ? c("crust") : c("base");
+  const a = readableHex(flavor, accentHex(flavor, accent));
+  const preferredOnColor = isDark(flavor) ? c("crust") : "#ffffff";
+  const onColor = contrastRatio(a, preferredOnColor) >= 4.5 ? preferredOnColor : "#11111b";
   const vars: Record<string, string> = {
     "--background": c("base"),
     "--foreground": c("text"),
@@ -191,13 +226,18 @@ export function themeVariables({ flavor, accent }: Theme): Record<string, string
     "--popover-foreground": c("text"),
     "--primary": a,
     "--primary-foreground": onColor,
+    "--shadow-control": "inset 0 1px 0 rgb(255 255 255 / 0.2), 0 1px 2px rgb(0 0 0 / 0.15)",
     "--secondary": c("surface0"),
     "--secondary-foreground": c("text"),
     "--muted": c("surface0"),
-    "--muted-foreground": c("subtext0"),
-    "--accent": c("surface1"),
+    "--muted-foreground": readableHex(flavor, c("subtext0")),
+    "--accent": isDark(flavor) ? c("surface1") : c("surface0"),
     "--accent-foreground": c("text"),
-    "--destructive": c("red"),
+    "--destructive": readableHex(flavor, c("red")),
+    "--destructive-foreground":
+      contrastRatio(readableHex(flavor, c("red")), preferredOnColor) >= 4.5
+        ? preferredOnColor
+        : "#11111b",
     "--border": c("surface0"),
     "--input": c("surface1"),
     "--ring": a,
@@ -218,8 +258,19 @@ export function themeVariables({ flavor, accent }: Theme): Record<string, string
     "--warning": c("yellow"),
     "--info": c("blue"),
   };
-  for (const name of COLOR_NAMES) vars[`--ctp-${name}`] = c(name);
-  vars["--ctp-pylabs"] = accentHex(flavor, "pylabs");
+  for (const name of COLOR_NAMES) {
+    vars[`--ctp-${name}`] = CTP_ACCENTS.includes(name as AccentName)
+      ? readableHex(flavor, c(name))
+      : c(name);
+  }
+  vars["--ctp-pylabs"] = readableHex(flavor, accentHex(flavor, "pylabs"));
+  vars["--success"] = vars["--ctp-green"]!;
+  vars["--warning"] = vars["--ctp-yellow"]!;
+  vars["--info"] = vars["--ctp-blue"]!;
+  vars["--window-close"] = "#ff5f57";
+  vars["--window-minimize"] = "#febc2e";
+  vars["--window-zoom"] = "#28c840";
+  vars["--window-glyph"] = "#11111b";
   return vars;
 }
 

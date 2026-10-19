@@ -274,5 +274,21 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 ## macOS experience audit, October 19, 2026
 
 - [x] Inspect typography, window chrome, controls, motion, accessibility, and desktop integration against macOS guidance (including contrast calculations for all 90 flavor/accent combinations).
-- [~] Inspect the running interface in light and dark themes and record runtime verification limits (preview started, but the available browser cannot reach localhost and native inspection is unavailable; saved screenshots predate the current title bar).
+- [x] Inspect the running interface in light and dark themes and record runtime verification limits (the initial audit could not access the live app; the implementation pass below verified the Windows window and isolated browser previews).
 - [x] Report the current strengths and prioritize the gaps that prevent a convincing Mac app experience (window/menu behavior, shortcuts, motion preferences, contrast, keyboard access, and visual consistency).
+
+## Complete the Mac app experience, October 19, 2026
+
+- [x] Define the implementation scope and work on a dedicated feature branch (`agents/mac-app-experience`).
+- [x] Make every theme readable, scale the interface and output, and apply consistent accessible motion and materials (all 90 theme combinations checked; interface scaling 100–200%; frontend checks, 158 tests, and build passed).
+- [x] Complete desktop menu and keyboard behavior, replace inconsistent icons, and update learner help.
+- [x] Remember the workspace arrangement and finish keyboard navigation for tabs and views.
+- [x] Add native macOS menus, window controls, Settings presentation, and window lifecycle behavior while keeping the backend contracts in sync (native macOS device checks remain documented in `docs/MAC_EXPERIENCE.md`).
+- [x] Fit new windows to the monitor's work area, including window borders and display scaling (the desktop check found the status bar below the taskbar at the original 800px height; normal minimum sizes now shrink when necessary on scaled displays).
+- [x] Honor Don't Save when closing the window so discarded edits do not return from the recovery session.
+- [x] Synchronize Settings and themes explicitly across desktop windows (the live WebView check found that storage events alone did not update the main window; theme, interface size, and editor text changes now update both windows).
+- [x] Keep keyboard focus in the Output/Shell tab strip when using arrow keys, while preserving unfinished input (verified against a running Python Shell).
+- [x] Run all required checks and exercise Run, input, Stop, errors, themes, keyboard access, and reduced motion in the app where available (180 frontend, 63 Python, and 51 Rust tests; Windows desktop plus Latte/Mocha browser checks at 100% and 200%).
+- [x] Review the final changes, update documentation, and open pull request #7 with visual and test evidence.
+- [x] Preserve automatic system appearance for native window chrome when Same as my computer is selected (clears Tauri's explicit theme override; browser light/dark changes verified).
+- [x] Verify the hosted Windows, macOS, and Linux CI checks (all 10 jobs passed on pull request #7).

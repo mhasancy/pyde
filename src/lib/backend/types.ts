@@ -108,6 +108,27 @@ export interface PackageInfo {
 }
 
 /** Everything the UI needs from the desktop side. */
+export interface AppMenuItem {
+  id: string;
+  text: string;
+  shortcut?: string;
+  enabled?: boolean;
+  checked?: boolean;
+  items?: (AppMenuItem | null)[];
+}
+
+export interface AppMenu {
+  text: string;
+  items: (AppMenuItem | null)[];
+}
+
+export interface WindowState {
+  focused: boolean;
+  fullscreen: boolean;
+}
+
+export type PreferenceChange = { key: "settings" | "theme"; value: unknown } | { key: "request" };
+
 export interface Backend {
   readonly kind: "desktop" | "browser";
   detectPython(preferred?: string | null): Promise<PythonInfo>;
@@ -148,6 +169,12 @@ export interface Backend {
   confirm(message: string, title: string): Promise<boolean>;
   openExternal(url: string): Promise<void>;
   appVersion(): Promise<string>;
+  setAppMenu(menus: AppMenu[], onAction: (id: string) => void): Promise<void>;
+  openSettings(): Promise<void>;
+  publishPreference(change: PreferenceChange): Promise<void>;
+  onPreferenceChange(handler: (change: PreferenceChange) => void): Promise<() => void>;
+  quitApp(): Promise<void>;
+  onWindowState(handler: (state: WindowState) => void): Promise<() => void>;
   /** Title of the OS window, e.g. "PyDE - hello.py". The full path is shown in the status bar. */
   setWindowTitle(title: string): Promise<void>;
   /**
@@ -160,6 +187,8 @@ export interface Backend {
   /** The window starts hidden; the UI shows it after its first paint (no flash of wrong colors). */
   showWindow(): Promise<void>;
   toggleMaximizeWindow(): Promise<void>;
+  toggleFullscreenWindow(): Promise<void>;
+  setWindowTheme(theme: "light" | "dark" | null): Promise<void>;
   /** Asks to close, so the unsaved-changes guard still runs. */
   closeWindow(): Promise<void>;
   localModelStatus(): Promise<LocalModelStatus>;
