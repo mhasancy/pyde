@@ -1,6 +1,8 @@
 # PyDE speed and beginner workflow review
 
-Date: October 20, 2026. Baseline source: `d352497` on `agents/golden-gate-design`. Fixes are tracked on `agents/speed-review-fixes` below.
+Date: October 20, 2026. Baseline source: `d352497` on `agents/golden-gate-design`. The fixes below were
+merged in [PR #10](https://github.com/mhasancy/pyde/pull/10) and are included in v0.1.0. See the
+[release notes](releases/v0.1.0.md) for packaging and remaining platform limits.
 
 ## Baseline verdict
 
