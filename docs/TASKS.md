@@ -246,3 +246,20 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Reject Ollama cloud aliases before sending prompts, prevent metaclass preview side effects, and reap discarded warm processes.
 - [x] Commit the completed fixes on the branch and open pull request #4.
 - [x] Confirm the hosted Linux, Windows, and macOS checks pass (all 10 CI jobs passed).
+
+## Flat app icon and file associations, October 19, 2026
+
+- [x] Replace the glossy app icon with a flat mark that stays clear at taskbar sizes.
+- [x] Regenerate and verify the Windows, macOS, Linux, and in-app icon assets (ICO 16–256 px, full ICNS set, all 15 PNGs, and matching SVG/favicon).
+- [x] Connect Python file associations to the same icon and open associated files in the editor (Windows paths, macOS file URLs, preserved unsaved edits, and readable file errors).
+- [x] Run the required checks (155 frontend, 63 Python, and 49 Rust tests; format/lint/types, UI build, and Clippy).
+- [x] Verify the Windows desktop (file tabs, input, loop Stop, error explanation, Latte and Mocha) and build/check the NSIS installer; macOS/Linux desktop appearance and installed associations were not manually tested.
+- [x] Open pull request #5, based on the pending review-fixes branch; all 10 hosted CI checks passed.
+
+## Windows taskbar icon size, October 19, 2026
+
+- [x] Measure the Windows icon artwork and check how the running window and pinned shortcut select it (32px artwork fills its frame; PyDE's white mark is 14px tall versus Claude's 22px and WhatsApp's 20px).
+- [x] Correct the taskbar icon size while keeping the flat PyDE design (the white mark now reaches 21px at 32px, matching the reference apps; all ICO sizes pass the 60% height check).
+- [x] Verify the rebuilt Windows app in Latte and Mocha; Run, input, loop Stop, and error explanation passed. The executable's extracted 32px symbol is 21px tall.
+- [x] Run all required checks (155 frontend, 63 Python, 49 Rust tests; format/lint/types, UI build, and Clippy).
+- [x] Rebuild the Windows installer and update pull request #5 with the size correction (both app and setup EXEs embed the larger 21px mark).
