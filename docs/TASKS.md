@@ -24,9 +24,11 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [~] CI workflow (web, Python matrix, Rust on Linux/Windows/macOS) and draft release workflow. The
   release workflow hasn't been run yet; run it once from the Actions tab and check the installers.
 - [x] Docs: README, AGENTS.md (handoff rules), ARCHITECTURE, ERROR_EXPLAINER
+- [x] Docs refresh (Oct 2026): README features/shortcuts/layout, ARCHITECTURE (Shell, debugger, views,
+      terminal, limitations)
 - [x] Checked end to end in the real window (Linux, Xvfb): run, input, error explanation, stop, themes, About
 
-## Phase 1: MVP polish (next up)
+## Phase 1: MVP polish
 
 - [x] About dialog: drop the "Made by" heading and the job title, link to mahadi.net
 - [x] Thonny-style tab strip above the editor showing the open file's name and a close button
