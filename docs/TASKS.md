@@ -17,7 +17,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Limit retained output lines as well as characters, explain hidden output, and repeat the stress memory check (first fix build exceeded the 384 MiB recovery target; 2,000-line retention lowered the measured recovery median from 531.19 to 248.91 MiB).
 - [x] Run the required frontend, Python, and Rust checks and exercise the desktop workflows in Latte and Mocha (189 frontend, 71 Python, 54 Rust tests; checks, build, formatting, Clippy; both themes visually checked).
 - [x] Rerun the relevant review-team checks and address remaining findings (correctness, performance/reliability, testing, and beginner UX checks are clear).
-- [ ] Open a pull request for the reviewed fixes.
+- [x] Open a pull request for the reviewed fixes ([PR #10](https://github.com/mhasancy/pyde/pull/10)); CI status is tracked in its checks.
 
 Required handoff gate: every CI job on the pull request must pass.
 
