@@ -78,6 +78,7 @@ export function MenuBar({
   onGotoLine,
   onClearShell,
   runnerBusy,
+  outputBusy,
   paused,
   hasSavedFile,
   onRun,
@@ -116,6 +117,7 @@ export function MenuBar({
   onClearShell: () => void;
   /** A program is starting or running; new runs and debug runs wait. */
   runnerBusy: boolean;
+  outputBusy: boolean;
   /** The debugger is waiting at a line of a debug run. */
   paused: boolean;
   /** The active file has a saved path (Run-in-terminal needs a real file). */
@@ -381,10 +383,10 @@ export function MenuBar({
           <DropdownMenuItem onClick={() => onStep("resume")} disabled={!paused}>
             Continue <Shortcut keys={`${MOD}+F12`} />
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={onSendEof} disabled={!runnerBusy}>
+          <DropdownMenuItem onClick={onSendEof} disabled={!outputBusy}>
             Send end-of-file to the program
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={onInterrupt} disabled={!runnerBusy}>
+          <DropdownMenuItem onClick={onInterrupt} disabled={!outputBusy}>
             Interrupt the program <Shortcut keys={`${MOD}+F2`} />
           </DropdownMenuItem>
           <DropdownMenuSeparator />

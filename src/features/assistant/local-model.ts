@@ -2,6 +2,11 @@ import type { ErrorReport, Explanation } from "./explain";
 
 const MAX_CODE_LINES = 120;
 
+/** An installed model is available only after the learner explicitly chooses it. */
+export function selectedTutorModel(model: string, installed: readonly string[]): string {
+  return installed.includes(model) ? model : "";
+}
+
 /** Show the code with line numbers, trimmed around the error line for long files. */
 export function numberedCode(code: string, focusLine: number | null): string {
   const lines = code.split(/\r?\n/);

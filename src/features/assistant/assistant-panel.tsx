@@ -26,7 +26,7 @@ import type { RunState } from "@/features/runner/use-runner";
 import { backend, type LocalModelStatus } from "@/lib/backend";
 import { errorText } from "@/lib/utils";
 import type { ErrorReport, Explanation, ValueInfo } from "./explain";
-import { buildTutorPrompt } from "./local-model";
+import { buildTutorPrompt, selectedTutorModel } from "./local-model";
 
 interface AssistantPanelProps {
   state: RunState;
@@ -281,9 +281,10 @@ function LocalTutor({
     void backend.localModelStatus().then(setStatus);
   };
 
-  const selected = status?.models.includes(model) ? model : (status?.models[0] ?? "");
+  const selected = selectedTutorModel(model, status?.models ?? []);
 
   const ask = async () => {
+    if (!selected || asking) return;
     setAsking(true);
     setProblem(null);
     try {
@@ -332,7 +333,7 @@ function LocalTutor({
           <div className="flex gap-2">
             <Select value={selected} onValueChange={onModelChange}>
               <SelectTrigger size="sm" className="min-w-0 flex-1" aria-label="Local model">
-                <SelectValue />
+                <SelectValue placeholder="Choose a model" />
               </SelectTrigger>
               <SelectContent>
                 {status.models.map((name) => (

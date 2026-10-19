@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vite-plus/test";
-import { fileName, withPyExtension } from "./paths";
+import { fileName, sameFilePath, withPyExtension } from "./paths";
+
+describe("sameFilePath", () => {
+  it("recognizes Windows paths with different case and separators", () => {
+    expect(sameFilePath("C:\\Work\\B.py", "c:/work/b.py")).toBe(true);
+    expect(sameFilePath("\\\\Server\\Share\\B.py", "\\\\server\\share\\b.py")).toBe(true);
+  });
+
+  it("keeps distinct files and case-sensitive Unix paths separate", () => {
+    expect(sameFilePath("/tmp/B.py", "/tmp/b.py")).toBe(false);
+    expect(sameFilePath("C:\\Work\\A.py", "C:\\Work\\B.py")).toBe(false);
+  });
+});
 
 describe("fileName", () => {
   it("handles Unix and Windows paths", () => {
