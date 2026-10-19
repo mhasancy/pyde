@@ -106,6 +106,10 @@ full solution. Nothing happens until the learner has Ollama installed, picks a m
 - Rust process tests require Python 3.10 or newer; discovery failures fail the suite instead of skipping coverage.
 - Learner code is never evaluated in the app process. It runs as a normal child process with the
   learner's own permissions, like running `python script.py` in a terminal. It is **not sandboxed**.
+- Installed file associations open `.py` and `.pyw` files for editing through `open_files.rs`:
+  command-line paths on Windows/Linux and `RunEvent::Opened` file URLs on macOS wait until the
+  frontend drains `take_open_files`. Later macOS opens notify the same listener. Files use the usual
+  read-size limit and reuse existing tabs without discarding unsaved edits; opening never runs code.
 - File commands read/write paths chosen in the native dialogs (plus rename and folder listing for the Files view). Reads are limited to 5 MB.
 - Saves use an exclusively created, unique sibling file before replacing the destination. Existing file permissions are retained.
 
@@ -117,6 +121,11 @@ full solution. Nothing happens until the learner has Ollama installed, picks a m
 - The bundle is about 330 KB gzipped (React DOM and CodeMirror are most of it), loaded from local disk.
 - The UI paints output once per animation frame, however many events arrive.
 - Release builds can ship a standalone CPython (`src-tauri/tauri.bundle-python.conf.json`).
+- `python assets/make-icons.py` writes the flat app mark and all desktop icon sizes. Windows uses
+  the same embedded icon for the executable, taskbar, shortcuts, and file associations; NSIS uses it
+  for its installer and uninstaller too. The macOS document icon is declared in `src-tauri/Info.plist`.
+  Windows startup also sets `ICON_BIG` from the executable resource for the full taskbar footprint;
+  `build.rs` tracks the ICO so incremental builds replace the embedded artwork too.
 - The editor's live check and `math.` completions run `pyde_runner.py --tool` with `-I`: the code is
   only parsed, never run, and only standard-library modules are imported for completions.
 - Debugging uses `sys.monitoring` on Python 3.12+ (no cost while running freely) and `bdb` before.

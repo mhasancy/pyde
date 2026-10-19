@@ -147,6 +147,26 @@ export function useDocument() {
     if (picked) await openPath(picked);
   }, [openPath]);
 
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let gone = false;
+    void backend
+      .onOpenFiles(async (paths) => {
+        for (const path of paths) await openPath(path);
+      })
+      .then(
+        (off) => (gone ? off() : (unlisten = off)),
+        (error: unknown) =>
+          toast.error("Could not open the files", {
+            description: `Choose File > Open to try again. ${errorText(error)}`,
+          }),
+      );
+    return () => {
+      gone = true;
+      unlisten?.();
+    };
+  }, [openPath]);
+
   /** Save one document by id. Asks for a path when it has none, or when `askPath` is set. */
   const saveDocument = useCallback(
     async (id: number, askPath = false): Promise<string | null> => {

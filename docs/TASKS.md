@@ -246,3 +246,33 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Reject Ollama cloud aliases before sending prompts, prevent metaclass preview side effects, and reap discarded warm processes.
 - [x] Commit the completed fixes on the branch and open pull request #4.
 - [x] Confirm the hosted Linux, Windows, and macOS checks pass (all 10 CI jobs passed).
+
+## Flat app icon and file associations, October 19, 2026
+
+- [x] Replace the glossy app icon with a flat mark that stays clear at taskbar sizes.
+- [x] Regenerate and verify the Windows, macOS, Linux, and in-app icon assets (ICO 16–256 px, full ICNS set, all 15 PNGs, and matching SVG/favicon).
+- [x] Connect Python file associations to the same icon and open associated files in the editor (Windows paths, macOS file URLs, preserved unsaved edits, and readable file errors).
+- [x] Run the required checks (155 frontend, 63 Python, and 49 Rust tests; format/lint/types, UI build, and Clippy).
+- [x] Verify the Windows desktop (file tabs, input, loop Stop, error explanation, Latte and Mocha) and build/check the NSIS installer; macOS/Linux desktop appearance and installed associations were not manually tested.
+- [x] Open pull request #5, based on the pending review-fixes branch; all 10 hosted CI checks passed.
+
+## Windows taskbar icon size, October 19, 2026
+
+- [x] Investigate icon sizes and try a larger white mark (reverted below: the user wants the whole tile enlarged, with the original `>_` proportions).
+- [x] Verify the experimental build in Latte and Mocha; Run, input, loop Stop, and error explanation passed. The original artwork is restored and rechecked below.
+- [x] Run all required checks (155 frontend, 63 Python, 49 Rust tests; format/lint/types, UI build, and Clippy).
+- [x] Fix incremental Windows builds reusing an older embedded icon after the ICO changes (`build.rs` now tracks `icons/icon.ico`).
+- [x] Verify the resource-tracking fix from fresh executable and installer file paths; the requested artwork restoration and final verification follow below.
+
+## Taskbar footprint correction, October 19, 2026
+
+- [x] Restore the previous white `>_` proportions, as requested.
+- [x] Compare the whole running taskbar icon with Claude and WhatsApp: all three tiles fill the same taskbar footprint. Windows startup now sets the previously missing `ICON_BIG` slot from the embedded ICO; a real-window test checks both dimensions against the system icon size.
+- [x] Verify the rebuilt Windows executable and NSIS installer from fresh file paths: both have the full 32px tile and the original symbol pixels. All required checks passed (155 frontend, 63 Python, 50 Rust tests, formatting, lint/types, UI build, and Clippy).
+- [x] Open follow-up pull request #6 against main; all 10 hosted Windows, macOS, and Linux checks passed. Icon-loading errors are logged without blocking the editor from opening.
+
+## macOS experience audit, October 19, 2026
+
+- [x] Inspect typography, window chrome, controls, motion, accessibility, and desktop integration against macOS guidance (including contrast calculations for all 90 flavor/accent combinations).
+- [~] Inspect the running interface in light and dark themes and record runtime verification limits (preview started, but the available browser cannot reach localhost and native inspection is unavailable; saved screenshots predate the current title bar).
+- [x] Report the current strengths and prioritize the gaps that prevent a convincing Mac app experience (window/menu behavior, shortcuts, motion preferences, contrast, keyboard access, and visual consistency).

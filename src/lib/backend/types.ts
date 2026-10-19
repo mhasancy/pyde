@@ -142,6 +142,8 @@ export interface Backend {
   pickFileToOpen(): Promise<string | null>;
   /** Native "Save as" dialog. Resolves null when cancelled. */
   pickFileToSave(suggestedName: string): Promise<string | null>;
+  /** Files opened with PyDE from the operating system, including those received before startup. */
+  onOpenFiles(handler: (paths: string[]) => Promise<void>): Promise<() => void>;
   /** Native yes/no question, e.g. "Discard unsaved changes?". */
   confirm(message: string, title: string): Promise<boolean>;
   openExternal(url: string): Promise<void>;
