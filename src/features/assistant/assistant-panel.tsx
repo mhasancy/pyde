@@ -100,7 +100,7 @@ function Status({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex gap-3 rounded-xl border bg-card p-4">
+    <div className="flex gap-3 px-1 py-2">
       {icon && <div className="mt-0.5 [&_svg]:size-5">{icon}</div>}
       <div className="space-y-1">
         <p className="font-medium">{title}</p>

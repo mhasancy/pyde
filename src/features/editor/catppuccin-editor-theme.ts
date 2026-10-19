@@ -2,7 +2,7 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
-import { colorHex, isDark, type Theme } from "@/features/theme/themes";
+import { accentHex, colorHex, isDark, type Theme } from "@/features/theme/themes";
 
 /**
  * CodeMirror theme following the Catppuccin style guide
@@ -11,6 +11,7 @@ import { colorHex, isDark, type Theme } from "@/features/theme/themes";
  */
 export function catppuccinEditorTheme({ flavor, accent }: Theme): Extension {
   const c = (name: Parameters<typeof colorHex>[1]) => colorHex(flavor, name);
+  const a = accentHex(flavor, accent);
   const dark = isDark(flavor);
 
   const view = EditorView.theme(
@@ -22,15 +23,15 @@ export function catppuccinEditorTheme({ flavor, accent }: Theme): Extension {
         { backgroundColor: `${c("overlay2")}40` },
       ".cm-activeLine": { backgroundColor: `${c("surface0")}80` },
       ".cm-gutters": { backgroundColor: c("base"), color: c("overlay1"), border: "none" },
-      ".cm-activeLineGutter": { backgroundColor: `${c("surface0")}80`, color: c(accent) },
+      ".cm-activeLineGutter": { backgroundColor: `${c("surface0")}80`, color: a },
       ".cm-foldPlaceholder": {
         backgroundColor: c("surface0"),
         border: "none",
         color: c("overlay2"),
       },
       "&.cm-focused .cm-matchingBracket": {
-        backgroundColor: `${c(accent)}33`,
-        outline: `1px solid ${c(accent)}80`,
+        backgroundColor: `${a}33`,
+        outline: `1px solid ${a}80`,
       },
       "&.cm-focused .cm-nonmatchingBracket": { backgroundColor: `${c("red")}33` },
       ".cm-searchMatch": {

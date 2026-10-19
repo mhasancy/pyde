@@ -105,6 +105,20 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Window controls ride the menu-bar row's right end (top-right corner, Windows-style), leaving
       no dead strip between Help and the buttons; the menu row's empty part drags like the toolbar
 - [x] Recent files list (File > Recent files, `src/lib/recents.ts`)
+- [x] Calmer default look: a new "PyLabs" accent (the py-labs brand teal, #0b6a83 light / #22d3ee dark)
+      is the default instead of mauve, with new "PyLabs" light/dark flavors (py-labs slate / near-black
+      surfaces and borders on Latte/Mocha code colors) as the default light and dark colors;
+      the toolbar keeps only Run/Stop and the theme
+      button (New/Open/Save, Report a problem and About stay in the File/Help menus); Assistant panel
+      starts narrower with no card border on its status message; Output panel starts shorter.
+      Stop's tooltip now shows its real shortcut, Ctrl+F2 (Shift+F5 is the fast debugger)
+- [x] macOS look on every platform: one 44px title bar (traffic lights, menus, theme, Run) replaces
+      the menu row + toolbar + Windows-style buttons; SF Pro / SF Mono on a Mac (Inter with optical sizing /
+      JetBrains Mono elsewhere); 14px traffic lights; 13px body text; frosted menus, selects and tooltips with accent-colored
+      highlight; menu shortcuts as ⌘⇧S on a Mac; Safari-style file tabs; segmented Output/Shell
+      switch; arrow cursor and non-selectable window chrome
+- [x] Per-platform app icon (`python assets/make-icons.py`): full-bleed tile for Windows/Linux,
+      Apple-grid squircle with shadow for `icon.icns`; teal tile, white `>_`; .ico has 16–256 px, .icns the full Mac set
 - [~] Bundle a standalone CPython (python-build-standalone via `uv`) so no install is needed: the
   release workflow fetches it into `src-tauri/python-runtime` and builds with
   `tauri.bundle-python.conf.json`; discovery tries it right after `PYDE_PYTHON`. The Windows

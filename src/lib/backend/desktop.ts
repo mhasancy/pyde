@@ -82,12 +82,6 @@ export const desktopBackend: Backend = {
   toggleMaximizeWindow: () => getCurrentWindow().toggleMaximize(),
   closeWindow: () => getCurrentWindow().close(),
 
-  async onWindowResized(handler) {
-    const win = getCurrentWindow();
-    handler(await win.isMaximized());
-    return win.onResized(async () => handler(await win.isMaximized()));
-  },
-
   localModelStatus: () => invoke<LocalModelStatus>("local_model_status"),
   localModelGenerate: (model, prompt) => invoke<string>("local_model_generate", { model, prompt }),
 };

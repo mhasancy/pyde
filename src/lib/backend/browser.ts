@@ -67,11 +67,6 @@ export const browserBackend: Backend = {
   toggleMaximizeWindow: () => Promise.resolve(),
   /** A browser tab is closed by the browser, not by this button. */
   closeWindow: () => Promise.resolve(),
-  /** A browser tab has no window to maximize, so it always reports "not maximized". */
-  onWindowResized: (handler) => {
-    handler(false);
-    return Promise.resolve(() => {});
-  },
   localModelStatus: () => Promise.resolve({ available: false, models: [], error: DESKTOP_ONLY }),
   localModelGenerate: () => Promise.reject(new Error(DESKTOP_ONLY)),
 };
