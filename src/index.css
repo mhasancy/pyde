@@ -15,6 +15,10 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
+  --color-chrome: var(--chrome);
+  --color-control: var(--control);
+  --color-control-border: var(--control-border);
+  --color-overlay: var(--overlay);
   --color-window-close: var(--window-close);
   --color-window-minimize: var(--window-minimize);
   --color-window-zoom: var(--window-zoom);
@@ -90,17 +94,25 @@
 
 /*
  * Theme tokens. src/features/theme/themes.ts sets every variable below at
- * runtime from the selected flavor (PyLabs or Catppuccin) + accent. The values
- * here are PyLabs dark + the PyLabs accent, used only until that script runs.
+ * runtime from the selected surface palette + accent, before the first paint.
  */
 :root {
   --app-font-mono: "JetBrains Mono Variable", ui-monospace, Consolas, monospace;
   --motion-fast: 100ms;
-  --motion-normal: 160ms;
-  --motion-exit: 90ms;
-  --ease-desktop: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-normal: 140ms;
+  --motion-dialog: 220ms;
+  --motion-exit: 100ms;
+  --ease-desktop: cubic-bezier(0.2, 0.8, 0.2, 1);
   --titlebar-height: 2.75rem;
-  --radius: 0.5rem;
+  --radius: 0.625rem;
+  --radius-popover: 1rem;
+  --radius-dialog: 1.5rem;
+  --window-surface: var(--chrome);
+  --chrome-opacity: 92%;
+  --popover-opacity: 94%;
+  --popover-enter: scale(0.98);
+  --dialog-enter: translateY(8px) scale(0.98);
+  --sheet-enter: translateY(-12px);
   --background: #05050a;
   --foreground: #f4f4f5;
   --card: #0d0d18;
@@ -144,7 +156,9 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
+    background: var(--window-surface);
+    font-size: var(--text-sm);
   }
   html {
     @apply font-sans;
@@ -167,6 +181,30 @@ body {
   /* Like a native app: window chrome is not selectable text; content areas opt back in. */
   user-select: none;
   cursor: default;
+}
+
+:root[data-platform="macos"][data-backend="desktop"] {
+  --window-surface: transparent;
+  --chrome-opacity: 28%;
+}
+
+.app-chrome {
+  background: color-mix(in srgb, var(--chrome) var(--chrome-opacity), transparent);
+}
+
+.lucide {
+  stroke-width: 1.75;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--primary) 25%, transparent);
+  color: var(--foreground);
+}
+
+input,
+textarea {
+  caret-color: var(--primary);
+  accent-color: var(--primary);
 }
 
 input,
@@ -192,16 +230,46 @@ article,
   transition-timing-function: ease-out;
 }
 
-[data-slot="dropdown-menu-content"],
-[data-slot="dropdown-menu-sub-content"],
-[data-slot="menubar-content"],
-[data-slot="menubar-sub-content"],
-[data-slot="select-content"],
-[data-slot="tooltip-content"],
-[data-slot="dialog-content"],
+[data-slot="button"] {
+  transition-property: color, background-color, box-shadow, transform;
+}
+
+[data-slot="button"]:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+:is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="menubar-content"],
+  [data-slot="menubar-sub-content"],
+  [data-slot="select-content"],
+  [data-slot="tooltip-content"],
+  .cm-tooltip
+) {
+  background: color-mix(in srgb, var(--popover) var(--popover-opacity), transparent);
+  border-radius: var(--radius-popover);
+  box-shadow: var(--shadow-popover);
+  backdrop-filter: blur(24px) saturate(1.4);
+  animation: popover-in var(--motion-normal) var(--ease-desktop);
+}
+
+[data-slot="tooltip-content"] {
+  border-radius: 0.5rem;
+}
+
+[data-slot="select-content"][data-align-trigger="true"] {
+  animation: none;
+}
+
 [data-slot="dialog-overlay"] {
-  animation-duration: var(--motion-normal);
-  animation-timing-function: var(--ease-desktop);
+  animation: surface-in var(--motion-dialog) ease-out;
+}
+
+[data-slot="dialog-content"] {
+  border-radius: var(--radius-dialog);
+  box-shadow: var(--shadow-dialog);
+  animation: dialog-in var(--motion-dialog) var(--ease-desktop);
 }
 
 :is([data-state="closed"], [data-closed]):is(
@@ -214,8 +282,7 @@ article,
   [data-slot="dialog-content"],
   [data-slot="dialog-overlay"]
 ) {
-  animation-duration: var(--motion-exit);
-  animation-timing-function: ease-in;
+  animation: surface-out var(--motion-exit) ease-in;
 }
 
 [data-slot="tooltip-content"][data-state="instant-open"] {
@@ -223,25 +290,78 @@ article,
 }
 
 .panel-reveal {
-  animation: panel-reveal var(--motion-normal) var(--ease-desktop);
+  animation: surface-in var(--motion-normal) ease-out;
 }
 
-@keyframes panel-reveal {
+@keyframes surface-in {
   from {
     opacity: 0;
-    transform: translateY(3px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+  }
+}
+
+@keyframes surface-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: var(--popover-enter);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: var(--dialog-enter);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: var(--sheet-enter);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
 [data-slot="dialog-content"][data-presentation="sheet"] {
   top: var(--titlebar-height);
   translate: -50% 0;
-  --tw-enter-translate-y: -0.5rem;
-  --tw-exit-translate-y: -0.5rem;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+[data-slot="dialog-content"][data-presentation="sheet"][data-state="open"] {
+  animation-name: sheet-in;
+}
+
+.settings-tabs {
+  width: 100%;
+  height: auto;
+  padding: 0.25rem;
+}
+
+.settings-tabs [data-slot="tabs-trigger"] {
+  min-height: 3.25rem;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 :root[data-window-active="false"] [data-titlebar] {
@@ -253,22 +373,49 @@ article,
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  [data-slot$="content"] {
+  :root[data-platform][data-backend] {
+    --window-surface: var(--chrome);
+    --chrome-opacity: 100%;
+    --popover-opacity: 100%;
+  }
+
+  [data-slot$="content"],
+  .cm-tooltip {
     backdrop-filter: none;
     background-color: var(--popover);
   }
 }
 
+@media (prefers-contrast: more) {
+  [data-slot="input"],
+  [data-slot="textarea"],
+  [data-slot="select-trigger"],
+  .cm-textfield {
+    border-color: var(--foreground);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  :root {
+    --motion-fast: 0ms;
+    --motion-normal: 80ms;
+    --motion-dialog: 80ms;
+    --motion-exit: 60ms;
+    --popover-enter: none;
+    --dialog-enter: none;
+    --sheet-enter: none;
+  }
+
+  * {
     scroll-behavior: auto !important;
   }
+
+  .animate-spin,
+  .animate-pulse {
+    animation: none;
+  }
+
   [data-slot="button"]:active {
-    scale: 1;
+    transform: none;
   }
 }

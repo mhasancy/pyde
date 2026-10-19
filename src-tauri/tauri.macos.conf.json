@@ -13,8 +13,14 @@
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "trafficLightPosition": { "x": 16, "y": 22 },
+        "transparent": true,
+        "windowEffects": {
+          "effects": ["liquidGlassRegular", "sidebar"],
+          "state": "followsWindowActiveState",
+          "interactive": true
+        },
         "visible": false,
-        "backgroundColor": "#1e1e2e"
+        "backgroundColor": "#00000000"
       }
     ]
   }

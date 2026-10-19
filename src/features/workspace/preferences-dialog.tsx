@@ -1,4 +1,5 @@
-import { CheckIcon } from "lucide-react";
+import { CheckIcon, CodeXmlIcon, GraduationCapIcon, PaletteIcon, TerminalIcon } from "lucide-react";
+import { Checkbox } from "radix-ui";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -89,11 +90,23 @@ export function PreferencesContent({
   return (
     <>
       <Tabs defaultValue="look">
-        <TabsList>
-          <TabsTrigger value="look">Look</TabsTrigger>
-          <TabsTrigger value="editor">Editor</TabsTrigger>
-          <TabsTrigger value="python">Python</TabsTrigger>
-          <TabsTrigger value="tutor">Tutor</TabsTrigger>
+        <TabsList className="settings-tabs" aria-label="Settings sections">
+          <TabsTrigger value="look">
+            <PaletteIcon aria-hidden />
+            Look
+          </TabsTrigger>
+          <TabsTrigger value="editor">
+            <CodeXmlIcon aria-hidden />
+            Editor
+          </TabsTrigger>
+          <TabsTrigger value="python">
+            <TerminalIcon aria-hidden />
+            Python
+          </TabsTrigger>
+          <TabsTrigger value="tutor">
+            <GraduationCapIcon aria-hidden />
+            Tutor
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="look" className="space-y-4 pt-2">
@@ -144,12 +157,16 @@ export function PreferencesContent({
                   title={accentLabel(accent)}
                   onClick={() => setChoice({ ...choice, accent })}
                   className={cn(
-                    "size-6 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex size-6 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     choice.accent === accent &&
                       "ring-2 ring-foreground/60 ring-offset-2 ring-offset-popover",
                   )}
                   style={{ background: `var(--ctp-${accent})` }}
-                />
+                >
+                  {choice.accent === accent && (
+                    <CheckIcon aria-hidden className="size-3.5 text-primary-foreground" />
+                  )}
+                </button>
               ))}
             </div>
           </Field>
@@ -186,12 +203,17 @@ export function PreferencesContent({
               onPick={(tabSize) => onChange({ tabSize })}
             />
           </Field>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
+          <label className="flex items-center gap-2 text-sm" htmlFor="live-check">
+            <Checkbox.Root
+              id="live-check"
               checked={settings.liveCheck}
-              onChange={(event) => onChange({ liveCheck: event.target.checked })}
-            />
+              onCheckedChange={(checked) => onChange({ liveCheck: checked === true })}
+              className="flex size-4 shrink-0 items-center justify-center rounded-[5px] border border-control-border bg-control text-primary-foreground shadow-(--shadow-control) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[state=checked]:border-primary data-[state=checked]:bg-primary"
+            >
+              <Checkbox.Indicator>
+                <CheckIcon aria-hidden className="size-3" />
+              </Checkbox.Indicator>
+            </Checkbox.Root>
             Underline mistakes while I type
           </label>
         </TabsContent>
@@ -240,8 +262,8 @@ export function PreferencesContent({
       </Tabs>
 
       <div className="flex justify-end">
-        <Button variant="ghost" onClick={onClose}>
-          Close
+        <Button variant="secondary" onClick={onClose}>
+          Done
         </Button>
       </div>
     </>
@@ -251,7 +273,7 @@ export function PreferencesContent({
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <fieldset className="min-w-0">
-      <legend className="mb-1 text-xs text-muted-foreground">{label}</legend>
+      <legend className="mb-2 text-sm font-medium">{label}</legend>
       {children}
     </fieldset>
   );
@@ -267,7 +289,10 @@ function Choices<T extends string | number>({
   onPick: (value: T) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-1">
+    <div
+      className="inline-flex max-w-full flex-wrap gap-0.5 rounded-2xl bg-foreground/5 p-1"
+      role="group"
+    >
       {options.map((option) => (
         <button
           key={option.value}
@@ -275,8 +300,10 @@ function Choices<T extends string | number>({
           aria-pressed={value === option.value}
           onClick={() => onPick(option.value)}
           className={cn(
-            "flex items-center gap-1.5 rounded border px-2 py-1 text-sm hover:bg-accent",
-            value === option.value ? "border-primary" : "border-transparent",
+            "flex min-h-7 items-center gap-1.5 rounded-full px-3 py-1 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+            value === option.value
+              ? "bg-control text-foreground shadow-(--shadow-control)"
+              : "text-muted-foreground hover:bg-accent hover:text-foreground",
           )}
         >
           {option.swatch && (

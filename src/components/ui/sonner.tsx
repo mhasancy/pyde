@@ -9,7 +9,7 @@ import { Toaster as Sonner, type ToasterProps } from "sonner";
 import { useTheme } from "@/features/theme/theme-context";
 import { isDark } from "@/features/theme/themes";
 
-// PyDE change: follows the Catppuccin flavor instead of next-themes.
+// Follow the app's appearance in every window.
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme } = useTheme();
 
@@ -29,12 +29,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
+          "--border-radius": "var(--radius-popover)",
         } as React.CSSProperties
       }
       toastOptions={{
         classNames: {
-          toast: "cn-toast",
+          toast: "cn-toast !shadow-(--shadow-popover)",
         },
       }}
       {...props}

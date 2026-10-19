@@ -2,17 +2,52 @@ import { flavors, type AccentName, type ColorName, type FlavorName } from "@catp
 
 export type { FlavorName };
 
-/**
- * Catppuccin flavors plus PyLabs' two looks. PyLabs (py-labs `globals.css`) colors code with Latte/Mocha,
- * so its flavors are those with PyLabs' own surfaces, borders and text grays swapped in.
- */
-export type Flavor = FlavorName | "pylabs-light" | "pylabs-dark";
+/** Custom surfaces keep Latte/Mocha's syntax colors and the learner's saved palette choices. */
+export type Flavor = FlavorName | "macos-light" | "macos-dark" | "pylabs-light" | "pylabs-dark";
 
-const PYLABS_FLAVORS: Record<
-  "pylabs-light" | "pylabs-dark",
-  { ctp: FlavorName; colors: Partial<Record<ColorName, string>> }
+const FLAVOR_OVERRIDES: Partial<
+  Record<Flavor, { label: string; ctp: FlavorName; colors: Partial<Record<ColorName, string>> }>
 > = {
+  "macos-light": {
+    label: "macOS",
+    ctp: "latte",
+    colors: {
+      base: "#ffffff",
+      mantle: "#f5f5f7",
+      crust: "#e5e5ea",
+      surface0: "#e5e5ea",
+      surface1: "#d1d1d6",
+      surface2: "#b7b7bd",
+      overlay0: "#98989d",
+      overlay1: "#8e8e93",
+      overlay2: "#76767b",
+      subtext0: "#636366",
+      subtext1: "#48484a",
+      text: "#1d1d1f",
+      blue: "#0068da",
+    },
+  },
+  "macos-dark": {
+    label: "macOS",
+    ctp: "mocha",
+    colors: {
+      base: "#1e1e1e",
+      mantle: "#2b2b2b",
+      crust: "#191919",
+      surface0: "#353535",
+      surface1: "#414141",
+      surface2: "#555555",
+      overlay0: "#707075",
+      overlay1: "#85858a",
+      overlay2: "#99999e",
+      subtext0: "#b5b5ba",
+      subtext1: "#d1d1d6",
+      text: "#f5f5f7",
+      blue: "#5eabff",
+    },
+  },
   "pylabs-light": {
+    label: "PyLabs",
     ctp: "latte",
     colors: {
       base: "#f8fafc",
@@ -30,6 +65,7 @@ const PYLABS_FLAVORS: Record<
     },
   },
   "pylabs-dark": {
+    label: "PyLabs",
     ctp: "mocha",
     colors: {
       base: "#05050a",
@@ -49,12 +85,14 @@ const PYLABS_FLAVORS: Record<
 };
 
 const ctpFlavor = (flavor: Flavor): FlavorName =>
-  flavor === "pylabs-light" || flavor === "pylabs-dark" ? PYLABS_FLAVORS[flavor].ctp : flavor;
+  FLAVOR_OVERRIDES[flavor]?.ctp ?? (flavor as FlavorName);
 
 /** Light to dark. */
 export const FLAVORS: readonly Flavor[] = [
+  "macos-light",
   "pylabs-light",
   "latte",
+  "macos-dark",
   "frappe",
   "macchiato",
   "mocha",
@@ -100,8 +138,14 @@ export const MODE_LABELS: Record<ThemeMode, string> = {
 };
 
 /** Flavors to pick from for light and for dark mode. */
-export const LIGHT_FLAVORS: readonly Flavor[] = ["pylabs-light", "latte"];
-export const DARK_FLAVORS: readonly Flavor[] = ["pylabs-dark", "frappe", "macchiato", "mocha"];
+export const LIGHT_FLAVORS: readonly Flavor[] = ["macos-light", "pylabs-light", "latte"];
+export const DARK_FLAVORS: readonly Flavor[] = [
+  "macos-dark",
+  "pylabs-dark",
+  "frappe",
+  "macchiato",
+  "mocha",
+];
 
 /** What the learner picked. `light`/`dark` are the flavors used in each mode. */
 export interface ThemeChoice {
@@ -113,9 +157,9 @@ export interface ThemeChoice {
 
 export const DEFAULT_THEME: ThemeChoice = {
   mode: "system",
-  light: "pylabs-light",
-  dark: "pylabs-dark",
-  accent: "pylabs",
+  light: "macos-light",
+  dark: "macos-dark",
+  accent: "blue",
 };
 
 /** Turn the learner's choice into the flavor on screen. */
@@ -149,7 +193,7 @@ const COLOR_NAMES: readonly ColorName[] = [
 ];
 
 export function flavorLabel(flavor: Flavor): string {
-  return flavor === "pylabs-light" || flavor === "pylabs-dark" ? "PyLabs" : flavors[flavor].name;
+  return FLAVOR_OVERRIDES[flavor]?.label ?? flavors[ctpFlavor(flavor)].name;
 }
 
 export function accentLabel(accent: Accent): string {
@@ -162,10 +206,7 @@ export function isDark(flavor: Flavor): boolean {
 }
 
 export function colorHex(flavor: Flavor, color: ColorName): string {
-  const pylabs = flavor === "pylabs-light" || flavor === "pylabs-dark";
-  return (
-    (pylabs && PYLABS_FLAVORS[flavor].colors[color]) || flavors[ctpFlavor(flavor)].colors[color].hex
-  );
+  return FLAVOR_OVERRIDES[flavor]?.colors[color] ?? flavors[ctpFlavor(flavor)].colors[color].hex;
 }
 
 export function accentHex(flavor: Flavor, accent: Accent): string {
@@ -226,7 +267,19 @@ export function themeVariables({ flavor, accent }: Theme): Record<string, string
     "--popover-foreground": c("text"),
     "--primary": a,
     "--primary-foreground": onColor,
-    "--shadow-control": "inset 0 1px 0 rgb(255 255 255 / 0.2), 0 1px 2px rgb(0 0 0 / 0.15)",
+    "--chrome": c("mantle"),
+    "--control": isDark(flavor) ? c("surface1") : "#ffffff",
+    "--control-border": isDark(flavor) ? "rgb(255 255 255 / 0.12)" : "rgb(0 0 0 / 0.12)",
+    "--overlay": "rgb(0 0 0 / 0.12)",
+    "--shadow-control": isDark(flavor)
+      ? "inset 0 1px 0 rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.3)"
+      : "inset 0 1px 0 rgb(255 255 255 / 0.5), 0 1px 2px rgb(0 0 0 / 0.12)",
+    "--shadow-popover": isDark(flavor)
+      ? "0 8px 32px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.12)"
+      : "0 8px 32px rgb(0 0 0 / 0.18), 0 0 0 1px rgb(0 0 0 / 0.08)",
+    "--shadow-dialog": isDark(flavor)
+      ? "0 24px 80px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.14)"
+      : "0 24px 80px rgb(0 0 0 / 0.22), 0 0 0 1px rgb(0 0 0 / 0.08)",
     "--secondary": c("surface0"),
     "--secondary-foreground": c("text"),
     "--muted": c("surface0"),

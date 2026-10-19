@@ -1,4 +1,6 @@
 import { Hint } from "./hint";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 /** Thonny's "Program arguments": the words the program reads in its sys.argv. */
 export function ArgsView({
@@ -19,23 +21,19 @@ export function ArgsView({
       </Hint>
       <label className="flex flex-col gap-1 text-sm">
         <span className="text-muted-foreground">Arguments</span>
-        <input
+        <Input
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") onRun();
           }}
           placeholder='5 --fast "my file.txt"'
-          className="w-full rounded-md border bg-background px-2 py-1.5 font-mono text-sm outline-none focus:ring-2 focus:ring-ring"
+          className="font-mono"
         />
       </label>
-      <button
-        type="button"
-        onClick={onRun}
-        className="self-start rounded-md border px-2 py-1 text-sm hover:bg-accent"
-      >
+      <Button onClick={onRun} className="self-start">
         Run with these words
-      </button>
+      </Button>
       <div className="min-h-0 flex-1" />
     </div>
   );

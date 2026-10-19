@@ -14,6 +14,24 @@ import {
 } from "./themes";
 
 describe("themeVariables", () => {
+  it("starts with neutral macOS surfaces while keeping saved theme choices", () => {
+    expect(DEFAULT_THEME).toEqual({
+      mode: "system",
+      light: "macos-light",
+      dark: "macos-dark",
+      accent: "blue",
+    });
+    const light = themeVariables({ flavor: "macos-light", accent: "blue" });
+    const dark = themeVariables({ flavor: "macos-dark", accent: "blue" });
+    expect([light["--background"], light["--foreground"]]).toEqual(["#ffffff", "#1d1d1f"]);
+    expect([dark["--background"], dark["--foreground"]]).toEqual(["#1e1e1e", "#f5f5f7"]);
+    expect(parseThemeChoice({ light: "pylabs-light", dark: "mocha", accent: "teal" })).toEqual({
+      mode: "system",
+      light: "pylabs-light",
+      dark: "mocha",
+      accent: "teal",
+    });
+  });
   it("keeps selected view labels readable on their highlight", () => {
     for (const flavor of FLAVORS) {
       for (const accent of ACCENTS) {
@@ -72,7 +90,7 @@ describe("themeVariables", () => {
     );
   });
 
-  it("keeps controls, secondary text, and syntax readable in all 90 themes", () => {
+  it("keeps controls, secondary text, and syntax readable in every theme", () => {
     expect(contrastRatio("#000000", "#ffffff")).toBe(21);
     expect(contrastRatio("#777777", "#ffffff")).toBeCloseTo(4.478, 3);
     for (const flavor of FLAVORS) {
@@ -81,7 +99,8 @@ describe("themeVariables", () => {
         expect(
           contrastRatio(vars["--primary"]!, vars["--primary-foreground"]!),
         ).toBeGreaterThanOrEqual(4.5);
-        for (const surface of ["--background", "--card", "--muted"]) {
+        for (const surface of ["--background", "--card", "--muted", "--control"]) {
+          expect(contrastRatio(vars["--foreground"]!, vars[surface]!)).toBeGreaterThanOrEqual(4.5);
           for (const text of [
             "--primary",
             "--muted-foreground",
@@ -100,7 +119,7 @@ describe("themeVariables", () => {
   });
 
   it("knows which flavors are dark", () => {
-    expect(FLAVORS.map(isDark)).toEqual([false, false, true, true, true, true]);
+    expect(FLAVORS.map(isDark)).toEqual([false, false, false, true, true, true, true, true]);
   });
 
   it("keeps Run and Stop labels readable when hovered and pressed", () => {
@@ -148,12 +167,12 @@ describe("parseThemeChoice", () => {
     expect(parseThemeChoice({ flavor: "latte", accent: "teal" })).toEqual({
       mode: "light",
       light: "latte",
-      dark: "pylabs-dark",
+      dark: "macos-dark",
       accent: "teal",
     });
     expect(parseThemeChoice({ flavor: "frappe", accent: "blue" })).toEqual({
       mode: "dark",
-      light: "pylabs-light",
+      light: "macos-light",
       dark: "frappe",
       accent: "blue",
     });
