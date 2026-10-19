@@ -33,6 +33,8 @@ accelerators, queued menu failures, Cancel, save failures, repeated close reques
 Inverting the close guard made five safety tests fail; restoring it made them pass.
 All required local checks passed: formatting, lint/types, UI build, 180 frontend tests, 63 Python tests,
 Rust formatting, Clippy with warnings denied, and 51 Rust tests.
+All 10 hosted CI jobs also passed, covering desktop checks on Windows/macOS/Linux and runner tests
+with Python 3.10 and 3.13 on those platforms.
 
 ## Remaining device checks
 
