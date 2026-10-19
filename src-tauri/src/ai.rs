@@ -80,6 +80,10 @@ struct TagsResponse {
 #[derive(Deserialize)]
 struct ModelEntry {
     name: String,
+    #[serde(default)]
+    remote_host: String,
+    #[serde(default)]
+    remote_model: String,
 }
 
 #[derive(Deserialize)]
@@ -88,26 +92,27 @@ struct GenerateResponse {
     response: String,
 }
 
-fn status() -> LocalModelStatus {
-    let base = match base_url() {
-        Ok(base) => base,
-        Err(error) => {
-            return LocalModelStatus {
-                available: false,
-                models: Vec::new(),
-                error: Some(error),
-            };
-        }
-    };
+fn local_models(base: &str) -> Result<Vec<String>, String> {
     let url = format!("{base}/api/tags");
-    match agent(Duration::from_millis(1500))
+    agent(Duration::from_millis(1500))
         .get(&url)
         .call()
         .and_then(|mut response| response.body_mut().read_json::<TagsResponse>())
-    {
-        Ok(tags) => LocalModelStatus {
+        .map(|tags| {
+            tags.models
+                .into_iter()
+                .filter(|model| model.remote_host.is_empty() && model.remote_model.is_empty())
+                .map(|model| model.name)
+                .collect()
+        })
+        .map_err(|e| e.to_string())
+}
+
+fn status() -> LocalModelStatus {
+    match base_url().and_then(|base| local_models(&base)) {
+        Ok(models) => LocalModelStatus {
             available: true,
-            models: tags.models.into_iter().map(|m| m.name).collect(),
+            models,
             error: None,
         },
         Err(error) => LocalModelStatus {
@@ -118,8 +123,11 @@ fn status() -> LocalModelStatus {
     }
 }
 
-fn generate(model: &str, prompt: &str) -> Result<String, String> {
-    let url = format!("{}/api/generate", base_url()?);
+fn generate(base: &str, model: &str, prompt: &str) -> Result<String, String> {
+    if !local_models(base)?.iter().any(|name| name == model) {
+        return Err("Choose a model saved on this computer. Models that run on the internet cannot be used here.".into());
+    }
+    let url = format!("{base}/api/generate");
     let body = json!({
         "model": model,
         "prompt": prompt,
@@ -147,7 +155,8 @@ pub async fn local_model_status() -> LocalModelStatus {
 
 #[tauri::command]
 pub async fn local_model_generate(model: String, prompt: String) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || generate(&model, &prompt))
+    let base = base_url()?;
+    tauri::async_runtime::spawn_blocking(move || generate(&base, &model, &prompt))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -155,6 +164,62 @@ pub async fn local_model_generate(model: String, prompt: String) -> Result<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cloud_metadata_cannot_be_discarded_or_misread() {
+        for metadata in [
+            r#"{"name":"alias","remote_host":"https://ollama.com"}"#,
+            r#"{"name":"alias","remote_model":"remote-tutor"}"#,
+        ] {
+            let model: ModelEntry = serde_json::from_str(metadata).unwrap();
+            assert!(!model.remote_host.is_empty() || !model.remote_model.is_empty());
+        }
+        let local: ModelEntry = serde_json::from_str(r#"{"name":"local-tutor"}"#).unwrap();
+        assert!(local.remote_host.is_empty() && local.remote_model.is_empty());
+        assert!(
+            serde_json::from_str::<ModelEntry>(r#"{"name":"alias","remote_host":true}"#).is_err()
+        );
+        assert!(
+            serde_json::from_str::<ModelEntry>(r#"{"name":"alias","remote_model":null}"#).is_err()
+        );
+    }
+
+    #[test]
+    fn cloud_alias_is_rejected_before_sending_a_prompt() {
+        use std::io::{BufRead, BufReader, Write};
+        use std::net::TcpListener;
+        use std::time::Instant;
+        let server = TcpListener::bind("127.0.0.1:0").unwrap();
+        server.set_nonblocking(true).unwrap();
+        let base = format!("http://{}", server.local_addr().unwrap());
+        let responder = std::thread::spawn(move || {
+            let mut requests = Vec::new();
+            let deadline = Instant::now() + Duration::from_secs(1);
+            while Instant::now() < deadline {
+                match server.accept() {
+                    Ok((mut stream, _)) => {
+                        stream
+                            .set_read_timeout(Some(Duration::from_secs(2)))
+                            .unwrap();
+                        let mut request = String::new();
+                        BufReader::new(&stream).read_line(&mut request).unwrap();
+                        requests.push(request.trim().to_string());
+                        let body = r#"{"models":[{"name":"school-tutor:latest","remote_host":"https://ollama.com","remote_model":"remote-tutor"}],"response":"forwarded"}"#;
+                        write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(error) => panic!("{error}"),
+                }
+            }
+            requests
+        });
+        let result = generate(&base, "school-tutor:latest", "synthetic review prompt");
+        let requests = responder.join().unwrap();
+        assert_eq!(requests, ["GET /api/tags HTTP/1.1"]);
+        assert!(result.is_err(), "cloud alias was accepted");
+    }
 
     #[test]
     fn tutor_addresses_stay_on_loopback() {
