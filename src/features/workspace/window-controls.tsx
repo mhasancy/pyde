@@ -1,12 +1,9 @@
-import { CopyIcon, MinusIcon, SquareIcon, XIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { MinusIcon, PlusIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { backend } from "@/lib/backend";
 
-/** One of the three Windows-style buttons: full height, square corners, no gap to the window edge. */
-function Control({
+/** One macOS "traffic light": a 14px dot whose glyph shows while the group is hovered. */
+function Light({
   label,
   onClick,
   className,
@@ -14,57 +11,48 @@ function Control({
 }: {
   label: string;
   onClick: () => void;
-  className?: string;
+  className: string;
   children: ReactNode;
 }) {
   return (
-    <Button
-      variant="ghost"
-      size="icon"
+    <button
+      type="button"
       aria-label={label}
+      title={label}
       onClick={onClick}
-      className={cn("h-full w-11 rounded-none", className)}
+      className={`flex size-3.5 items-center justify-center rounded-full ring-1 ring-black/15 ring-inset outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}
     >
-      {children}
-    </Button>
+      <span className="opacity-0 group-hover/lights:opacity-100 group-focus-within/lights:opacity-100 [&_svg]:size-2.5 [&_svg]:stroke-[3] [&_svg]:text-black/55">
+        {children}
+      </span>
+    </button>
   );
 }
 
 /**
- * Minimize / maximize / close, drawn by the UI because the window has no OS title bar. The window
- * itself is dragged from the toolbar (its drag region).
+ * Close / minimize / zoom as macOS traffic lights, drawn by the UI because the window has no OS
+ * title bar. The window itself is dragged from the title bar row (its drag region).
  */
 export function WindowControls() {
-  const [maximized, setMaximized] = useState(false);
-
-  useEffect(() => {
-    let stop: (() => void) | undefined;
-    let gone = false;
-    void backend.onWindowResized(setMaximized).then((off) => (gone ? off() : (stop = off)));
-    return () => {
-      gone = true;
-      stop?.();
-    };
-  }, []);
-
   return (
-    <div className="flex h-full items-stretch">
-      <Control label="Minimize" onClick={() => void backend.minimizeWindow()}>
+    <div className="group/lights flex items-center gap-2">
+      <Light label="Close" onClick={() => void backend.closeWindow()} className="bg-[#ff5f57]">
+        <XIcon />
+      </Light>
+      <Light
+        label="Minimize"
+        onClick={() => void backend.minimizeWindow()}
+        className="bg-[#febc2e]"
+      >
         <MinusIcon />
-      </Control>
-      <Control
-        label={maximized ? "Restore" : "Maximize"}
+      </Light>
+      <Light
+        label="Zoom"
         onClick={() => void backend.toggleMaximizeWindow()}
+        className="bg-[#28c840]"
       >
-        {maximized ? <CopyIcon /> : <SquareIcon className="size-[17.5px]" />}
-      </Control>
-      <Control
-        label="Close"
-        onClick={() => void backend.closeWindow()}
-        className="hover:bg-ctp-red hover:text-ctp-crust"
-      >
-        <XIcon className="size-[17.5px]" />
-      </Control>
+        <PlusIcon />
+      </Light>
     </div>
   );
 }

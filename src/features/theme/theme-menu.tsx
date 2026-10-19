@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { CheckIcon, MonitorIcon, MoonIcon, PaletteIcon, SunIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,13 +16,15 @@ import { useTheme } from "./theme-context";
 import {
   ACCENTS,
   DARK_FLAVORS,
+  LIGHT_FLAVORS,
   MODES,
   MODE_LABELS,
   accentLabel,
+  accentHex,
   colorHex,
   flavorLabel,
-  type AccentName,
-  type FlavorName,
+  type Accent,
+  type Flavor,
   type ThemeMode,
 } from "./themes";
 
@@ -58,30 +61,39 @@ export function ThemeMenu() {
           })}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuLabel>Dark colors</DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          value={choice.dark}
-          onValueChange={(dark) => setChoice({ ...choice, dark: dark as FlavorName })}
-        >
-          {DARK_FLAVORS.map((flavor) => (
-            <DropdownMenuRadioItem key={flavor} value={flavor}>
-              <span
-                aria-hidden
-                className="size-3.5 rounded-full border border-border"
-                style={{ background: colorHex(flavor, "base") }}
-              />
-              {flavorLabel(flavor)}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
+        {(
+          [
+            ["light", "Light colors", LIGHT_FLAVORS],
+            ["dark", "Dark colors", DARK_FLAVORS],
+          ] as const
+        ).map(([key, label, list]) => (
+          <Fragment key={key}>
+            <DropdownMenuLabel>{label}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={choice[key]}
+              onValueChange={(flavor) => setChoice({ ...choice, [key]: flavor as Flavor })}
+            >
+              {list.map((flavor) => (
+                <DropdownMenuRadioItem key={flavor} value={flavor}>
+                  <span
+                    aria-hidden
+                    className="size-3.5 rounded-full border border-border"
+                    style={{ background: colorHex(flavor, "base") }}
+                  />
+                  {flavorLabel(flavor)}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+          </Fragment>
+        ))}
         <DropdownMenuLabel>Accent</DropdownMenuLabel>
         <div
           role="radiogroup"
           aria-label="Accent color"
-          className="grid grid-cols-7 gap-1.5 px-2 pb-2"
+          className="grid grid-cols-5 gap-1.5 px-2 pb-2"
         >
-          {ACCENTS.map((accent: AccentName) => {
+          {ACCENTS.map((accent: Accent) => {
             const selected = theme.accent === accent;
             return (
               <Tooltip key={accent}>
@@ -97,7 +109,7 @@ export function ThemeMenu() {
                       "hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover",
                       selected && "ring-2 ring-foreground/60 ring-offset-2 ring-offset-popover",
                     )}
-                    style={{ background: colorHex(theme.flavor, accent) }}
+                    style={{ background: accentHex(theme.flavor, accent) }}
                   >
                     {selected && <CheckIcon className="size-3.5 text-primary-foreground" />}
                   </button>

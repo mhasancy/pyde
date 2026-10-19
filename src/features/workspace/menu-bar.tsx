@@ -1,4 +1,3 @@
-import { Kbd } from "@/components/ui/kbd";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -23,7 +22,7 @@ import {
 import { startCompletion } from "@codemirror/autocomplete";
 import { openSearchPanel } from "@codemirror/search";
 import type { EditorView } from "@codemirror/view";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { backend } from "@/lib/backend";
 import { WindowControls } from "@/features/workspace/window-controls";
 import { printSource } from "@/features/workspace/print";
@@ -44,8 +43,12 @@ type FileApi = ReturnType<typeof useDocument>;
 const MOD =
   typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 
+/** A menu item's shortcut, right-aligned in plain text like a macOS menu. */
 function Shortcut({ keys }: { keys: string }) {
-  return <Kbd className="ml-auto">{keys}</Kbd>;
+  // macOS writes chords as symbols with no separators: ⌘⇧S.
+  const shown =
+    MOD === "⌘" ? keys.replace("Shift", "⇧").replace("Alt", "⌥").replaceAll("+", "") : keys;
+  return <span className="ml-auto pl-6 text-muted-foreground tabular-nums">{shown}</span>;
 }
 
 /** One Edit-menu command against the editor; does nothing when the editor is gone. */
@@ -94,6 +97,7 @@ export function MenuBar({
   onVersionHistory,
   onReportProblems,
   onAbout,
+  toolbar,
 }: {
   file: FileApi;
   viewRef: RefObject<EditorView | null>;
@@ -138,18 +142,23 @@ export function MenuBar({
   onVersionHistory: () => void;
   onReportProblems: () => void;
   onAbout: () => void;
+  /** Run/Stop and the theme button, drawn at the title bar's right end. */
+  toolbar: ReactNode;
 }) {
   const api = file;
   return (
     <nav
       aria-label="Menus"
-      // "deep" like the toolbar: the row's empty part drags the window, the menu buttons still open.
+      // "deep": the row's empty part drags the window, the buttons inside it still work.
       data-tauri-drag-region="deep"
-      className="flex h-8 shrink-0 items-center gap-0.5 border-b bg-card px-1.5"
+      className="flex h-11 shrink-0 items-center gap-0.5 border-b bg-card pr-2 pl-4"
     >
+      <div className="mr-3">
+        <WindowControls />
+      </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-7 px-2 text-sm font-normal">
+          <Button variant="ghost" className="h-7 px-2 text-sm font-normal text-foreground/80">
             File
           </Button>
         </DropdownMenuTrigger>
@@ -211,7 +220,7 @@ export function MenuBar({
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-7 px-2 text-sm font-normal">
+          <Button variant="ghost" className="h-7 px-2 text-sm font-normal text-foreground/80">
             Edit
           </Button>
         </DropdownMenuTrigger>
@@ -278,7 +287,7 @@ export function MenuBar({
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-7 px-2 text-sm font-normal">
+          <Button variant="ghost" className="h-7 px-2 text-sm font-normal text-foreground/80">
             View
           </Button>
         </DropdownMenuTrigger>
@@ -321,7 +330,7 @@ export function MenuBar({
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-7 px-2 text-sm font-normal">
+          <Button variant="ghost" className="h-7 px-2 text-sm font-normal text-foreground/80">
             Run
           </Button>
         </DropdownMenuTrigger>
@@ -390,7 +399,7 @@ export function MenuBar({
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-7 px-2 text-sm font-normal">
+          <Button variant="ghost" className="h-7 px-2 text-sm font-normal text-foreground/80">
             Tools
           </Button>
         </DropdownMenuTrigger>
@@ -405,7 +414,7 @@ export function MenuBar({
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-7 px-2 text-sm font-normal">
+          <Button variant="ghost" className="h-7 px-2 text-sm font-normal text-foreground/80">
             Help
           </Button>
         </DropdownMenuTrigger>
@@ -418,10 +427,7 @@ export function MenuBar({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {/* Window buttons on the menu row's right end, flush with the corner (-mr cancels px-1.5). */}
-      <div className="-mr-1.5 ml-auto flex h-8 items-stretch">
-        <WindowControls />
-      </div>
+      <div className="ml-auto flex items-center gap-1">{toolbar}</div>
     </nav>
   );
 }

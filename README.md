@@ -18,7 +18,8 @@ It runs on Windows, macOS and Linux and works fully offline.
 - **Optional local tutor.** If [Ollama](https://ollama.com) is installed, you can ask a local model for a
   longer explanation. It runs on your computer, so your code never leaves it.
 - **Modern UI** built with [shadcn/ui](https://ui.shadcn.com): Light, Dark or "same as my computer", every
-  [Catppuccin](https://catppuccin.com) flavor (Latte, Frappé, Macchiato, Mocha) and all 14 accent colors.
+  PyLabs' own light and dark look (the default), every [Catppuccin](https://catppuccin.com) flavor (Latte,
+  Frappé, Macchiato, Mocha), the PyLabs teal accent and all 14 Catppuccin accent colors.
 - **Small and fast.** [Tauri 2](https://tauri.app) app (no bundled browser), Rust process management,
   a Python process warmed up ahead of time, and output streamed in batches so even endless `print` loops
   don't freeze the window. Open files and unsaved code come back after an unexpected close.
@@ -79,7 +80,7 @@ src/                 React UI (TypeScript)
     views/           the View dock: Files, Outline, Variables, Stack, Plotter, …
     theme/           Light / Dark / system modes, Catppuccin flavors and accents → shadcn/ui tokens
     about/           About dialog (author info lives in src/config/about.ts)
-    workspace/       menu bar, toolbar, status bar, settings, packages, interpreter, help dialogs
+    workspace/       title bar (menus, Run), status bar, settings, packages, interpreter, help dialogs
   lib/backend/       the only bridge to the desktop side (Tauri commands)
   components/ui/     shadcn/ui components
 src-tauri/           Rust: process runner, Python discovery, files, terminal/pip, local model

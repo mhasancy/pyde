@@ -40,7 +40,7 @@ export function EditorTabs({ tabs, activeId, onSelect, onClose }: EditorTabsProp
       role="tablist"
       aria-label="Open files"
       onKeyDown={onKeyDown}
-      className="flex h-9 shrink-0 items-end gap-1 overflow-x-auto border-b bg-card px-2"
+      className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b bg-card px-2"
     >
       {tabs.map((tab) => {
         const selected = tab.id === activeId;
@@ -48,8 +48,10 @@ export function EditorTabs({ tabs, activeId, onSelect, onClose }: EditorTabsProp
           <div
             key={tab.id}
             className={cn(
-              "flex h-8 max-w-64 min-w-0 shrink-0 items-center rounded-t-md pr-0.5 pl-1 text-[13px]",
-              selected ? "border border-b-0 border-border bg-background" : "hover:bg-muted/60",
+              "flex h-7 max-w-64 min-w-0 shrink-0 items-center rounded-md pr-0.5 pl-1 text-[13px]",
+              selected
+                ? "bg-background shadow-xs ring-1 ring-foreground/10"
+                : "hover:bg-foreground/5",
             )}
           >
             <button

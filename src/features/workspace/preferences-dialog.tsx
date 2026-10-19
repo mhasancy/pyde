@@ -15,6 +15,7 @@ import { useTheme } from "@/features/theme/theme-context";
 import {
   ACCENTS,
   DARK_FLAVORS,
+  LIGHT_FLAVORS,
   MODES,
   MODE_LABELS,
   accentLabel,
@@ -95,6 +96,17 @@ export function PreferencesDialog({
                 options={MODES.map((mode) => ({ value: mode, label: MODE_LABELS[mode] }))}
                 value={choice.mode}
                 onPick={(mode) => setChoice({ ...choice, mode })}
+              />
+            </Field>
+            <Field label="Light colors">
+              <Choices
+                options={LIGHT_FLAVORS.map((flavor) => ({
+                  value: flavor,
+                  label: flavorLabel(flavor),
+                  swatch: colorHex(flavor, "base"),
+                }))}
+                value={choice.light}
+                onPick={(light) => setChoice({ ...choice, light })}
               />
             </Field>
             <Field label="Dark colors">
