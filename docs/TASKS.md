@@ -269,7 +269,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Restore the previous white `>_` proportions, as requested.
 - [x] Compare the whole running taskbar icon with Claude and WhatsApp: all three tiles fill the same taskbar footprint. Windows startup now sets the previously missing `ICON_BIG` slot from the embedded ICO; a real-window test checks both dimensions against the system icon size.
 - [x] Verify the rebuilt Windows executable and NSIS installer from fresh file paths: both have the full 32px tile and the original symbol pixels. All required checks passed (155 frontend, 63 Python, 50 Rust tests, formatting, lint/types, UI build, and Clippy).
-- [ ] Open the follow-up pull request against main and verify hosted CI (pull requests #4 and #5 have been merged).
+- [x] Open follow-up pull request #6 against main; all 10 hosted Windows, macOS, and Linux checks passed. Icon-loading errors are logged without blocking the editor from opening.
 
 ## macOS experience audit, October 19, 2026
 
