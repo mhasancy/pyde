@@ -39,7 +39,8 @@ starter-program input prompts, loop Stop, a division-by-zero explanation, neutra
 Latte and Mocha, 200% Settings scaling, keyboard tab navigation, text-field focus, menus, About, the save
 sheet and Cancel via Enter all passed. CodeMirror completion and search controls were also inspected.
 Local checks passed: 181 frontend tests, 63 Python tests, 52 Rust tests, formatting, lint/types, UI build and
-Clippy. Restricted-environment filesystem/socket failures were resolved by rerunning the process tests
+Clippy. All 10 hosted CI jobs passed on pull request #8, including macOS, Windows and Linux desktop builds.
+Restricted-environment filesystem/socket failures were resolved by rerunning the process tests
 with normal local access. Reduced motion/transparency and increased contrast were reviewed in source;
 OS accessibility toggles and native macOS materials still need the device checks below.
 
