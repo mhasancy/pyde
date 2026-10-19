@@ -1,11 +1,68 @@
 import { flavors, type AccentName, type ColorName, type FlavorName } from "@catppuccin/palette";
 
-export type { AccentName, FlavorName };
+export type { FlavorName };
 
-/** Light to dark, the order Catppuccin uses. */
-export const FLAVORS: readonly FlavorName[] = ["latte", "frappe", "macchiato", "mocha"];
+/**
+ * Catppuccin flavors plus PyLabs' two looks. PyLabs (py-labs `globals.css`) colors code with Latte/Mocha,
+ * so its flavors are those with PyLabs' own surfaces, borders and text grays swapped in.
+ */
+export type Flavor = FlavorName | "pylabs-light" | "pylabs-dark";
 
-export const ACCENTS: readonly AccentName[] = [
+const PYLABS_FLAVORS: Record<
+  "pylabs-light" | "pylabs-dark",
+  { ctp: FlavorName; colors: Partial<Record<ColorName, string>> }
+> = {
+  "pylabs-light": {
+    ctp: "latte",
+    colors: {
+      base: "#f8fafc",
+      mantle: "#ffffff",
+      crust: "#e2e8f0",
+      surface0: "#e2e8f0",
+      surface1: "#cbd5e1",
+      surface2: "#94a3b8",
+      overlay0: "#94a3b8",
+      overlay1: "#8c8fa1",
+      overlay2: "#7c7f93",
+      subtext0: "#526174",
+      subtext1: "#334155",
+      text: "#0f172a",
+    },
+  },
+  "pylabs-dark": {
+    ctp: "mocha",
+    colors: {
+      base: "#05050a",
+      mantle: "#0d0d18",
+      crust: "#05050a",
+      surface0: "#24242e",
+      surface1: "#33333d",
+      surface2: "#4a4a55",
+      overlay0: "#52525b",
+      overlay1: "#7f849c",
+      overlay2: "#9399b2",
+      subtext0: "#a1a1aa",
+      subtext1: "#d4d4d8",
+      text: "#f4f4f5",
+    },
+  },
+};
+
+const ctpFlavor = (flavor: Flavor): FlavorName =>
+  flavor === "pylabs-light" || flavor === "pylabs-dark" ? PYLABS_FLAVORS[flavor].ctp : flavor;
+
+/** Light to dark. */
+export const FLAVORS: readonly Flavor[] = [
+  "pylabs-light",
+  "latte",
+  "frappe",
+  "macchiato",
+  "mocha",
+  "pylabs-dark",
+];
+
+/** Catppuccin's own accents. */
+const CTP_ACCENTS: readonly AccentName[] = [
   "rosewater",
   "flamingo",
   "pink",
@@ -22,10 +79,15 @@ export const ACCENTS: readonly AccentName[] = [
   "lavender",
 ];
 
+/** "pylabs" is the PyLabs brand teal (py-labs `--primary`); the rest are Catppuccin's. */
+export type Accent = AccentName | "pylabs";
+export const ACCENTS: readonly Accent[] = ["pylabs", ...CTP_ACCENTS];
+const PYLABS = { light: "#0b6a83", dark: "#22d3ee" };
+
 /** The colors actually on screen: one Catppuccin flavor plus an accent. */
 export interface Theme {
-  flavor: FlavorName;
-  accent: AccentName;
+  flavor: Flavor;
+  accent: Accent;
 }
 
 /** Like VS Code: light, dark, or follow the operating system. */
@@ -37,22 +99,32 @@ export const MODE_LABELS: Record<ThemeMode, string> = {
   system: "Same as my computer",
 };
 
-/** Dark flavors to pick from; Latte is the one light flavor. */
-export const DARK_FLAVORS: readonly FlavorName[] = ["frappe", "macchiato", "mocha"];
+/** Flavors to pick from for light and for dark mode. */
+export const LIGHT_FLAVORS: readonly Flavor[] = ["pylabs-light", "latte"];
+export const DARK_FLAVORS: readonly Flavor[] = ["pylabs-dark", "frappe", "macchiato", "mocha"];
 
-/** What the learner picked. `dark` is the flavor used whenever the mode is dark. */
+/** What the learner picked. `light`/`dark` are the flavors used in each mode. */
 export interface ThemeChoice {
   mode: ThemeMode;
-  dark: FlavorName;
-  accent: AccentName;
+  light: Flavor;
+  dark: Flavor;
+  accent: Accent;
 }
 
-export const DEFAULT_THEME: ThemeChoice = { mode: "system", dark: "mocha", accent: "mauve" };
+export const DEFAULT_THEME: ThemeChoice = {
+  mode: "system",
+  light: "pylabs-light",
+  dark: "pylabs-dark",
+  accent: "pylabs",
+};
 
 /** Turn the learner's choice into the flavor on screen. */
-export function resolveTheme({ mode, dark, accent }: ThemeChoice, systemDark: boolean): Theme {
+export function resolveTheme(
+  { mode, light, dark, accent }: ThemeChoice,
+  systemDark: boolean,
+): Theme {
   const useDark = mode === "dark" || (mode === "system" && systemDark);
-  return { flavor: useDark ? dark : "latte", accent };
+  return { flavor: useDark ? dark : light, accent };
 }
 
 /** Whether the operating system asks for dark colors right now. */
@@ -61,7 +133,7 @@ export function systemPrefersDark(): boolean {
 }
 
 const COLOR_NAMES: readonly ColorName[] = [
-  ...ACCENTS,
+  ...CTP_ACCENTS,
   "text",
   "subtext1",
   "subtext0",
@@ -76,20 +148,29 @@ const COLOR_NAMES: readonly ColorName[] = [
   "crust",
 ];
 
-export function flavorLabel(flavor: FlavorName): string {
-  return flavors[flavor].name;
+export function flavorLabel(flavor: Flavor): string {
+  return flavor === "pylabs-light" || flavor === "pylabs-dark" ? "PyLabs" : flavors[flavor].name;
 }
 
-export function accentLabel(accent: AccentName): string {
+export function accentLabel(accent: Accent): string {
+  if (accent === "pylabs") return "PyLabs";
   return accent.charAt(0).toUpperCase() + accent.slice(1);
 }
 
-export function isDark(flavor: FlavorName): boolean {
-  return flavors[flavor].dark;
+export function isDark(flavor: Flavor): boolean {
+  return flavors[ctpFlavor(flavor)].dark;
 }
 
-export function colorHex(flavor: FlavorName, color: ColorName): string {
-  return flavors[flavor].colors[color].hex;
+export function colorHex(flavor: Flavor, color: ColorName): string {
+  const pylabs = flavor === "pylabs-light" || flavor === "pylabs-dark";
+  return (
+    (pylabs && PYLABS_FLAVORS[flavor].colors[color]) || flavors[ctpFlavor(flavor)].colors[color].hex
+  );
+}
+
+export function accentHex(flavor: Flavor, accent: Accent): string {
+  if (accent === "pylabs") return isDark(flavor) ? PYLABS.dark : PYLABS.light;
+  return colorHex(flavor, accent);
 }
 
 /**
@@ -99,6 +180,7 @@ export function colorHex(flavor: FlavorName, color: ColorName): string {
  */
 export function themeVariables({ flavor, accent }: Theme): Record<string, string> {
   const c = (name: ColorName) => colorHex(flavor, name);
+  const a = accentHex(flavor, accent);
   const onColor = isDark(flavor) ? c("crust") : c("base");
   const vars: Record<string, string> = {
     "--background": c("base"),
@@ -107,7 +189,7 @@ export function themeVariables({ flavor, accent }: Theme): Record<string, string
     "--card-foreground": c("text"),
     "--popover": c("mantle"),
     "--popover-foreground": c("text"),
-    "--primary": c(accent),
+    "--primary": a,
     "--primary-foreground": onColor,
     "--secondary": c("surface0"),
     "--secondary-foreground": c("text"),
@@ -118,38 +200,40 @@ export function themeVariables({ flavor, accent }: Theme): Record<string, string
     "--destructive": c("red"),
     "--border": c("surface0"),
     "--input": c("surface1"),
-    "--ring": c(accent),
-    "--chart-1": c(accent),
+    "--ring": a,
+    "--chart-1": a,
     "--chart-2": c("green"),
     "--chart-3": c("peach"),
     "--chart-4": c("sky"),
     "--chart-5": c("pink"),
     "--sidebar": c("mantle"),
     "--sidebar-foreground": c("text"),
-    "--sidebar-primary": c(accent),
+    "--sidebar-primary": a,
     "--sidebar-primary-foreground": onColor,
     "--sidebar-accent": c("surface0"),
     "--sidebar-accent-foreground": c("text"),
     "--sidebar-border": c("surface0"),
-    "--sidebar-ring": c(accent),
+    "--sidebar-ring": a,
     "--success": c("green"),
     "--warning": c("yellow"),
     "--info": c("blue"),
   };
   for (const name of COLOR_NAMES) vars[`--ctp-${name}`] = c(name);
+  vars["--ctp-pylabs"] = accentHex(flavor, "pylabs");
   return vars;
 }
 
 export function parseThemeChoice(raw: unknown): ThemeChoice {
   if (typeof raw !== "object" || raw === null) return DEFAULT_THEME;
-  const { mode, dark, accent, flavor } = raw as Record<string, unknown>;
+  const { mode, light, dark, accent, flavor } = raw as Record<string, unknown>;
   const pick = <T>(list: readonly T[], value: unknown, fallback: T) =>
     list.includes(value as T) ? (value as T) : fallback;
   // Older saves stored one `flavor`: Latte meant light, any other flavor meant dark.
   const legacyMode =
-    flavor === "latte" ? "light" : DARK_FLAVORS.includes(flavor as FlavorName) ? "dark" : undefined;
+    flavor === "latte" ? "light" : DARK_FLAVORS.includes(flavor as Flavor) ? "dark" : undefined;
   return {
     mode: pick(MODES, mode ?? legacyMode, DEFAULT_THEME.mode),
+    light: pick(LIGHT_FLAVORS, light ?? flavor, DEFAULT_THEME.light),
     dark: pick(DARK_FLAVORS, dark ?? flavor, DEFAULT_THEME.dark),
     accent: pick(ACCENTS, accent, DEFAULT_THEME.accent),
   };

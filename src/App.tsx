@@ -362,22 +362,19 @@ export default function App() {
         }
         onReportProblems={() => setBugOpen(true)}
         onAbout={() => setAboutOpen(true)}
-      />
-      <Toolbar
-        runState={runner.state}
-        onNew={() => file.newFile()}
-        onOpen={() => void file.openFile()}
-        onSave={() => void file.save()}
-        onRun={() => void run("plain")}
-        onStop={() => void runner.stop()}
-        onBug={() => setBugOpen(true)}
-        onAbout={() => setAboutOpen(true)}
+        toolbar={
+          <Toolbar
+            runState={runner.state}
+            onRun={() => void run("plain")}
+            onStop={() => void runner.stop()}
+          />
+        }
       />
 
       <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
-        <ResizablePanel defaultSize="70" minSize="35">
+        <ResizablePanel defaultSize="76" minSize="35">
           <ResizablePanelGroup orientation="vertical">
-            <ResizablePanel defaultSize="62" minSize="20">
+            <ResizablePanel defaultSize="72" minSize="20">
               <div className="flex h-full min-h-0 flex-col">
                 <EditorTabs
                   tabs={file.docs.map((doc) => ({
@@ -420,7 +417,7 @@ export default function App() {
             {outputOpen && (
               <>
                 <ResizableHandle />
-                <ResizablePanel defaultSize="38" minSize="15">
+                <ResizablePanel defaultSize="28" minSize="15">
                   {bottomTab === "output" ? (
                     <OutputPanel
                       key="output"
@@ -466,7 +463,7 @@ export default function App() {
         {activeView !== null && (
           <>
             <ResizableHandle />
-            <ResizablePanel defaultSize="30" minSize="20">
+            <ResizablePanel defaultSize="24" minSize="18">
               <ViewsDock open={openViews} active={activeView} onActivate={activateView}>
                 {activeView === "assistant" && (
                   <AssistantPanel
@@ -626,7 +623,11 @@ function BottomTabs({
   onChange: (tab: "output" | "shell") => void;
 }) {
   return (
-    <div role="tablist" aria-label="Bottom panel" className="flex gap-1">
+    <div
+      role="tablist"
+      aria-label="Bottom panel"
+      className="flex rounded-md bg-foreground/[0.06] p-0.5"
+    >
       {(["output", "shell"] as const).map((tab) => (
         <button
           key={tab}
@@ -636,8 +637,8 @@ function BottomTabs({
           onClick={() => onChange(tab)}
           className={
             value === tab
-              ? "rounded px-2 py-0.5 text-sm font-medium text-foreground bg-accent"
-              : "rounded px-2 py-0.5 text-sm text-muted-foreground hover:text-foreground"
+              ? "rounded-[5px] bg-background px-2.5 py-px text-xs font-medium text-foreground shadow-xs ring-1 ring-foreground/10"
+              : "rounded-[5px] px-2.5 py-px text-xs text-muted-foreground hover:text-foreground"
           }
         >
           {tab === "output" ? "Output" : "Shell"}

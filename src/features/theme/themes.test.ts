@@ -27,6 +27,27 @@ describe("themeVariables", () => {
     expect(vars["--primary"]).toBe("#cba6f7");
   });
 
+  it("swaps PyLabs surfaces into Latte/Mocha", () => {
+    const light = themeVariables({ flavor: "pylabs-light", accent: "pylabs" });
+    const dark = themeVariables({ flavor: "pylabs-dark", accent: "pylabs" });
+    expect([light["--background"], light["--border"], light["--foreground"]]).toEqual([
+      "#f8fafc",
+      "#e2e8f0",
+      "#0f172a",
+    ]);
+    expect([dark["--background"], dark["--foreground"], dark["--ctp-green"]]).toEqual([
+      "#05050a",
+      "#f4f4f5",
+      "#a6e3a1",
+    ]);
+  });
+
+  it("uses the PyLabs brand teal for the PyLabs accent", () => {
+    expect(themeVariables({ flavor: "latte", accent: "pylabs" })["--primary"]).toBe("#0b6a83");
+    expect(themeVariables({ flavor: "mocha", accent: "pylabs" })["--primary"]).toBe("#22d3ee");
+    expect(parseThemeChoice({ accent: "pylabs" }).accent).toBe("pylabs");
+  });
+
   it("puts dark text on accents in dark flavors and light text in Latte", () => {
     expect(themeVariables({ flavor: "mocha", accent: "blue" })["--primary-foreground"]).toBe(
       "#11111b",
@@ -37,14 +58,17 @@ describe("themeVariables", () => {
   });
 
   it("knows which flavors are dark", () => {
-    expect(FLAVORS.map(isDark)).toEqual([false, true, true, true]);
+    expect(FLAVORS.map(isDark)).toEqual([false, false, true, true, true, true]);
   });
 });
 
 describe("parseThemeChoice", () => {
   it("accepts valid choices", () => {
-    expect(parseThemeChoice({ mode: "dark", dark: "frappe", accent: "teal" })).toEqual({
+    expect(
+      parseThemeChoice({ mode: "dark", light: "latte", dark: "frappe", accent: "teal" }),
+    ).toEqual({
       mode: "dark",
+      light: "latte",
       dark: "frappe",
       accent: "teal",
     });
@@ -53,11 +77,13 @@ describe("parseThemeChoice", () => {
   it("reads the older one-flavor saves", () => {
     expect(parseThemeChoice({ flavor: "latte", accent: "teal" })).toEqual({
       mode: "light",
-      dark: "mocha",
+      light: "latte",
+      dark: "pylabs-dark",
       accent: "teal",
     });
     expect(parseThemeChoice({ flavor: "frappe", accent: "blue" })).toEqual({
       mode: "dark",
+      light: "pylabs-light",
       dark: "frappe",
       accent: "blue",
     });
@@ -70,14 +96,14 @@ describe("parseThemeChoice", () => {
 });
 
 describe("resolveTheme", () => {
-  it("is Latte in light mode and the dark flavor in dark mode", () => {
-    const choice = { mode: "light", dark: "macchiato", accent: "red" } as const;
+  it("is the light flavor in light mode and the dark flavor in dark mode", () => {
+    const choice = { mode: "light", light: "latte", dark: "macchiato", accent: "red" } as const;
     expect(resolveTheme(choice, true)).toEqual({ flavor: "latte", accent: "red" });
     expect(resolveTheme({ ...choice, mode: "dark" }, false).flavor).toBe("macchiato");
   });
 
   it("follows the computer in system mode", () => {
-    const choice = { mode: "system", dark: "mocha", accent: "red" } as const;
+    const choice = { mode: "system", light: "latte", dark: "mocha", accent: "red" } as const;
     expect(resolveTheme(choice, true).flavor).toBe("mocha");
     expect(resolveTheme(choice, false).flavor).toBe("latte");
   });
