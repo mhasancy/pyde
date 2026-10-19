@@ -146,7 +146,7 @@ full solution. Nothing happens until the learner has Ollama installed, picks a m
 - Python discovery is cached, and a runner is started ahead of time (`--wait`) for the chosen
   interpreter, so Run usually costs no process spawn at all; a cold spawn is the fallback.
 - Output batching keeps IPC to about 60 messages per second, even for `while True: print(...)`.
-- The bundle is about 330 KB gzipped (React DOM and CodeMirror are most of it), loaded from local disk.
+- The JavaScript bundle is about 370 KB gzipped (React DOM and CodeMirror are most of it), loaded from local disk.
 - The UI paints output once per animation frame, however many events arrive.
 - Release builds can ship a standalone CPython (`src-tauri/tauri.bundle-python.conf.json`).
 - `python assets/make-icons.py` writes the flat app mark and all desktop icon sizes. Windows uses

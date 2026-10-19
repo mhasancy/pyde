@@ -289,4 +289,5 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Synchronize Settings and themes explicitly across desktop windows (the live WebView check found that storage events alone did not update the main window; theme, interface size, and editor text changes now update both windows).
 - [x] Keep keyboard focus in the Output/Shell tab strip when using arrow keys, while preserving unfinished input (verified against a running Python Shell).
 - [x] Run all required checks and exercise Run, input, Stop, errors, themes, keyboard access, and reduced motion in the app where available (180 frontend, 63 Python, and 51 Rust tests; Windows desktop plus Latte/Mocha browser checks at 100% and 200%).
-- [ ] Review the final changes, update documentation, open a pull request, and verify hosted CI.
+- [x] Review the final changes, update documentation, and open pull request #7 with visual and test evidence.
+- [x] Verify the hosted Windows, macOS, and Linux CI checks (all 10 jobs passed on pull request #7).
