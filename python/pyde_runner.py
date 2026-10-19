@@ -632,7 +632,7 @@ def expression_steps(frame, source_line: str) -> list[str]:
     # shortcut: names are scalar-only; container previews need recursive safe-type checks.
     scope = {
         name: value for name, value in scope.items()
-        if type(value) in (type(None), bool, int, float, complex, str, bytes)
+        if any(type(value) is scalar for scalar in (type(None), bool, int, float, complex, str, bytes))
     }
 
     def visit(node: ast.AST) -> bool:
