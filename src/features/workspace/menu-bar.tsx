@@ -371,7 +371,7 @@ export function MenuBar({
     <header
       data-titlebar
       data-tauri-drag-region="deep"
-      className="relative flex min-h-11 shrink-0 items-center gap-3 border-b bg-card/95 px-4"
+      className="app-chrome relative flex min-h-11 shrink-0 items-center gap-3 border-b px-4"
     >
       <WindowControls />
       {!nativeReady && (

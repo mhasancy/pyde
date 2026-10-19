@@ -1,5 +1,6 @@
 import { useCallback, useEffect, type Dispatch, type SetStateAction } from "react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { backend } from "@/lib/backend";
 import { errorText } from "@/lib/utils";
@@ -81,7 +82,7 @@ export function NoteView({
 
   return (
     <div aria-label="Notes" className="flex min-h-0 flex-1 flex-col gap-1.5 p-2">
-      <textarea
+      <Textarea
         value={text}
         disabled={!draft}
         onChange={(event) => {
@@ -93,7 +94,7 @@ export function NoteView({
         }}
         placeholder="What should future-you remember about this program?"
         aria-label="Notes for this program"
-        className="min-h-0 flex-1 resize-none rounded-md border bg-background p-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+        className="min-h-0 flex-1 resize-none"
       />
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span className="font-mono">{programPath.split(/[\\/]/).pop()!}.pyde-notes</span>

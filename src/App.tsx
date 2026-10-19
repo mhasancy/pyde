@@ -384,7 +384,7 @@ export default function App() {
   };
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
+    <div className="flex h-screen flex-col overflow-hidden text-foreground">
       <MenuBar
         file={file}
         viewRef={viewRef}

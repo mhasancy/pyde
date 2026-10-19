@@ -89,10 +89,25 @@ pub async fn open_settings(app: AppHandle) -> Result<(), String> {
         builder = builder.data_directory(directory);
     }
     #[cfg(target_os = "macos")]
-    let builder = builder
-        .title_bar_style(tauri::TitleBarStyle::Overlay)
-        .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(16.0, 22.0));
+    {
+        builder = builder
+            .transparent(true)
+            .background_color(tauri::window::Color(0, 0, 0, 0))
+            .title_bar_style(tauri::TitleBarStyle::Overlay)
+            .hidden_title(true)
+            .traffic_light_position(tauri::LogicalPosition::new(16.0, 22.0));
+        // Share the configured native material, including the fallback for older Macs.
+        if let Some(effects) = app
+            .config()
+            .app
+            .windows
+            .iter()
+            .find(|window| window.label == "main")
+            .and_then(|window| window.window_effects.clone())
+        {
+            builder = builder.effects(effects);
+        }
+    }
     let window = builder
         .build()
         .map_err(|_| "Settings could not open. Try again.".to_string())?;
@@ -154,6 +169,21 @@ pub fn request_close_check(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::fitted_dimension;
+
+    #[test]
+    fn macos_material_has_an_older_system_fallback() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.macos.conf.json")).expect("macOS config");
+        let window: tauri::utils::config::WindowConfig =
+            serde_json::from_value(config["app"]["windows"][0].clone()).expect("main window");
+        assert!(window.transparent);
+        let effects = window.window_effects.as_ref().expect("native material");
+        assert_eq!(
+            serde_json::to_value(&effects.effects).expect("effect names"),
+            serde_json::json!(["liquidGlassRegular", "sidebar"])
+        );
+        assert!(effects.interactive);
+    }
 
     #[test]
     fn keeps_windows_inside_the_work_area_including_borders_and_scaling() {
