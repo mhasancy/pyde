@@ -56,7 +56,7 @@ jobs:
         shell: bash
         run: |
           uv python install ${{ matrix.python }} --install-dir "$RUNNER_TEMP/pyrt" --no-bin
-          mv "$RUNNER_TEMP"/pyrt/cpython-3.13* src-tauri/python-runtime
+          mv "$RUNNER_TEMP"/pyrt/cpython-3.13.* src-tauri/python-runtime
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
