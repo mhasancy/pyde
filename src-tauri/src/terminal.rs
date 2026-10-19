@@ -6,16 +6,13 @@
 use std::path::{Path, PathBuf};
 use tauri::Manager;
 
-/// A bare word like `py` or `python` comes from PATH; only a full path must exist.
-fn check_interpreter(python: &str) -> Result<(), String> {
-    let is_bare = !python.contains('\\') && !python.contains('/');
-    if !is_bare && !Path::new(python).is_file() {
-        return Err(
-            "The Python interpreter was not found. Pick one under Run > Configure interpreter."
-                .to_string(),
-        );
-    }
-    Ok(())
+use crate::python::PythonCache;
+
+/// The interpreter a Run would use: the one from settings, else the detected one.
+/// A bare `python` is missing on most Linux and macOS systems and is a Store stub
+/// on many Windows ones, so never fall back to it.
+fn interpreter(cache: &PythonCache, preferred: Option<&str>) -> Result<String, String> {
+    cache.resolve(preferred).map(|info| info.executable)
 }
 
 /// Spawn one detached console window running `words` with the working folder
@@ -29,9 +26,19 @@ fn launch_console(cwd: &Path, words: &[String]) -> Result<(), String> {
         command
             .env("PYTHONIOENCODING", "utf-8")
             .env("PYTHONUTF8", "1")
-            .args(["/K"])
-            .args(words)
+            .arg("/K")
             .current_dir(cwd);
+        if !words.is_empty() {
+            // cmd strips the outer quotes of what follows /K, and Rust's own quoting
+            // breaks when both the interpreter and the script path contain spaces. So
+            // quote every word and wrap the whole line once more for cmd to strip.
+            let line = words
+                .iter()
+                .map(|word| format!("\"{word}\""))
+                .collect::<Vec<_>>()
+                .join(" ");
+            command.raw_arg(format!("\"{line}\""));
+        }
         // CREATE_NEW_CONSOLE: the command gets its own window, independent of PyDE.
         command.creation_flags(0x0000_0010);
         command
@@ -52,6 +59,8 @@ fn launch_console(cwd: &Path, words: &[String]) -> Result<(), String> {
         } else {
             format!("cd {dir}; {line}")
         };
+        // The shell line sits inside an AppleScript string, which has its own escapes.
+        let inside = inside.replace('\\', "\\\\").replace('"', "\\\"");
         let run_line = format!("tell application \"Terminal\"\n  do script \"{inside}\"\nend tell");
         std::process::Command::new("osascript")
             .args(["-e", &run_line])
@@ -73,10 +82,12 @@ fn launch_console(cwd: &Path, words: &[String]) -> Result<(), String> {
             ("xfce4-terminal", vec!["-x"]),
             ("konsole", vec!["-e"]),
         ];
-        for (program, _flags) in candidates {
+        // The terminal closes when its command ends, so wait for Enter to keep the result readable.
+        let script = format!("{line}; echo; printf 'Press Enter to close this window. '; read _");
+        for (program, flags) in candidates {
             let mut command = std::process::Command::new(program);
             if !words.is_empty() {
-                command.arg(&line);
+                command.args(flags).args(["sh", "-c", &script]);
             }
             command.current_dir(cwd);
             match command.spawn() {
@@ -88,22 +99,23 @@ fn launch_console(cwd: &Path, words: &[String]) -> Result<(), String> {
     }
 }
 
-/// Put a path or word in single quotes so the shell keeps it as one word.
+/// Put a path or word in single quotes so the shell keeps it as one word. Nothing is
+/// special inside single quotes, so a quote in the word itself becomes `'\''`.
 #[cfg(target_family = "unix")]
 fn shell_quote(word: &str) -> String {
-    let text = word.replace('\\', "\\\\").replace('\'', "\\'");
-    format!("'{text}'")
+    format!("'{}'", word.replace('\'', "'\\''"))
 }
 
 #[tauri::command]
 pub async fn run_in_terminal(
     app: tauri::AppHandle,
+    pythons: tauri::State<'_, PythonCache>,
     python: Option<String>,
     script: String,
 ) -> Result<(), String> {
     let home = app.path().home_dir().ok();
+    let pythons = pythons.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let python = python.unwrap_or_else(|| "python".to_string());
         let script_path = PathBuf::from(&script);
         if !script_path.is_file() {
             return Err(format!(
@@ -111,7 +123,7 @@ pub async fn run_in_terminal(
                 script_path.display()
             ));
         }
-        check_interpreter(&python)?;
+        let python = interpreter(&pythons, python.as_deref())?;
         // Run where the file lives, like a normal Run does.
         let cwd = script_path
             .parent()
@@ -141,18 +153,19 @@ pub async fn open_system_terminal(app: tauri::AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub async fn pip_change(
     app: tauri::AppHandle,
+    pythons: tauri::State<'_, PythonCache>,
     python: Option<String>,
     action: String,
     package: String,
 ) -> Result<(), String> {
     let home = app.path().home_dir().ok();
+    let pythons = pythons.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let package = package.trim().to_string();
         let pip_y = action == "uninstall";
         check_package_name(&package)?;
         check_pip_action(&action)?;
-        let python = python.unwrap_or_else(|| "python".to_string());
-        check_interpreter(&python)?;
+        let python = interpreter(&pythons, python.as_deref())?;
         let mut words = vec![python, "-m".into(), "pip".into(), action];
         if pip_y {
             // pip asks yes/no in the console; -y keeps the learner reading pip, not prompts.
@@ -202,6 +215,20 @@ mod tests {
         assert!(check_package_name("-r requirements.txt").is_err());
         assert!(check_package_name("pkg;rm -rf").is_err());
         assert!(check_package_name("src test/app").is_err());
+    }
+
+    #[cfg(target_family = "unix")]
+    #[test]
+    fn shell_quote_keeps_one_word() {
+        let quoted = shell_quote("/home/ada/it's a \\ $test.py");
+        let output = std::process::Command::new("sh")
+            .args(["-c", &format!("printf %s {quoted}")])
+            .output()
+            .unwrap();
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            "/home/ada/it's a \\ $test.py"
+        );
     }
 
     #[test]
