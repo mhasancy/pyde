@@ -63,6 +63,31 @@ beforeEach(() => {
 });
 
 describe("document transitions", () => {
+  it("replaces editor identities when discarding active and cached edits", () => {
+    render().setText("discard this");
+    const first = render().doc;
+    render().newFile();
+    render().setText("discard this too");
+    const second = render().doc;
+    render().discardChanges([first.id, second.id]);
+    const file = render();
+    expect(file.docs.every((doc) => doc.text === doc.savedText)).toBe(true);
+    expect(file.docs.every((doc) => doc.id > second.id)).toBe(true);
+    expect(file.doc.name).toBe(second.name);
+    expect(file.doc.text).toBe("");
+  });
+
+  it("never reuses a closed tab's editor identity", async () => {
+    render().newFile();
+    const closedId = render().activeId;
+    await render().closeDocument(closedId);
+    render().newFile();
+    expect(render().activeId).toBeGreaterThan(closedId);
+    await render().closeDocument(render().activeId);
+    await render().openPath("C:\\Work\\new.py");
+    expect(render().activeId).toBeGreaterThan(closedId + 1);
+  });
+
   it("opens associated files in tabs and keeps unsaved edits when the same file is opened again", async () => {
     const file = render();
     const handler = mocks.openFiles.mock.calls[0]![0] as (paths: string[]) => Promise<void>;

@@ -20,6 +20,7 @@ const SEGMENT_CLASS: Record<SegmentKind, string> = {
 interface OutputPanelProps {
   fontSize: number;
   output: OutputSegment[];
+  truncated: boolean;
   state: RunState;
   inputRef: RefObject<HTMLInputElement | null>;
   onSendLine: (line: string) => void;
@@ -31,6 +32,7 @@ interface OutputPanelProps {
 export function OutputPanel({
   fontSize,
   output,
+  truncated,
   state,
   inputRef,
   onSendLine,
@@ -83,6 +85,11 @@ export function OutputPanel({
         role="log"
         aria-live="polite"
       >
+        {truncated && (
+          <p className="mb-2 text-sm text-muted-foreground">
+            Older output is hidden to keep PyDE fast.
+          </p>
+        )}
         {output.length === 0 && !running ? (
           (emptyHint ?? (
             <p className="text-sm text-muted-foreground">

@@ -1,0 +1,299 @@
+{
+  "date": "2026-10-20",
+  "timezone": "Asia/Dhaka",
+  "sourceCommit": "d352497",
+  "machine": {
+    "cpu": "Intel Core i5-12400",
+    "os": "Windows 11 Pro 10.0.26300 x64",
+    "visibleMemoryGiB": 31.7
+  },
+  "versions": {
+    "PyDE": "0.1.0 release, isolated profile",
+    "Thonny": "5.0.0, PyPI installation in isolated venv",
+    "Python": "3.14.6, same base interpreter"
+  },
+  "timingMethod": "Run key request to program timestamp, includes automation overhead; excludes output paint",
+  "timingSummary": [
+    {
+      "app": "PyDE",
+      "n": 20,
+      "medianMs": 104.00192,
+      "p95Ms": 125.16096,
+      "minimumMs": 74.313728,
+      "maximumMs": 127.214848
+    },
+    {
+      "app": "Thonny",
+      "n": 20,
+      "medianMs": 225.10719999999998,
+      "p95Ms": 258.04032,
+      "minimumMs": 211.822592,
+      "maximumMs": 260.160768
+    }
+  ],
+  "timingSamples": [
+    {
+      "app": "PyDE",
+      "ms": 154.701568,
+      "warmup": true
+    },
+    {
+      "app": "Thonny",
+      "ms": 267.815168,
+      "warmup": true
+    },
+    {
+      "app": "PyDE",
+      "ms": 120.35328,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 228.676864,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 221.537536,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 125.16096,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 80.665856,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 260.160768,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 211.822592,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 104.10752,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 89.326848,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 243.36896,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 213.100544,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 117.067008,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 82.849792,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 258.04032,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 214.44224,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 116.54528,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 85.206016,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 238.78272,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 213.574912,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 117.025024,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 78.384896,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 241.907712,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 218.550528,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 103.89632,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 85.735168,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 236.879872,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 212.73344,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 112.636928,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 74.313728,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 246.41792,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 218.504192,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 104.558848,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 84.123136,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 241.888256,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 212.759808,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 127.214848,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 76.356864,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 246.755072,
+      "warmup": false
+    },
+    {
+      "app": "Thonny",
+      "ms": 219.032064,
+      "warmup": false
+    },
+    {
+      "app": "PyDE",
+      "ms": 110.450432,
+      "warmup": false
+    }
+  ],
+  "memoryMetric": "Sum of private committed bytes for the application process family, including Python and WebView children; MiB",
+  "memorySamples": [
+    {
+      "app": "pyde",
+      "sample": 1,
+      "processCount": 9,
+      "privateMB": 229.9,
+      "workingSetMB": 503.75
+    },
+    {
+      "app": "thonny",
+      "sample": 1,
+      "processCount": 4,
+      "privateMB": 72.11,
+      "workingSetMB": 115.15
+    },
+    {
+      "app": "pyde",
+      "sample": 2,
+      "processCount": 9,
+      "privateMB": 229.02,
+      "workingSetMB": 503.37
+    },
+    {
+      "app": "thonny",
+      "sample": 2,
+      "processCount": 4,
+      "privateMB": 72.11,
+      "workingSetMB": 115.15
+    },
+    {
+      "app": "pyde",
+      "sample": 3,
+      "processCount": 9,
+      "privateMB": 229.09,
+      "workingSetMB": 503.39
+    },
+    {
+      "app": "thonny",
+      "sample": 3,
+      "processCount": 4,
+      "privateMB": 72.11,
+      "workingSetMB": 115.15
+    }
+  ],
+  "limitations": [
+    "One Windows desktop and one small saved program.",
+    "Run timings include automation overhead and do not measure rendered output.",
+    "Both use six matching saved test files; PyDE retains one unchanged starter tab.",
+    "PyDE and Thonny retain their default panels and different window sizes.",
+    "Working-set sums can count shared pages repeatedly.",
+    "No application-startup timing, typing latency, numeric Stop latency, other operating systems, or learner trials."
+  ]
+}

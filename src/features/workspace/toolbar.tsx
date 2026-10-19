@@ -4,7 +4,6 @@ import { Kbd } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ThemeMenu } from "@/features/theme/theme-menu";
 import type { RunState } from "@/features/runner/use-runner";
-import { shortcutLabel } from "@/lib/platform";
 
 interface ToolbarProps {
   runState: RunState;
@@ -30,9 +29,7 @@ export function Toolbar({ runState, onRun, onStop }: ToolbarProps) {
               Stop
             </Button>
           </TooltipTrigger>
-          <TooltipContent className="flex items-center gap-2">
-            Stop the program <Kbd>{shortcutLabel("CmdOrCtrl+F2")}</Kbd>
-          </TooltipContent>
+          <TooltipContent className="flex items-center gap-2">Stop the program</TooltipContent>
         </Tooltip>
       ) : (
         <Tooltip>

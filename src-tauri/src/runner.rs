@@ -251,14 +251,19 @@ impl Runs {
         });
 
         let (tx, rx) = mpsc::channel::<(Stream, String)>();
+        let output = Arc::new(Mutex::new(OutputQueue {
+            tx,
+            sent: 0,
+            limited: false,
+        }));
         let watch =
             matches!(prepared.debug.as_deref(), Some("nice") | Some("fast")).then(|| DebugSpawn {
                 runs: self.clone(),
                 id,
                 sink: sink.clone(),
             });
-        spawn_reader(stdout, Stream::Stdout, tx.clone(), watch);
-        spawn_reader(stderr, Stream::Stderr, tx, None);
+        spawn_reader(stdout, Stream::Stdout, output.clone(), watch);
+        spawn_reader(stderr, Stream::Stderr, output, None);
         let forward_sink = sink.clone();
         let forwarder = thread::spawn(move || forward(rx, forward_sink));
 
@@ -522,10 +527,44 @@ pub fn python_tool(
 /// A live check that takes longer than this is not worth waiting for.
 const TOOL_DEADLINE: Duration = Duration::from_secs(5);
 
+struct OutputQueue {
+    tx: mpsc::Sender<(Stream, String)>,
+    sent: usize,
+    limited: bool,
+}
+
+impl OutputQueue {
+    fn send(&mut self, stream: Stream, mut text: String) -> bool {
+        if self.limited || text.is_empty() {
+            return true;
+        }
+        let remaining = MAX_OUTPUT_BYTES - self.sent;
+        let overflow = text.len() > remaining;
+        if overflow {
+            let mut end = remaining;
+            while !text.is_char_boundary(end) {
+                end -= 1;
+            }
+            text.truncate(end);
+        }
+        self.sent += text.len();
+        if !text.is_empty() && self.tx.send((stream, text)).is_err() {
+            return false;
+        }
+        if overflow {
+            self.limited = true;
+            return self.tx.send((Stream::System,
+                "\n[PyDE] Output limit reached (4 MB). The program is still running; further output is hidden. Press Stop to end it.\n".into(),
+            )).is_ok();
+        }
+        true
+    }
+}
+
 fn spawn_reader(
     mut pipe: impl Read + Send + 'static,
     stream: Stream,
-    tx: mpsc::Sender<(Stream, String)>,
+    output: Arc<Mutex<OutputQueue>>,
     debug: Option<DebugSpawn>,
 ) {
     thread::spawn(move || {
@@ -569,15 +608,29 @@ fn spawn_reader(
                                         None => text = held,
                                     }
                                 }
-                                None => {
+                                None if DEBUG_PORT_PREFIX.starts_with(&held)
+                                    || held.strip_prefix(DEBUG_PORT_PREFIX).is_some_and(
+                                        |port| {
+                                            port.len() <= 5
+                                                && port.bytes().all(|b| b.is_ascii_digit())
+                                        },
+                                    ) =>
+                                {
                                     // Line not complete yet; keep holding.
                                     text = String::new();
                                     watch = DebugWatch::Armed { spawn, held };
                                 }
+                                None => text = held,
                             }
                         }
                     }
-                    if !text.is_empty() && tx.send((stream, text)).is_err() {
+                    // Reserve and enqueue under one lock so the shared limit marker follows both streams.
+                    // The sink runs elsewhere; these readers keep draining after the limit.
+                    if !output
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .send(stream, text)
+                    {
                         break;
                     }
                 }
@@ -589,7 +642,10 @@ fn spawn_reader(
             rest.insert_str(0, &held);
         }
         if !rest.is_empty() {
-            let _ = tx.send((stream, rest));
+            output
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .send(stream, rest);
         }
     });
 }
@@ -633,11 +689,9 @@ fn spawn_debug_client(runs: &Runs, id: RunId, sink: &Sink, port: u16) {
     });
 }
 
-/// Batch output into ~60 events per second and enforce [`MAX_OUTPUT_BYTES`].
+/// Batch the already bounded reader output into ~60 events per second.
 fn forward(rx: mpsc::Receiver<(Stream, String)>, sink: Sink) {
     let mut pending: Option<(Stream, String)> = None;
-    let mut sent = 0usize;
-    let mut limited = false;
     let mut deadline = Instant::now() + FLUSH_INTERVAL;
     let flush = |pending: &mut Option<(Stream, String)>| {
         if let Some((stream, text)) = pending.take() {
@@ -650,32 +704,15 @@ fn forward(rx: mpsc::Receiver<(Stream, String)>, sink: Sink) {
             deadline = Instant::now() + FLUSH_INTERVAL;
         }
         match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-            Ok((stream, text)) => {
-                if limited {
-                    continue; // keep draining so the program never blocks on a full pipe
+            Ok((stream, text)) => match pending.as_mut() {
+                Some((current, buffer)) if *current == stream && buffer.len() < MAX_BATCH_BYTES => {
+                    buffer.push_str(&text);
                 }
-                sent += text.len();
-                if sent > MAX_OUTPUT_BYTES {
-                    limited = true;
+                _ => {
                     flush(&mut pending);
-                    sink(RunEvent::Output {
-                        stream: Stream::System,
-                        text: "\n[PyDE] Output limit reached (4 MB). The program is still running; further output is hidden. Press Stop to end it.\n".into(),
-                    });
-                    continue;
+                    pending = Some((stream, text));
                 }
-                match pending.as_mut() {
-                    Some((current, buffer))
-                        if *current == stream && buffer.len() < MAX_BATCH_BYTES =>
-                    {
-                        buffer.push_str(&text);
-                    }
-                    _ => {
-                        flush(&mut pending);
-                        pending = Some((stream, text));
-                    }
-                }
-            }
+            },
             Err(RecvTimeoutError::Timeout) => flush(&mut pending),
             Err(RecvTimeoutError::Disconnected) => {
                 flush(&mut pending);
@@ -1550,6 +1587,83 @@ mod tests {
     }
 
     #[test]
+    fn stalled_output_is_bounded_while_a_debug_pipe_keeps_draining() {
+        struct Flood {
+            remaining: usize,
+            eof: mpsc::Sender<()>,
+        }
+        impl Read for Flood {
+            fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+                let count = buffer.len().min(self.remaining);
+                buffer[..count].fill(b'x');
+                self.remaining -= count;
+                if count == 0 {
+                    self.eof.send(()).unwrap();
+                }
+                Ok(count)
+            }
+        }
+        let (tx, rx) = mpsc::channel();
+        let (done, drained) = mpsc::channel();
+        spawn_reader(
+            Flood {
+                remaining: MAX_OUTPUT_BYTES * 4,
+                eof: done,
+            },
+            Stream::Stdout,
+            Arc::new(Mutex::new(OutputQueue {
+                tx,
+                sent: 0,
+                limited: false,
+            })),
+            Some(DebugSpawn {
+                runs: Runs::default(),
+                id: 1,
+                sink: Arc::new(|_| {}),
+            }),
+        );
+        // No consumer until EOF: a full queue must never block Python or hold an unbounded first line.
+        drained
+            .recv_timeout(Duration::from_secs(5))
+            .expect("pipe did not drain");
+        let chunks: Vec<_> = rx.into_iter().collect();
+        let bytes: usize = chunks
+            .iter()
+            .filter(|(s, _)| *s == Stream::Stdout)
+            .map(|(_, t)| t.len())
+            .sum();
+        assert_eq!(bytes, MAX_OUTPUT_BYTES);
+        assert!(
+            chunks[..chunks.len() - 1]
+                .iter()
+                .all(|(s, t)| *s == Stream::Stdout && t.bytes().all(|b| b == b'x'))
+        );
+        assert_eq!(chunks.last().unwrap().0, Stream::System);
+        assert_eq!(
+            chunks.iter().filter(|(s, _)| *s == Stream::System).count(),
+            1
+        );
+    }
+
+    #[test]
+    fn output_streams_share_one_utf8_safe_allowance_and_one_marker() {
+        let (tx, rx) = mpsc::channel();
+        let mut output = OutputQueue {
+            tx,
+            sent: 0,
+            limited: false,
+        };
+        assert!(output.send(Stream::Stdout, "x".repeat(MAX_OUTPUT_BYTES - 3)));
+        assert!(output.send(Stream::Stderr, "ééDROP".into()));
+        assert!(output.send(Stream::Stdout, "hidden".into()));
+        drop(output);
+        let chunks: Vec<_> = rx.into_iter().collect();
+        assert_eq!(chunks.len(), 3);
+        assert_eq!(chunks[1], (Stream::Stderr, "é".into()));
+        assert_eq!(chunks[2].0, Stream::System);
+    }
+
+    #[test]
     fn announce_survives_a_split_anywhere() {
         let announce = format!("{DEBUG_PORT_PREFIX}0\n"); // port 0: connect is refused
         let program = "the program's line\n";
@@ -1572,7 +1686,11 @@ mod tests {
                     stage: 0,
                 },
                 Stream::Stdout,
-                tx,
+                Arc::new(Mutex::new(OutputQueue {
+                    tx,
+                    sent: 0,
+                    limited: false,
+                })),
                 Some(DebugSpawn {
                     runs: runs.clone(),
                     id: runs.allocate_id(),
