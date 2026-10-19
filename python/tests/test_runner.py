@@ -248,6 +248,37 @@ class RuntimeErrorTests(unittest.TestCase):
         self.assertIn("ZeroDivisionError", result.stderr)
         self.assertNotIn("pyde_runner", result.stderr)
 
+    def test_report_fallback_keeps_every_required_field(self):
+        result = run(
+            """\
+            class BrokenList(list):
+                def __len__(self):
+                    raise RuntimeError("cannot inspect length")
+            items = BrokenList()
+            1 / 0
+            """
+        )
+        self.assertEqual(result.code, 1)
+        self.assertIn("ZeroDivisionError", result.stderr)
+        report = result.report
+        expected = {
+            "version": 1,
+            "kind": "internal",
+            "type": "ReportError",
+            "message": "RuntimeError('cannot inspect length')",
+            "line": None,
+            "column": None,
+            "endLine": None,
+            "endColumn": None,
+            "sourceLine": None,
+            "frames": [],
+            "values": [],
+            "locals": [],
+            "details": {},
+        }
+        self.assertLessEqual(expected.keys(), report.keys())
+        self.assertEqual({key: report[key] for key in expected}, expected)
+
     def test_display_name_and_source_line(self):
         result = run('x = 1\nprint(y)\n', display_name="untitled.py")
         self.assertIn('File "untitled.py", line 2', result.stderr)

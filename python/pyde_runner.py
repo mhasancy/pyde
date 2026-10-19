@@ -296,7 +296,9 @@ def write_report(path: str, build) -> None:
     try:
         report = build()
     except Exception as exc:  # a broken report must never hide the real error
-        report = {"version": REPORT_VERSION, "kind": "internal", "type": "ReportError", "message": repr(exc)}
+        report = base_report("internal", exc, "")
+        report["type"] = "ReportError"
+        report["message"] = repr(exc)
     tmp = f"{path}.tmp"
     with open(tmp, "w", encoding="utf-8") as handle:
         json.dump(report, handle, ensure_ascii=False)
