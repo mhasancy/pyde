@@ -14,8 +14,8 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Prepare matching app/package versions, a changelog, release notes, and a repeatable release workflow (0.1.0; version/tag assertions accept the release and reject a mismatched tag; checksum job added).
 - [x] Run all required frontend, Python, and Rust checks and verify the Windows release build (189 frontend, 71 Python, 54 Rust tests; format/lint/types/build and Clippy passed; bundled-Python NSIS installer built, 18.03 MiB).
 - [x] Fix release-review findings: keep checksums separate from source assets and reject branch runs or changes to published release assets (new/draft accepted; wrong tag, branch, API failure and published release rejected; checksums verified; follow-up review clear).
-- [ ] Review and commit the release preparation on a branch, open a pull request, and confirm hosted CI passes.
-- [ ] Build the release installers, check the published assets, and publish the verified release.
+- [x] Review and commit the release preparation on a branch, open a pull request, and confirm hosted CI passes ([PR #11](https://github.com/mhasancy/pyde/pull/11), all ten checks passed and merged; v0.1.0 tags the same tested source tree).
+- [x] Build the release installers, check the published assets, and publish the verified release ([v0.1.0](https://github.com/mhasancy/pyde/releases/tag/v0.1.0): all four builds and checksum job passed; all nine downloads matched SHA-256 checksums; Mac/Linux runtime architectures and Windows MSI Python payload verified).
 
 ## Fix speed and beginner workflow findings, October 20, 2026
 
@@ -28,7 +28,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Limit retained output lines as well as characters, explain hidden output, and repeat the stress memory check (first fix build exceeded the 384 MiB recovery target; 2,000-line retention lowered the measured recovery median from 531.19 to 248.91 MiB).
 - [x] Run the required frontend, Python, and Rust checks and exercise the desktop workflows in Latte and Mocha (189 frontend, 71 Python, 54 Rust tests; checks, build, formatting, Clippy; both themes visually checked).
 - [x] Rerun the relevant review-team checks and address remaining findings (correctness, performance/reliability, testing, and beginner UX checks are clear).
-- [x] Open a pull request for the reviewed fixes ([PR #10](https://github.com/mhasancy/pyde/pull/10)); CI status is tracked in its checks.
+- [x] Open a pull request for the reviewed fixes ([PR #10](https://github.com/mhasancy/pyde/pull/10)); merged with all ten CI checks passing.
 
 Required handoff gate: every CI job on the pull request must pass.
 
@@ -70,13 +70,13 @@ Follow-up work identified by the review:
 - [x] Rust process runner: run / stream output / stdin / stop (kills the process tree)
 - [x] Python discovery (`PYDE_PYTHON`, `py -3`, `python3`, `python`), version ≥ 3.10
 - [x] Python runner script that writes a structured error report (JSON)
-- [x] Rule-based beginner error explainer (TypeScript) with tests (45+ rules, real-Python fixtures)
+- [x] Rule-based beginner error explainer (TypeScript) with tests (55+ rules, real-Python fixtures)
 - [x] Optional local model help via Ollama (off until Ollama is installed and the learner presses Ask)
 - [x] Open / Save / Save As for `.py` files
 - [x] Tests: Vitest (frontend logic), unittest (Python runner), cargo test (Rust)
-- [x] CI workflow: frontend checks, Python 3.10/3.13, and Rust on Linux/Windows/macOS (all ten jobs passed through PR #10).
-- [~] Draft release workflow: four installer targets, bundled Python, matching version/tag checks,
-  release notes and checksums. First hosted installer builds are tracked in the release task above.
+- [x] CI workflow: frontend checks, Python 3.10/3.13, and Rust on Linux/Windows/macOS (all ten jobs passed through PR #11).
+- [x] Release workflow: four installer targets, bundled Python, matching version/tag checks,
+      release notes, published-release protection and checksums. All five jobs passed for v0.1.0 and the release is published.
 - [x] Docs: README, AGENTS.md (handoff rules), ARCHITECTURE, ERROR_EXPLAINER
 - [x] Docs refresh (Oct 2026): README features/shortcuts/layout, ARCHITECTURE (Shell, debugger, views,
       terminal, limitations)
@@ -173,10 +173,11 @@ Follow-up work identified by the review:
       switch; arrow cursor and non-selectable window chrome
 - [x] Per-platform app icon (`python assets/make-icons.py`): full-bleed tile for Windows/Linux,
       Apple-grid squircle with shadow for `icon.icns`; teal tile, white `>_`; .ico has 16–256 px, .icns the full Mac set
-- [~] Bundle a standalone CPython (python-build-standalone via `uv`) so no install is needed: the
-  release workflow fetches it into `src-tauri/python-runtime` and builds with
-  `tauri.bundle-python.conf.json`; discovery tries it right after `PYDE_PYTHON`. The Windows
-  installer was built and checked locally; macOS and Linux not yet.
+- [x] Bundle a standalone CPython (python-build-standalone via `uv`) so no install is needed: the
+      release workflow fetches it into `src-tauri/python-runtime` and builds with
+      `tauri.bundle-python.conf.json`; discovery tries it right after `PYDE_PYTHON`. All four v0.1.0
+      target builds passed. Mac app archives and the Linux Debian package contain the correct Python
+      architecture; the Windows MSI includes Python, SSL and its license. Installed Mac/Linux device checks remain open.
 - [x] Pre-warm the next Python process while idle, so Run starts instantly (runner `--wait`; one
       warm process per interpreter, started after detection and after each Run)
 - [x] Very large output stays smooth: events are painted once per animation frame (`use-runner`),
@@ -194,7 +195,7 @@ Follow-up work identified by the review:
       list index not int, `.remove()`/`.index()` not found, math domain, OverflowError,
       IsADirectoryError (more ideas stay in `docs/ERROR_EXPLAINER.md` → "Wanted rules")
 - [x] Explain exceptions raised in background threads (`threading.excepthook` in the runner)
-- [ ] Verify release builds on real Windows, macOS and Linux machines
+- [~] Verify release builds on real Windows, macOS and Linux machines (Windows release/development workflows checked; all target packages built and downloads verified; installed Mac/Linux interactions still need real devices).
 - [x] Runner hardening: a second Run in the same tick is ignored instead of leaving an invisible
       orphan process (`use-runner.ts` busy ref)
 - [x] Runner hardening: after a hard crash, leftover Python and `pyde-*` temp folders are cleaned up

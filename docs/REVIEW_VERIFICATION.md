@@ -6,6 +6,18 @@ The review, desktop design and speed/workflow fixes are merged through
 [PR #10](https://github.com/mhasancy/pyde/pull/10). All ten hosted checks passed there: frontend checks,
 Python 3.10/3.13 on Windows/macOS/Linux, and Rust formatting, Clippy and tests on all three systems.
 
+[PR #11](https://github.com/mhasancy/pyde/pull/11) repeated all ten checks successfully for the release
+preparation. [PyDE v0.1.0](https://github.com/mhasancy/pyde/releases/tag/v0.1.0) was published on
+October 20, 2026 from `bc8d52fa5b6abb9ac404fcae7e9e4df88345d695`, with the same source tree tested
+by that PR. The [Release run](https://github.com/mhasancy/pyde/actions/runs/39334308303) passed all
+four platform builds and the checksum job.
+
+All nine release downloads matched `SHA256SUMS.txt`: Windows NSIS/MSI, both Mac DMGs and app
+archives, and Linux AppImage/DEB/RPM. Mac app archives contain CPython 3.13 with the expected arm64
+or x86_64 executable and its license. The Debian package contains an x86_64 Python executable.
+A read-only Windows MSI database check found 3,312 packaged files, including `python.exe`,
+`python313.dll`, `_ssl.pyd` and `LICENSE.txt`. This was payload inspection, not an installed-app test.
+
 Release preparation repeated the local Windows gates: formatting/lint/types, 189 frontend tests,
 production UI build, 71 Python tests, Rust formatting, Clippy with warnings denied, and 54 Rust tests.
 The production JavaScript is approximately 370 KB gzipped. Release packaging and its final evidence
@@ -20,7 +32,7 @@ Current Latte/Mocha captures are catalogued in [the screenshot guide](screenshot
 Release workflow self-checks accepted a new release and a draft retry, and rejected branch runs,
 wrong tags, API failures and published releases. Checksum commands were exercised against sample
 installer files and verified without including source artwork. A follow-up review found no remaining
-release blockers. Hosted packaging results are recorded with the release after its workflow runs.
+release blockers. The completed hosted packaging and download checks are recorded above.
 
 The latest workflow fixes preserve each file's undo/selection/scroll state, keep script controls
 independent of Shell, reveal Assistant after debug errors, bound preview work, disable exhausted
