@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import socket
@@ -212,6 +213,172 @@ class SuccessTests(unittest.TestCase):
         self.assertIsNone(result.variables)
 
 
+class PreviewTests(unittest.TestCase):
+    def test_module_metadata_does_not_call_dynamic_attributes(self):
+        result = run('''
+            import atexit, traceback, types
+            traceback.print_exception = lambda *args, **kwargs: None
+            events = []
+            module = types.ModuleType("demo")
+            def missing(name):
+                events.append(name)
+                raise RuntimeError("do not call")
+            module.__getattr__ = missing
+            atexit.register(lambda: print(events))
+            raise AttributeError("missing", name="missing", obj=module)
+        ''', with_globals=True)
+        self.assertEqual(result.stdout, "[]\n")
+        self.assertEqual(result.report["type"], "AttributeError")
+
+    def test_static_attribute_hints_keep_instance_and_class_names(self):
+        result = run('''
+            import traceback
+            traceback.print_exception = lambda *args, **kwargs: None
+            class Base:
+                def __init__(self): self.score = 10
+            class Student(Base):
+                def __dir__(self): raise RuntimeError("do not call")
+                @property
+                def __dict__(self): raise RuntimeError("do not call")
+            class Record:
+                score = 10
+            Student().socre
+        ''')
+        self.assertEqual(result.report["details"]["suggestion"], "score")
+        result = run('''
+            class Record:
+                score = 10
+            Record.socre
+        ''')
+        self.assertEqual(result.report["details"]["suggestion"], "score")
+        result = run('''
+            class Student:
+                def __init__(self): self.score = 10
+            Student().socre
+        ''')
+        self.assertEqual(result.report["details"]["suggestion"], "score")
+
+    def test_previews_do_not_run_learner_methods(self):
+        source = '''
+            import atexit
+            events = []
+            class Meta(type):
+                def __getattribute__(self, name):
+                    events.append("type attribute")
+                    return super().__getattribute__(name)
+                @property
+                def __name__(self):
+                    events.append("type name")
+                    return "wrong"
+                def __eq__(self, other):
+                    events.append("type equality")
+                    return False
+                def __hash__(self):
+                    events.append("type hash")
+                    return 1
+            class Item(metaclass=Meta):
+                def __dir__(self):
+                    events.append("dir")
+                    return ["missing"]
+                def __repr__(self):
+                    events.append("repr")
+                    return "wrong"
+                @property
+                def __class__(self):
+                    events.append("class")
+                    return Item
+                def __lt__(self, other):
+                    events.append("sort")
+                    return False
+            class Items(list):
+                def __len__(self):
+                    events.append("length")
+                    raise RuntimeError("cannot inspect length")
+                def __iter__(self):
+                    events.append("iteration")
+                    return super().__iter__()
+            class Name(str):
+                def __getitem__(self, key):
+                    events.append("name slice")
+                    return super().__getitem__(key)
+                def __str__(self):
+                    events.append("name string")
+                    return super().__str__()
+            class Named:
+                pass
+            Named.__name__ = Name("Named")
+            named = Named()
+            item = Item()
+            items = Items([item])
+            nested = [item, items, {item: item}]
+            events.clear()
+            atexit.register(lambda: print(events))
+        '''
+        for crash, trace in (("", False), ("1 / 0", False), ("item.missing", False), ("", True)):
+            with self.subTest(crash=crash, trace=trace):
+                # Python's own traceback formatter may call __dir__ for spelling hints.
+                # This case isolates the runner's facts from that standard Python behavior.
+                formatting = ("import traceback\ntraceback.print_exception = lambda *args, **kwargs: None\n"
+                              if crash == "item.missing" else "")
+                result = run(formatting + textwrap.dedent(source) + "\n" + crash + "\n",
+                             with_globals=True, trace=trace)
+                self.assertEqual(result.stdout, "[]\n")
+                self.assertEqual(result.code, int(bool(crash)))
+                if crash:
+                    self.assertEqual(result.report["type"], "ZeroDivisionError" if crash == "1 / 0" else "AttributeError")
+                values = {value["name"]: value for value in result.variables}
+                self.assertEqual(values["item"]["type"], "Item")
+                self.assertEqual(values["item"]["repr"], "<Item object>")
+                self.assertNotIn("length", values["items"])
+
+    def test_large_previews_use_bounded_temporary_memory(self):
+        spec = importlib.util.spec_from_file_location("preview_runner", RUNNER)
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+        import tracemalloc
+        values = {index: index for index in range(200_000)}
+        namespace = {"values": values, "text": "x" * 1_000_000,
+                     "bytes": b"x" * 1_000_000, "integer": 1 << 1_000_000}
+        cycle = []
+        cycle.append(cycle)
+        namespace["cycle"] = cycle
+        class Name(str):
+            def __str__(self): raise RuntimeError("do not call")
+            def __getitem__(self, key): raise RuntimeError("do not call")
+        class Named:
+            pass
+        Named.__name__ = Name("N" * 1_000_000)
+        namespace["named"] = Named()
+        namespace.update((f"_hidden_{index}", index) for index in range(100_000))
+        tracemalloc.start()
+        try:
+            preview = runner.snapshot(namespace, is_module=True)
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        self.assertLess(peak, 512 * 1024)
+        self.assertTrue(all(len(value["repr"]) <= runner.MAX_REPR for value in preview))
+        self.assertEqual(preview[0]["length"], 200_000)
+        self.assertEqual(len(preview[0]["keys"]), runner.MAX_KEYS)
+
+    def test_report_builder_failure_keeps_required_fields(self):
+        spec = importlib.util.spec_from_file_location("fallback_runner", RUNNER)
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+        def broken_builder():
+            raise RuntimeError("cannot build report")
+        with tempfile.TemporaryDirectory() as workdir:
+            path = os.path.join(workdir, "report.json")
+            runner.write_report(path, broken_builder)
+            with open(path, encoding="utf-8") as handle:
+                report = json.load(handle)
+        self.assertEqual(report["kind"], "internal")
+        self.assertEqual(report["type"], "ReportError")
+        self.assertEqual(report["frames"], [])
+        self.assertEqual(report["values"], [])
+        self.assertEqual(report["details"], {})
+
+
 class SyntaxErrorTests(unittest.TestCase):
     def test_missing_colon(self):
         result = run("if True\n    print(1)\n")
@@ -248,7 +415,7 @@ class RuntimeErrorTests(unittest.TestCase):
         self.assertIn("ZeroDivisionError", result.stderr)
         self.assertNotIn("pyde_runner", result.stderr)
 
-    def test_report_fallback_keeps_every_required_field(self):
+    def test_inspection_does_not_hide_the_original_error(self):
         result = run(
             """\
             class BrokenList(list):
@@ -261,23 +428,9 @@ class RuntimeErrorTests(unittest.TestCase):
         self.assertEqual(result.code, 1)
         self.assertIn("ZeroDivisionError", result.stderr)
         report = result.report
-        expected = {
-            "version": 1,
-            "kind": "internal",
-            "type": "ReportError",
-            "message": "RuntimeError('cannot inspect length')",
-            "line": None,
-            "column": None,
-            "endLine": None,
-            "endColumn": None,
-            "sourceLine": None,
-            "frames": [],
-            "values": [],
-            "locals": [],
-            "details": {},
-        }
-        self.assertLessEqual(expected.keys(), report.keys())
-        self.assertEqual({key: report[key] for key in expected}, expected)
+        self.assertEqual(report["type"], "ZeroDivisionError")
+        items = next(value for value in report["locals"] if value["name"] == "items")
+        self.assertEqual(items["repr"], "<BrokenList object>")
 
     def test_display_name_and_source_line(self):
         result = run('x = 1\nprint(y)\n', display_name="untitled.py")
@@ -667,6 +820,27 @@ class TraceTests(unittest.TestCase):
     def test_skipped_marker_when_records_run_out(self):
         source = "".join(f"x = {i}\n" for i in range(700))
         result = run(source, trace=True)
+        self.assertEqual(len(result.trace["lines"]), 500)
+        self.assertTrue(result.trace["skipped"])
+
+    def test_exhausted_trace_disables_callbacks_in_module_and_function(self):
+        assignments = "".join(f"x = {i}\n" for i in range(700))
+        for body in (assignments, "def work():\n" + textwrap.indent(assignments, "    ") + "work()\n"):
+            with self.subTest(body=body[:20]):
+                result = run("import sys\n" + body + "print(sys.gettrace() is None)\n", trace=True)
+                self.assertEqual(result.stdout, "True\n")
+                self.assertEqual(len(result.trace["lines"]), 500)
+                self.assertTrue(result.trace["skipped"])
+
+    def test_short_trace_is_removed_before_process_exit(self):
+        result = run("import sys, atexit\nx = 1\natexit.register(lambda: print(sys.gettrace() is None))\n",
+                     trace=True)
+        self.assertEqual(result.stdout, "True\n")
+
+    def test_trace_limit_also_disables_callbacks_while_unwinding(self):
+        result = run("import sys\ndef work(n): return work(n - 1) if n else 0\nwork(800)\n"
+                     "print(sys.gettrace() is None)\n", trace=True)
+        self.assertEqual(result.stdout, "True\n")
         self.assertEqual(len(result.trace["lines"]), 500)
         self.assertTrue(result.trace["skipped"])
 

@@ -163,6 +163,7 @@ export function useRunner({
     state,
     busy,
     output: buffer.segments,
+    outputTruncated: buffer.truncated,
     outcome,
     pause,
     start,

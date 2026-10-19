@@ -6,6 +6,48 @@ and add newly discovered tasks as they appear. See `AGENTS.md`.
 
 Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 
+## Fix speed and beginner workflow findings, October 20, 2026
+
+- [x] Work on a dedicated fix branch and preserve the review evidence (`agents/speed-review-fixes`).
+- [x] Bound output queues without blocking pipe draining or Stop; add a regression test (25 runner tests passed).
+- [x] Make value previews safe and bounded, and disable exhausted tracing; add Python regression tests and refresh fixtures if needed (71 Python tests passed; 59 fixtures refreshed).
+- [x] Preserve each tab's editor state, undo history, selection, and scroll position; add regression coverage (including closed and discarded tabs; live tab-switch undo passed).
+- [x] Separate script and Shell controls and reveal error help after debugging; add regression coverage (live Run with idle Shell, script Stop, Shell loop Stop, and debug crash help passed).
+- [x] Profile process-family memory, keep only measured improvements, and record a budget and before/after results (final idle 212.45 MiB; after output/Stop 248.91–249.19 MiB; warm Run median 111.6 ms versus Thonny 240.5 ms; see `SPEED_REVIEW.md` and raw fix samples).
+- [x] Limit retained output lines as well as characters, explain hidden output, and repeat the stress memory check (first fix build exceeded the 384 MiB recovery target; 2,000-line retention lowered the measured recovery median from 531.19 to 248.91 MiB).
+- [x] Run the required frontend, Python, and Rust checks and exercise the desktop workflows in Latte and Mocha (189 frontend, 71 Python, 54 Rust tests; checks, build, formatting, Clippy; both themes visually checked).
+- [x] Rerun the relevant review-team checks and address remaining findings (correctness, performance/reliability, testing, and beginner UX checks are clear).
+- [x] Open a pull request for the reviewed fixes ([PR #10](https://github.com/mhasancy/pyde/pull/10)); CI status is tracked in its checks.
+
+Required handoff gate: every CI job on the pull request must pass.
+
+## Complete review verification, October 20, 2026
+
+- [x] Run the full Python runner suite with working temporary-file and local debugger access (63 passed).
+- [x] Run Rust formatting, Clippy, and tests against the current UI build (52 tests passed; no formatting or Clippy errors).
+- [x] Check desktop test access and local Thonny availability; measure comparable workflows where possible (isolated PyDE release and Thonny 5.0.0, Python 3.14.6; 20 measured warm Runs per app and three process-family memory snapshots).
+- [x] Verify the reported beginner workflow issues in an isolated desktop session where possible (Run/input, ordinary error help, Shell loop Stop, output-loop Stop passed; idle Shell hiding Run, tab-switch undo loss, and hidden error help after debugging reproduced).
+- [x] Publish the final review with measured results and any remaining verification limits (`docs/SPEED_REVIEW.md` and `docs/speed-review-2026-10-20.json`; temporary review windows closed).
+
+## Speed and beginner simplicity review, October 20, 2026
+
+- [x] Review the current runner, editor, and startup paths for concrete performance risks.
+- [x] Review the beginner workflow and default interface for avoidable complexity.
+- [x] Check existing tests and benchmark evidence against the goal of beating Thonny.
+- [x] Verify the highest-impact findings and report a prioritized improvement plan (181 frontend, 63 Python, and 52 Rust tests passed; checks, Clippy, UI build, and isolated Windows release checks passed. See `docs/SPEED_REVIEW.md` for the measured comparison and remaining limits).
+
+Follow-up work identified by the review:
+
+- [x] Bound the output reader queue while continuing to drain Python's pipes after the output limit.
+- [x] Keep variable previews bounded and avoid calling learner-defined methods when gathering values.
+- [x] Preserve undo history and selection for each open editor tab.
+- [x] Keep the script's Run and Stop controls usable independently of the selected Shell tab.
+- [x] Disable tracing after the 500-record limit instead of continuing to receive callbacks.
+- [x] Reveal or clearly signal the Assistant explanation when a program crashes after debugging.
+- [x] Set a total-memory budget for student hardware and profile the desktop process family (256 MiB idle / 384 MiB output recovery development targets; reference-machine tests passed; actual student hardware still needs validation).
+- [~] Compare release builds with Thonny on the same hardware and Python version: 20 warm Run-key-request-to-program-start samples per app and process-family memory measured; cold/warm application startup, rendered output timing, typing, and Stop latency still need measurements (see `docs/SPEED_REVIEW.md`).
+- [ ] Observe beginners completing Run, input, error recovery, loop Stop, and reopening tasks in both apps before claiming easier use.
+
 ## Phase 0: Scaffold
 
 - [x] Frontend toolchain: Vite+ (`vp`) + React 19 + TypeScript + Tailwind CSS v4

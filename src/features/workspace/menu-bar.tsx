@@ -75,6 +75,7 @@ export function MenuBar({
   onClearShell,
   runnerBusy,
   outputBusy,
+  shellSelected,
   paused,
   hasSavedFile,
   onRun,
@@ -114,6 +115,7 @@ export function MenuBar({
   /** A program is starting or running; new runs and debug runs wait. */
   runnerBusy: boolean;
   outputBusy: boolean;
+  shellSelected: boolean;
   /** The debugger is waiting at a line of a debug run. */
   paused: boolean;
   /** The active file has a saved path (Run-in-terminal needs a real file). */
@@ -308,8 +310,20 @@ export function MenuBar({
         command("step-into", "Step Into", () => onStep("into"), "F7", paused),
         command("step-out", "Step Out", () => onStep("out"), "F8", paused),
         command("continue", "Continue", () => onStep("resume"), "CmdOrCtrl+F12", paused),
-        command("eof", "Send End-of-file to the Program", onSendEof, undefined, outputBusy),
-        command("stop", "Stop the Program", onInterrupt, "CmdOrCtrl+F2", outputBusy),
+        command(
+          "eof",
+          shellSelected ? "Send End-of-file to Shell" : "Send End-of-file to the Program",
+          onSendEof,
+          undefined,
+          outputBusy,
+        ),
+        command(
+          "stop",
+          shellSelected ? "Stop Shell" : "Stop the Program",
+          onInterrupt,
+          "CmdOrCtrl+F2",
+          outputBusy,
+        ),
         null,
         command("visualize", "Visualize Program…", onVisualize),
         command("interpreter", "Configure Interpreter…", onConfigureInterpreter),
