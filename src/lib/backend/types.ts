@@ -160,11 +160,6 @@ export interface Backend {
   toggleMaximizeWindow(): Promise<void>;
   /** Asks to close, so the unsaved-changes guard still runs. */
   closeWindow(): Promise<void>;
-  /**
-   * Reports whether the window is maximized now and on every later resize.
-   * The resolved function stops listening.
-   */
-  onWindowResized(handler: (maximized: boolean) => void): Promise<() => void>;
   localModelStatus(): Promise<LocalModelStatus>;
   localModelGenerate(model: string, prompt: string): Promise<string>;
 }
