@@ -2,14 +2,14 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
-import { colorHex, isDark, type ThemeChoice } from "@/features/theme/themes";
+import { colorHex, isDark, type Theme } from "@/features/theme/themes";
 
 /**
  * CodeMirror theme following the Catppuccin style guide
  * (https://github.com/catppuccin/catppuccin/blob/main/docs/style-guide.md).
  * The selected accent is used for the active line number and matching brackets.
  */
-export function catppuccinEditorTheme({ flavor, accent }: ThemeChoice): Extension {
+export function catppuccinEditorTheme({ flavor, accent }: Theme): Extension {
   const c = (name: Parameters<typeof colorHex>[1]) => colorHex(flavor, name);
   const dark = isDark(flavor);
 

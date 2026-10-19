@@ -19,12 +19,16 @@ jobs:
         include:
           - platform: macos-latest
             args: --target aarch64-apple-darwin
+            python: cpython-3.13-macos-aarch64-none
           - platform: macos-latest
             args: --target x86_64-apple-darwin
+            python: cpython-3.13-macos-x86_64-none
           - platform: ubuntu-22.04
             args: ""
+            python: cpython-3.13-linux-x86_64-gnu
           - platform: windows-latest
             args: ""
+            python: cpython-3.13-windows-x86_64-none
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v5
@@ -45,6 +49,14 @@ jobs:
         with:
           workspaces: src-tauri
       - run: pnpm install --frozen-lockfile
+      # Ship a standalone CPython (python-build-standalone) inside the app, so
+      # learners can run code without installing Python first.
+      - uses: astral-sh/setup-uv@v6
+      - name: Fetch the bundled Python
+        shell: bash
+        run: |
+          uv python install ${{ matrix.python }} --install-dir "$RUNNER_TEMP/pyrt" --no-bin
+          mv "$RUNNER_TEMP"/pyrt/cpython-3.13.* src-tauri/python-runtime
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -54,4 +66,4 @@ jobs:
           releaseBody: Download the installer for your system below.
           releaseDraft: true
           prerelease: false
-          args: ${{ matrix.args }}
+          args: ${{ matrix.args }} --config src-tauri/tauri.bundle-python.conf.json

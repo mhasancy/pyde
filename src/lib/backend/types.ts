@@ -17,6 +17,8 @@ export type DebugEvent =
       locals: ValueInfo[];
       /** Values of the names on the current line. */
       values: ValueInfo[];
+      /** Thonny-style evaluation of the current line, one innermost part at a time. */
+      steps?: string[];
     }
   | { kind: "error"; message: string };
 
@@ -58,7 +60,29 @@ export interface RunRequest {
   args?: string[] | null;
   /** `nice`/`fast` step in the debugger, `trace` records a value log, omit for a plain run. */
   debug?: DebugMode | null;
+  /** The Shell tab: run the code, then keep an interactive prompt on its names. */
+  repl?: boolean;
 }
+
+/** Facts from the live check (`pyde_runner.py --tool`); the words are made in the editor. */
+export type LintFact =
+  | {
+      kind: "syntax";
+      line: number;
+      column: number;
+      endLine: number | null;
+      endColumn: number | null;
+      message: string;
+    }
+  | {
+      kind: "undefined";
+      name: string;
+      suggestion: string | null;
+      line: number;
+      column: number;
+      endLine: number | null;
+      endColumn: number | null;
+    };
 
 /** One entry of the Files view. */
 export interface FileEntry {
@@ -94,6 +118,10 @@ export interface Backend {
   stop(runId: number): Promise<void>;
   /** Tells the paused program to continue: "over", "into", "out", "resume" or a line for "run_to". */
   debugCommand(runId: number, action: string, line?: number): Promise<void>;
+  /** Live check of unsaved code: parsed by the learner's Python, never run. */
+  lint(code: string, python?: string | null): Promise<LintFact[]>;
+  /** Public names of a standard-library module, for `math.` completions. */
+  moduleMembers(module: string, python?: string | null): Promise<string[]>;
   /** Runs a saved file in its own terminal window, outside PyDE. */
   runInTerminal(script: string, python?: string | null): Promise<void>;
   /** Installed pip packages of the interpreter (Tools > Manage packages…). */
@@ -127,6 +155,8 @@ export interface Backend {
   onCloseRequested(handler: () => Promise<boolean>): Promise<() => void>;
   /** Title-bar controls, drawn by the UI because the window has no OS decorations. */
   minimizeWindow(): Promise<void>;
+  /** The window starts hidden; the UI shows it after its first paint (no flash of wrong colors). */
+  showWindow(): Promise<void>;
   toggleMaximizeWindow(): Promise<void>;
   /** Asks to close, so the unsaved-changes guard still runs. */
   closeWindow(): Promise<void>;

@@ -830,5 +830,200 @@ export const fallbackRule: Rule = {
   }),
 };
 
+const PYTHON_KEYWORDS = new Set([
+  "False",
+  "None",
+  "True",
+  "and",
+  "as",
+  "assert",
+  "async",
+  "await",
+  "break",
+  "class",
+  "continue",
+  "def",
+  "del",
+  "elif",
+  "else",
+  "except",
+  "finally",
+  "for",
+  "from",
+  "global",
+  "if",
+  "import",
+  "in",
+  "is",
+  "lambda",
+  "nonlocal",
+  "not",
+  "or",
+  "pass",
+  "raise",
+  "return",
+  "try",
+  "while",
+  "with",
+  "yield",
+]);
+
+/** Checked before the general syntax rules: these share their messages with them. */
+const earlySyntaxRules: Rule[] = [
+  {
+    id: "syntax-else-if",
+    test: (r) => isType(r, "SyntaxError") && /^\s*else\s+if\b/.test(r.sourceLine ?? ""),
+    explain: (r) => ({
+      title: "Python writes `elif`, not `else if`",
+      summary: `To test another condition after an ${code("if")}, Python uses one word: ${code("elif")}.`,
+      steps: [`Change ${code("else if")} on ${onLine(r)} to ${code("elif")}.`],
+      example: {
+        wrong: 'if n > 0:\n    print("positive")\nelse if n < 0:\n    print("negative")',
+        right: 'if n > 0:\n    print("positive")\nelif n < 0:\n    print("negative")',
+      },
+    }),
+  },
+  {
+    id: "syntax-keyword-as-name",
+    test: (r) => {
+      const word = /^\s*([A-Za-z_]\w*)\s*=[^=]/.exec(r.sourceLine ?? "")?.[1];
+      return isType(r, "SyntaxError") && word !== undefined && PYTHON_KEYWORDS.has(word);
+    },
+    explain: (r) => {
+      const word = /^\s*([A-Za-z_]\w*)/.exec(r.sourceLine ?? "")?.[1] ?? "?";
+      return {
+        title: `${code(word)} is a Python word and can't be a variable name`,
+        summary: `Python keeps some words for itself, like ${code("if")}, ${code("for")} and ${code("class")}. They can't hold values.`,
+        steps: [
+          `Pick another name on ${onLine(r)}, for example ${code(`my_${word}`)} or ${code(`${word}_name`)}.`,
+          "Change the name everywhere you use it.",
+        ],
+        example: { wrong: `${word} = 5`, right: `my_${word} = 5` },
+      };
+    },
+  },
+];
+
+const extraRuntimeRules: Rule[] = [
+  {
+    id: "type-str-item-assignment",
+    test: (r) =>
+      isType(r, "TypeError") && /'str' object does not support item assignment/.test(r.message),
+    explain: (r) => ({
+      title: "Text can't be changed letter by letter",
+      summary:
+        "Strings in Python never change after they are made. To change one letter, build a new string.",
+      steps: [
+        ...valueNotes(r.values, (v) => v.type === "str"),
+        `Make a new string with slices: ${code('word = "H" + word[1:]')}.`,
+        `Or use ${code(".replace()")}: ${code('word = word.replace("h", "H")')}.`,
+      ],
+      example: {
+        wrong: 'word = "hello"\nword[0] = "H"',
+        right: 'word = "hello"\nword = "H" + word[1:]',
+      },
+    }),
+  },
+  {
+    id: "type-str-as-int",
+    test: (r) =>
+      isType(r, "TypeError") && /'str' object cannot be interpreted as an integer/.test(r.message),
+    explain: (r) => ({
+      title: "A whole number was needed, but this is text",
+      summary: `${code("range()")} and similar tools count with whole numbers. ${code("input()")} always gives back text, even when you type digits.`,
+      steps: [
+        ...valueNotes(r.values, (v) => v.type === "str"),
+        `Turn the text into a number first: ${code('n = int(input("How many? "))')}.`,
+      ],
+      example: {
+        wrong: 'n = input("How many? ")\nfor i in range(n):',
+        right: 'n = int(input("How many? "))\nfor i in range(n):',
+      },
+    }),
+  },
+  {
+    id: "type-index-not-int",
+    test: (r) =>
+      isType(r, "TypeError") && /indices must be integers or slices, not/.test(r.message),
+    explain: (r) => {
+      const type = /not (\w+)/.exec(r.message)?.[1] ?? "something else";
+      return {
+        title: `List positions are numbers, not ${code(type)}`,
+        summary: `Inside ${code("[ ]")} a list needs a position like ${code("0")} or ${code("1")}, but it got a ${code(type)}.`,
+        steps: [
+          ...valueNotes(r.values),
+          `In ${code("for item in items:")}, ${code("item")} already is the value, so write ${code("item")} instead of ${code("items[item]")}.`,
+          `If you need the positions, loop with ${code("for i in range(len(items)):")}.`,
+          ...(type === "str"
+            ? [`If the position came from ${code("input()")}, use ${code("int(...)")} on it.`]
+            : []),
+        ],
+        example: {
+          wrong: 'names = ["Ada", "Bob"]\nfor name in names:\n    print(names[name])',
+          right: 'names = ["Ada", "Bob"]\nfor name in names:\n    print(name)',
+        },
+      };
+    },
+  },
+  {
+    id: "value-not-in-list",
+    test: (r) => isType(r, "ValueError") && /not in list|is not in list/.test(r.message),
+    explain: (r) => ({
+      title: "That value isn't in the list",
+      summary: `${code(".remove()")} and ${code(".index()")} stop the program when the list doesn't contain the value.`,
+      steps: [
+        ...valueNotes(r.values),
+        `Check first: ${code("if x in items:")} and only then remove it or ask for its position.`,
+        "Watch out for text versus numbers: `'5'` and `5` are different values.",
+      ],
+      example: {
+        wrong: "items = [1, 2, 3]\nitems.remove(5)",
+        right: "items = [1, 2, 3]\nif 5 in items:\n    items.remove(5)",
+      },
+    }),
+  },
+  {
+    id: "value-math-domain",
+    test: (r) =>
+      isType(r, "ValueError") &&
+      /math domain error|expected a (nonnegative|positive) input/.test(r.message),
+    explain: (r) => ({
+      title: "This math function can't take that number",
+      summary: `Some functions only work for some numbers: ${code("math.sqrt()")} needs a number that is 0 or more, ${code("math.log()")} needs one above 0.`,
+      steps: [
+        ...valueNotes(r.values, (v) => v.type === "int" || v.type === "float"),
+        `Check the number before the call, e.g. ${code("if x >= 0:")}.`,
+      ],
+    }),
+  },
+  {
+    id: "overflow",
+    test: (r) => isType(r, "OverflowError"),
+    explain: (r) => ({
+      title: "The number got too big",
+      summary: `A decimal number (${code("float")}) can only grow so large. This result went past that.`,
+      steps: [
+        ...valueNotes(r.values),
+        `Whole numbers (${code("int")}) can grow without limit: try ${code("2 ** 10000")} instead of ${code("2.0 ** 10000")}.`,
+        "If a loop makes the number grow, check that the loop stops in time.",
+      ],
+    }),
+  },
+  {
+    id: "is-a-directory",
+    test: (r) => isType(r, "IsADirectoryError"),
+    explain: (r) => ({
+      title: "That's a folder, not a file",
+      summary: `${code(r.details.filename ?? "This path")} is a folder. ${code("open()")} needs a file inside it.`,
+      steps: [`Add the file name to the path, like ${code('"data/scores.txt"')}.`],
+    }),
+  },
+];
+
 /** Ordered: the first rule whose `test` passes wins. */
-export const rules: readonly Rule[] = [...syntaxRules, ...runtimeRules];
+export const rules: readonly Rule[] = [
+  ...earlySyntaxRules,
+  ...syntaxRules,
+  ...extraRuntimeRules,
+  ...runtimeRules,
+];

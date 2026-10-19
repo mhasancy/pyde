@@ -7,7 +7,8 @@ import type { ValueInfo } from "@/features/assistant/explain/types";
 import { HelpDialog } from "@/features/workspace/help-dialog";
 import { PackagesDialog } from "@/features/workspace/packages-dialog";
 import { PreferencesDialog } from "@/features/workspace/preferences-dialog";
-import { CodeEditor, type CursorPosition } from "@/features/editor/code-editor";
+import { CodeEditor, type CodeProblem, type CursorPosition } from "@/features/editor/code-editor";
+import { cachedModuleMembers, lintProblems } from "@/features/editor/lint-words";
 import { DebugBar } from "@/features/runner/debug-bar";
 import { BirdseyeView } from "@/features/views/birdseye-view";
 import type { DebugMode } from "@/lib/backend";
@@ -69,6 +70,10 @@ export default function App() {
       activateView("variables");
     },
   });
+  // The Shell tab: its own Python with an interactive prompt, next to Output.
+  const shell = useRunner();
+  const shellInputRef = useRef<HTMLInputElement>(null);
+  const [bottomTab, setBottomTab] = useState<"output" | "shell">("output");
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [cursor, setCursor] = useState<CursorPosition>({ line: 1, column: 1 });
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -126,6 +131,42 @@ export default function App() {
     if (runner.state === "running") inputRef.current?.focus();
   }, [runner.state]);
 
+  const startShellRun = shell.start;
+  const startShell = useCallback(() => {
+    void startShellRun({
+      code: "",
+      displayName: "<shell>",
+      python: settings.pythonPath || null,
+      repl: true,
+    });
+  }, [settings.pythonPath, startShellRun]);
+
+  // The first visit to the Shell tab starts a prompt; after that, "Restart shell" does.
+  const shellStarted = useRef(false);
+  useEffect(() => {
+    if (bottomTab !== "shell" || shellStarted.current) return;
+    shellStarted.current = true;
+    startShell();
+  }, [bottomTab, startShell]);
+  useEffect(() => {
+    if (bottomTab === "shell" && shell.state === "running") shellInputRef.current?.focus();
+  }, [bottomTab, shell.state]);
+
+  // Live check and `math.` completions come from the learner's own Python, on this computer.
+  const pythonPath = settings.pythonPath || null;
+  const checkCode = useMemo(
+    () =>
+      settings.liveCheck && backend.kind === "desktop" && python
+        ? (code: string): Promise<CodeProblem[]> =>
+            backend.lint(code, pythonPath).then(lintProblems)
+        : null,
+    [python, pythonPath, settings.liveCheck],
+  );
+  const moduleMembers = useCallback(
+    (module: string) => cachedModuleMembers(module, pythonPath),
+    [pythonPath],
+  );
+
   // The path lives only in the status bar, so the window title shows the file name alone.
   useEffect(() => {
     void backend.setWindowTitle(`${APP.name} - ${file.doc.name}`);
@@ -147,6 +188,7 @@ export default function App() {
       setRanCode(file.doc.text);
       // Also reopen Output, so a program that asks for input is never invisible.
       setOutputOpen(true);
+      setBottomTab("output");
       await runner.start({
         ...request,
         python: settings.pythonPath || null,
@@ -154,7 +196,7 @@ export default function App() {
         debug: mode === "plain" ? null : mode,
       });
     },
-    [argsLine, file, runner, settings.pythonPath, setOutputOpen],
+    [argsLine, file, runner, settings.pythonPath, setOutputOpen, setBottomTab],
   );
 
   /** Like Thonny's Ctrl+T: the script runs in its own console window and PyDE stays free. */
@@ -203,7 +245,9 @@ export default function App() {
           viewRef.current?.focus();
         } else {
           setOutputOpen(true);
-          requestAnimationFrame(() => inputRef.current?.focus());
+          requestAnimationFrame(() =>
+            (bottomTab === "shell" ? shellInputRef : inputRef).current?.focus(),
+          );
         }
       } else if (mod && key === "s") {
         event.preventDefault();
@@ -240,7 +284,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [cursor.line, file, run, runInTerminal, runner, settings.fontSize, updateSettings]);
+  }, [bottomTab, cursor.line, file, run, runInTerminal, runner, settings.fontSize, updateSettings]);
 
   /**
    * Jumps when the reported lines belong to the file now in the editor; null
@@ -357,6 +401,9 @@ export default function App() {
                     initialValue={file.doc.text}
                     theme={theme}
                     fontSize={settings.fontSize}
+                    tabSize={settings.tabSize}
+                    checkCode={checkCode}
+                    moduleMembers={moduleMembers}
                     errorLine={errorLine}
                     debugLine={
                       runner.pause && runner.pause.kind === "paused" ? runner.pause.line : null
@@ -374,14 +421,43 @@ export default function App() {
               <>
                 <ResizableHandle />
                 <ResizablePanel defaultSize="38" minSize="15">
-                  <OutputPanel
-                    output={runner.output}
-                    state={runner.state}
-                    inputRef={inputRef}
-                    onSendLine={(line) => void runner.sendLine(line)}
-                    onCloseInput={() => void runner.closeInput()}
-                    onClear={runner.clear}
-                  />
+                  {bottomTab === "output" ? (
+                    <OutputPanel
+                      key="output"
+                      title={<BottomTabs value={bottomTab} onChange={setBottomTab} />}
+                      output={runner.output}
+                      state={runner.state}
+                      inputRef={inputRef}
+                      onSendLine={(line) => void runner.sendLine(line)}
+                      onCloseInput={() => void runner.closeInput()}
+                      onClear={runner.clear}
+                    />
+                  ) : (
+                    <OutputPanel
+                      key="shell"
+                      title={
+                        <>
+                          <BottomTabs value={bottomTab} onChange={setBottomTab} />
+                          {!shell.busy && (
+                            <button
+                              type="button"
+                              className="ml-2 text-xs text-primary hover:underline"
+                              onClick={startShell}
+                            >
+                              Restart shell
+                            </button>
+                          )}
+                        </>
+                      }
+                      emptyHint={<p className="text-sm text-muted-foreground">Starting Python…</p>}
+                      output={shell.output}
+                      state={shell.state}
+                      inputRef={shellInputRef}
+                      onSendLine={(line) => void shell.sendLine(line)}
+                      onCloseInput={() => void shell.closeInput()}
+                      onClear={shell.clear}
+                    />
+                  )}
                 </ResizablePanel>
               </>
             )}
@@ -494,7 +570,7 @@ export default function App() {
       <BugReportDialog open={bugOpen} onOpenChange={setBugOpen} />
       <GoToLineDialog open={gotoOpen} onOpenChange={setGotoOpen} viewRef={viewRef} />
       <InterpreterDialog
-        key={String(interpreterOpen)}
+        key={`interpreter-${interpreterOpen}`}
         open={interpreterOpen}
         onOpenChange={setInterpreterOpen}
         pythonPath={settings.pythonPath}
@@ -511,7 +587,7 @@ export default function App() {
         onShowBirdseye={() => void run("trace")}
       />
       <PackagesDialog
-        key={String(packagesOpen)}
+        key={`packages-${packagesOpen}`}
         open={packagesOpen}
         onOpenChange={setPackagesOpen}
         pythonPath={settings.pythonPath}
@@ -519,16 +595,54 @@ export default function App() {
       <PreferencesDialog
         open={preferencesOpen}
         onOpenChange={setPreferencesOpen}
-        fontSize={settings.fontSize}
-        onFontSize={(size) =>
-          updateSettings({ fontSize: Math.min(FONT_SIZES.max, Math.max(FONT_SIZES.min, size)) })
+        settings={settings}
+        onChange={(patch) =>
+          updateSettings(
+            patch.fontSize === undefined
+              ? patch
+              : {
+                  ...patch,
+                  fontSize: Math.min(FONT_SIZES.max, Math.max(FONT_SIZES.min, patch.fontSize)),
+                },
+          )
         }
+        detectedPython={python}
       />
       <HelpDialog open={helpOpen} onOpenChange={setHelpOpen} />
       <UnsavedDialog
         names={closeGuard.asking?.map((doc) => doc.name) ?? null}
         onAnswer={closeGuard.answer}
       />
+    </div>
+  );
+}
+
+/** Output (the program's run) and Shell (type Python one line at a time), Thonny-style. */
+function BottomTabs({
+  value,
+  onChange,
+}: {
+  value: "output" | "shell";
+  onChange: (tab: "output" | "shell") => void;
+}) {
+  return (
+    <div role="tablist" aria-label="Bottom panel" className="flex gap-1">
+      {(["output", "shell"] as const).map((tab) => (
+        <button
+          key={tab}
+          type="button"
+          role="tab"
+          aria-selected={value === tab}
+          onClick={() => onChange(tab)}
+          className={
+            value === tab
+              ? "rounded px-2 py-0.5 text-sm font-medium text-foreground bg-accent"
+              : "rounded px-2 py-0.5 text-sm text-muted-foreground hover:text-foreground"
+          }
+        >
+          {tab === "output" ? "Output" : "Shell"}
+        </button>
+      ))}
     </div>
   );
 }

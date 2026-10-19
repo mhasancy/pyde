@@ -7,6 +7,12 @@ turns that report into a beginner-friendly explanation.
 Usage::
 
     python -u -X utf8 pyde_runner.py --report REPORT.json [--display-name NAME] -- SCRIPT.py [ARGS...]
+    python -u -X utf8 pyde_runner.py --wait     # pre-started: the arguments arrive as one JSON line
+    python -I pyde_runner.py --tool             # editor helpers: one JSON request on stdin
+
+Other options: ``--repl`` keeps an interactive shell open on the program's names
+afterwards; ``--debug nice|fast`` steps (``sys.monitoring`` on 3.12+, ``bdb``
+before); ``--trace FILE`` records values per line.
 
 The report only contains facts: exception type, line, values of the variables
 used on that line, a spelling suggestion. The words shown to learners live in
@@ -21,9 +27,12 @@ Rules for this file:
 from __future__ import annotations
 
 import argparse
+import ast
 import bdb
 import builtins
+import code as code_module
 import collections
+import copy
 import difflib
 import io
 import json
@@ -44,6 +53,9 @@ MAX_VALUES = 12
 MAX_LOCALS = 30
 MAX_FRAMES = 30
 MAX_KEYS = 10
+# Expression steps shown at one debugger stop, and the longest one.
+MAX_STEPS = 12
+MAX_STEP_TEXT = 200
 # How many executed lines the birdseye-style trace keeps (about 60 KB of JSON).
 TRACE_LINES = 500
 # How long the desktop has to connect to the debugger socket.
@@ -77,6 +89,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--trace", default=None)
     parser.add_argument("--debug", choices=["nice", "fast"], default=None)
     parser.add_argument("--display-name", default=None)
+    parser.add_argument("--repl", action="store_true")
     parser.add_argument("script")
     parser.add_argument("script_args", nargs=argparse.REMAINDER)
     if "--" in argv:
@@ -143,7 +156,8 @@ def main(argv: list[str]) -> int:
         tb = strip_runner_frames(exc.__traceback__)
         traceback.print_exception(type(exc), exc, tb)
         write_report(args.report, lambda: runtime_report(exc, tb, display))
-        return 1
+        if not args.repl:
+            return 1
     finally:
         # In every exit path (normal, SystemExit, crash) the names the program
         # created are what the Variables view shows.
@@ -153,7 +167,126 @@ def main(argv: list[str]) -> int:
             write_trace(args.trace, trace)
         if debug is not None:
             debug.close()
+    if args.repl:
+        # The Shell: keep going with the program's names, like Thonny after a Run.
+        console = code_module.InteractiveConsole(module.__dict__, filename="<shell>")
+        console.interact(banner="", exitmsg="")
     return 0
+
+
+def wait_for_request() -> list[str]:
+    """A pre-started runner sits here until PyDE hands it a program, so Run skips
+    Python's start-up time. The request is one JSON line: ``{"cwd", "argv"}``."""
+    line = sys.stdin.readline()
+    if not line:
+        sys.exit(0)  # PyDE closed without using this process
+    request = json.loads(line)
+    os.chdir(request["cwd"])
+    return [str(arg) for arg in request["argv"]]
+
+
+# --------------------------------------------------------------------------- editor tools
+
+
+def run_tool(path: str | None = None) -> int:
+    """Answer one editor request (live check, module names): JSON from a file, or stdin."""
+    try:
+        if path:
+            with open(path, encoding="utf-8") as handle:
+                request = json.load(handle)
+        else:
+            request = json.loads(sys.stdin.read())
+        kind = request.get("kind")
+        if kind == "lint":
+            answer = lint(str(request.get("code", "")))
+        elif kind == "members":
+            answer = module_members(str(request.get("module", "")))
+        else:
+            answer = []
+    except Exception:
+        answer = []
+    sys.stdout.write(json.dumps(answer, ensure_ascii=False))
+    return 0
+
+
+MAX_PROBLEMS = 50
+
+
+def lint(source: str) -> list[dict]:
+    """Facts for the live check: the first syntax error, or names used but never
+    created anywhere in the file. Nothing runs; the code is only parsed."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as exc:
+        return [
+            {
+                "kind": "syntax",
+                "line": exc.lineno or 1,
+                "column": exc.offset or 1,
+                "endLine": getattr(exc, "end_lineno", None),
+                "endColumn": getattr(exc, "end_offset", None),
+                "message": exc.msg,
+            }
+        ]
+    except (ValueError, RecursionError):
+        return []
+    bound = set(dir(builtins)) | {"__file__", "__name__", "__doc__", "__builtins__", "__spec__"}
+    used = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name):
+            if isinstance(node.ctx, ast.Load):
+                used.append(node)
+            else:
+                bound.add(node.id)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            bound.add(node.name)
+        elif isinstance(node, ast.arg):
+            bound.add(node.arg)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                if alias.name == "*":
+                    return []  # a star import could bring any name
+                bound.add(alias.asname or alias.name.split(".")[0])
+        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+            bound.update(node.names)
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            bound.add(node.name)
+        elif type(node).__name__ in ("MatchAs", "MatchStar") and getattr(node, "name", None):
+            bound.add(node.name)
+        elif type(node).__name__ == "MatchMapping" and getattr(node, "rest", None):
+            bound.add(node.rest)
+    problems = []
+    for node in used:
+        if node.id in bound:
+            continue
+        problems.append(
+            {
+                "kind": "undefined",
+                "name": node.id,
+                "suggestion": suggest(node.id, bound),
+                "line": node.lineno,
+                "column": node.col_offset + 1,
+                "endLine": node.end_lineno,
+                "endColumn": (node.end_col_offset or node.col_offset) + 1,
+            }
+        )
+        if len(problems) >= MAX_PROBLEMS:
+            break
+    return problems
+
+
+def module_members(name: str) -> list[str]:
+    """Public names of a standard-library module, for `math.` completions. Only the
+    standard library is imported, so no learner or third-party code runs here."""
+    if name not in getattr(sys, "stdlib_module_names", ()) or name in ("antigravity", "this"):
+        return []
+    import importlib
+
+    try:
+        module = importlib.import_module(name)
+    except Exception:
+        return []
+    return sorted(n for n in _safe_dir(module) if not n.startswith("_"))
 
 
 # --------------------------------------------------------------------------- report
@@ -266,12 +399,130 @@ class DebugChannel:
             pass
 
 
-class Debugger(bdb.Bdb):
-    """Steps a learner program: every executed line of their file is one stop,
-    with the stack and the names the desktop needs to show."""
+class PauseReport:
+    """What one debugger stop tells the desktop, shared by both debuggers."""
+
+    channel: DebugChannel
+    display: str
+    nice: bool
+
+    def send_pause(self, frame) -> bool:
+        source = linecache.getline(self.display, frame.f_lineno)
+        payload = {
+            "kind": "paused",
+            "line": frame.f_lineno,
+            "frames": self.frame_stack(frame),
+            "locals": snapshot(frame.f_locals, is_module=frame.f_code.co_name == "<module>"),
+            "values": line_values(frame, source) if self.nice else [],
+            "steps": expression_steps(frame, source) if self.nice else [],
+        }
+        return self.channel.send(payload)
+
+    def frame_stack(self, frame) -> list[dict]:
+        frames = []
+        while frame is not None and len(frames) < MAX_FRAMES:
+            filename = frame.f_code.co_filename
+            if is_internal(filename):
+                break  # that's the debugger or us; everything above is PyDE's own code
+            frames.append(
+                {
+                    "file": filename,
+                    "line": frame.f_lineno,
+                    "function": frame.f_code.co_name,
+                    "code": linecache.getline(filename, frame.f_lineno).strip() or None,
+                    "isUser": filename == self.display,
+                }
+            )
+            frame = frame.f_back
+        return frames
+
+    def close(self) -> None:
+        self.channel.close()
+
+
+class MonitorDebugger(PauseReport):
+    """Python 3.12+ stepping with ``sys.monitoring``: only LINE events, switched off
+    for every line outside the learner's file and entirely while the program runs
+    freely, so Continue runs at full speed (``bdb`` slows every line forever)."""
 
     def __init__(self, channel: DebugChannel, display: str, mode: str):
-        super().__init__()
+        self.channel = channel
+        self.display = display
+        self.nice = mode == "nice"
+        self.mon = sys.monitoring  # type: ignore[attr-defined]
+        self.tool = self.mon.DEBUGGER_ID
+        self.action = "into"  # stop on the very first line
+        self.depth = 0
+        self.target = 0
+
+    def exec_module(self, code, module_globals) -> None:
+        mon = self.mon
+        mon.use_tool_id(self.tool, "pyde")
+        mon.register_callback(self.tool, mon.events.LINE, self.on_line)
+        mon.set_events(self.tool, mon.events.LINE)
+        try:
+            exec(code, module_globals)
+        finally:
+            mon.set_events(self.tool, 0)
+            mon.register_callback(self.tool, mon.events.LINE, None)
+            mon.free_tool_id(self.tool)
+
+    def on_line(self, code, line):
+        if code.co_filename != self.display:
+            return self.mon.DISABLE  # library or import: never look at this line again
+        if not self.nice and code.co_name != "<module>" and not (
+            self.action == "run_to" and line == self.target
+        ):
+            return None  # faster mode steps whole functions (Run to cursor still stops inside)
+        try:
+            frame = sys._getframe(1)
+            depth = _depth(frame)
+            action = self.action
+            stop = (
+                action == "into"
+                or (action == "over" and depth <= self.depth)
+                or (action == "out" and depth < self.depth)
+                or (action == "run_to" and line == self.target)
+            )
+            if stop:
+                if self.send_pause(frame):
+                    self.wait(depth)
+                else:
+                    self.run_free()
+        except Exception:
+            self.run_free()  # a debugger bug must never break the learner's program
+        return None
+
+    def wait(self, depth: int) -> None:
+        command = self.channel.recv()
+        action = str(command.get("action", "")) if command else ""
+        self.depth = depth
+        if action in ("over", "out", "into"):
+            self.action = action
+        elif action == "run_to" and command and int(command.get("line") or 0) > 0:
+            self.action, self.target = "run_to", int(command["line"])
+        else:  # resume, desktop gone, anything unknown
+            self.run_free()
+
+    def run_free(self) -> None:
+        self.action = "resume"
+        self.mon.set_events(self.tool, 0)
+
+
+def _depth(frame) -> int:
+    depth = 0
+    while frame is not None:
+        depth += 1
+        frame = frame.f_back
+    return depth
+
+
+class Debugger(PauseReport, bdb.Bdb):
+    """Steps a learner program with ``bdb`` (Python 3.10/3.11): every executed line
+    of their file is one stop, with the stack and the names the desktop shows."""
+
+    def __init__(self, channel: DebugChannel, display: str, mode: str):
+        bdb.Bdb.__init__(self)
         self.channel = channel
         self.display = display
         self.nice = mode == "nice"  # faster mode skips the insides of functions
@@ -297,20 +548,6 @@ class Debugger(bdb.Bdb):
         if self.send_pause(frame):
             self.wait(frame)
 
-    def send_pause(self, frame) -> bool:
-        payload = {
-            "kind": "paused",
-            "line": frame.f_lineno,
-            "frames": self.frame_stack(frame),
-            "locals": snapshot(frame.f_locals, is_module=frame.f_code.co_name == "<module>"),
-            "values": (
-                line_values(frame, linecache.getline(self.display, frame.f_lineno))
-                if self.nice
-                else []
-            ),
-        }
-        return self.channel.send(payload)
-
     def wait(self, frame) -> bool:
         """Read one command and continue; nothing else to do at this stop."""
         command = self.channel.recv()
@@ -335,24 +572,6 @@ class Debugger(bdb.Bdb):
             self.set_continue()
         return True
 
-    def frame_stack(self, frame) -> list[dict]:
-        frames = []
-        while frame is not None and len(frames) < MAX_FRAMES:
-            filename = frame.f_code.co_filename
-            if is_internal(filename):
-                break  # that's bdb or us; everything above is PyDE's own code
-            frames.append(
-                {
-                    "file": filename,
-                    "line": frame.f_lineno,
-                    "function": frame.f_code.co_name,
-                    "code": linecache.getline(filename, frame.f_lineno).strip() or None,
-                    "isUser": filename == self.display,
-                }
-            )
-            frame = frame.f_back
-        return frames
-
     # Program running under stepping must never pause on returns/exceptions by itself.
     def user_return(self, frame, return_value):
         pass
@@ -364,17 +583,100 @@ class Debugger(bdb.Bdb):
         """Run the learner's code object with stepping, keeping its real file name."""
         self.run(code, module_globals)
 
-    def close(self) -> None:
-        self.channel.close()
 
-
-def attach_debugger(mode: str) -> Debugger | None:
-    """Open the control channel and wrap it in a Debugger; None when the desktop
-    could not be reached."""
+def attach_debugger(mode: str):
+    """Open the control channel and wrap it in a debugger; None when the desktop
+    could not be reached. ``PYDE_BDB=1`` forces the old one (tests compare both)."""
     try:
-        return Debugger(DebugChannel(), sys.argv[0], mode)
+        channel = DebugChannel()
     except (OSError, socket.timeout):
         return None
+    if hasattr(sys, "monitoring") and not os.environ.get("PYDE_BDB"):
+        return MonitorDebugger(channel, sys.argv[0], mode)
+    return Debugger(channel, sys.argv[0], mode)
+
+
+# --------------------------------------------------------------------------- expression steps
+
+_STEP_NODES = (
+    ast.Name,
+    ast.Attribute,
+    ast.Subscript,
+    ast.Slice,
+    ast.BinOp,
+    ast.UnaryOp,
+    ast.BoolOp,
+    ast.Compare,
+    ast.List,
+    ast.Tuple,
+    ast.Set,
+    ast.Dict,
+    ast.Constant,
+)
+
+
+def expression_steps(frame, source_line: str) -> list[str]:
+    """Thonny-style: how the current line's expressions boil down to values, one
+    innermost part at a time (``total + price * 2`` -> ``10 + 3 * 2`` -> ``10 + 6``
+    -> ``16``). Calls are never made here (they could change things); a line that
+    has one keeps that part as written."""
+    try:
+        tree = ast.parse(source_line.strip())
+    except (SyntaxError, ValueError):
+        return []  # e.g. the first line of a multi-line statement
+    parents: dict[int, tuple[ast.AST, str, int | None]] = {}
+    order: list[ast.expr] = []
+
+    def visit(node: ast.AST) -> bool:
+        for field, value in ast.iter_fields(node):
+            items = value if isinstance(value, list) else [value]
+            for index, child in enumerate(items):
+                if isinstance(child, ast.AST):
+                    parents[id(child)] = (node, field, index if isinstance(value, list) else None)
+        children_ok = [visit(child) for child in ast.iter_child_nodes(node)]
+        if not isinstance(node, ast.expr):
+            return not isinstance(node, (ast.stmt, ast.keyword, ast.comprehension, ast.arguments))
+        ok = all(children_ok) and isinstance(node, _STEP_NODES)
+        if isinstance(node, (ast.Name, ast.Attribute, ast.Subscript)) and not isinstance(node.ctx, ast.Load):
+            ok = False  # an assignment target is not a value yet
+        if ok and not isinstance(node, ast.Constant):
+            order.append(node)
+        return ok
+
+    visit(tree)
+    values = []
+    for node in order:
+        if isinstance(node, ast.Attribute) and node.attr.startswith("__"):
+            break
+        try:
+            expression = ast.fix_missing_locations(ast.Expression(body=copy.deepcopy(node)))
+            value = eval(compile(expression, "<step>", "eval"), frame.f_globals, dict(frame.f_locals))
+        except Exception:
+            break  # e.g. a name that does not exist yet: stop where Python would
+        if isinstance(value, _SKIP_TYPES):
+            continue  # `print` itself is not worth spelling out
+        values.append((node, safe_repr(value)))
+    steps: list[str] = []
+    try:
+        previous = ast.unparse(tree)
+        for node, text in values:
+            parent, field, index = parents[id(node)]
+            replacement = ast.Name(id=text, ctx=ast.Load())  # unparse prints the id as is
+            if index is None:
+                setattr(parent, field, replacement)
+            else:
+                getattr(parent, field)[index] = replacement
+            current = ast.unparse(tree)
+            if current != previous:
+                if not steps:
+                    steps.append(previous[:MAX_STEP_TEXT])
+                steps.append(current[:MAX_STEP_TEXT])
+                previous = current
+            if len(steps) >= MAX_STEPS:
+                break
+    except Exception:
+        return []
+    return steps
 
 
 # --------------------------------------------------------------------------- trace
@@ -658,4 +960,6 @@ def strip_runner_frames(tb):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    if sys.argv[1:2] == ["--tool"]:
+        sys.exit(run_tool(sys.argv[2] if len(sys.argv) > 2 else None))
+    sys.exit(main(wait_for_request() if sys.argv[1:2] == ["--wait"] else sys.argv[1:]))

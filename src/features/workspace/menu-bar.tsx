@@ -399,7 +399,7 @@ export function MenuBar({
           <DropdownMenuItem onClick={onOpenSystemShell}>Open system shell…</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={onRevealAppFolder}>Open PyDE program folder…</DropdownMenuItem>
-          <DropdownMenuItem onClick={onPreferences}>Preferences…</DropdownMenuItem>
+          <DropdownMenuItem onClick={onPreferences}>Settings…</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 

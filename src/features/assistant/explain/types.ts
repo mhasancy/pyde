@@ -78,6 +78,8 @@ export interface Explanation {
   /** Things to check or try, most likely first. */
   steps: string[];
   example?: { wrong: string; right: string };
+  /** Python's own documentation for this kind of error; opens in the browser. */
+  learnMore?: { label: string; url: string };
 }
 
 export type RuleOutput = Pick<Explanation, "title" | "summary" | "steps" | "example">;

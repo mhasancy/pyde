@@ -1,5 +1,12 @@
 import { EraserIcon, TerminalIcon } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -20,6 +27,10 @@ interface OutputPanelProps {
   onSendLine: (line: string) => void;
   onCloseInput: () => void;
   onClear: () => void;
+  /** Header content (the Output / Shell tabs). */
+  title?: ReactNode;
+  /** Shown while nothing has been printed yet. */
+  emptyHint?: ReactNode;
 }
 
 export function OutputPanel({
@@ -29,10 +40,15 @@ export function OutputPanel({
   onSendLine,
   onCloseInput,
   onClear,
+  title,
+  emptyHint,
 }: OutputPanelProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const [line, setLine] = useState("");
+  // Up / Down bring back earlier lines, like a terminal (handy in the Shell).
+  const history = useRef<string[]>([]);
+  const back = useRef(0);
   const running = state === "running" || state === "starting";
 
   // Follow new output unless the learner scrolled up to read something.
@@ -45,7 +61,14 @@ export function OutputPanel({
     if (event.key === "Enter") {
       event.preventDefault();
       onSendLine(line);
+      if (line.trim()) history.current = [...history.current.slice(-99), line];
+      back.current = 0;
       setLine("");
+    } else if ((event.key === "ArrowUp" || event.key === "ArrowDown") && history.current.length) {
+      event.preventDefault();
+      const size = history.current.length;
+      back.current = Math.min(size, Math.max(0, back.current + (event.key === "ArrowUp" ? 1 : -1)));
+      setLine(back.current === 0 ? "" : history.current[size - back.current]!);
     } else if (event.key === "d" && (event.ctrlKey || event.metaKey) && line === "") {
       event.preventDefault();
       onCloseInput();
@@ -56,7 +79,7 @@ export function OutputPanel({
     <section aria-label="Program output" className="flex h-full min-h-0 flex-col bg-card">
       <header className="flex h-9 shrink-0 items-center gap-2 border-b px-3">
         <TerminalIcon className="size-4 text-muted-foreground" />
-        <h2 className="text-sm font-medium">Output</h2>
+        {title ?? <h2 className="text-sm font-medium">Output</h2>}
         <div className="ml-auto">
           <Tooltip>
             <TooltipTrigger asChild>
@@ -88,10 +111,12 @@ export function OutputPanel({
         aria-live="polite"
       >
         {output.length === 0 && !running ? (
-          <p className="text-sm text-muted-foreground">
-            Press <Kbd>F5</Kbd> or <span className="font-medium text-foreground">Run</span> to start
-            your program. Its output appears here, and you type your answers right in it.
-          </p>
+          (emptyHint ?? (
+            <p className="text-sm text-muted-foreground">
+              Press <Kbd>F5</Kbd> or <span className="font-medium text-foreground">Run</span> to
+              start your program. Its output appears here, and you type your answers right in it.
+            </p>
+          ))
         ) : (
           <pre className="font-mono text-[13px] leading-relaxed break-words whitespace-pre-wrap">
             {output.map((segment, index) => (

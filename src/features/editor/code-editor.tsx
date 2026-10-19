@@ -1,4 +1,6 @@
-import { python } from "@codemirror/lang-python";
+import { python, pythonLanguage } from "@codemirror/lang-python";
+import type { CompletionContext, CompletionResult } from "@codemirror/autocomplete";
+import { linter, type Diagnostic } from "@codemirror/lint";
 import { indentUnit } from "@codemirror/language";
 import {
   Compartment,
@@ -11,10 +13,20 @@ import { Decoration, EditorView, keymap, type DecorationSet } from "@codemirror/
 import { lineComment, lineUncomment, redo, toggleComment } from "@codemirror/commands";
 import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
-import type { ThemeChoice } from "@/features/theme/themes";
+import type { Theme } from "@/features/theme/themes";
 import { catppuccinEditorTheme } from "./catppuccin-editor-theme";
 import { showParameterInfo } from "./edit-commands";
 import { indentTab } from "./tab";
+
+/** One problem found by the live check; lines and columns are 1-based. */
+export interface CodeProblem {
+  line: number;
+  column: number;
+  endLine?: number | null;
+  endColumn?: number | null;
+  message: string;
+  severity: "error" | "warning";
+}
 
 export interface CursorPosition {
   line: number;
@@ -25,8 +37,13 @@ interface CodeEditorProps {
   /** Changing this replaces the whole document (new file / file opened). */
   documentId: number;
   initialValue: string;
-  theme: ThemeChoice;
+  theme: Theme;
   fontSize: number;
+  tabSize: number;
+  /** Live check while typing; null turns it off. */
+  checkCode?: ((code: string) => Promise<CodeProblem[]>) | null;
+  /** Names inside a standard-library module, for `math.` completions. */
+  moduleMembers?: (module: string) => Promise<string[]>;
   /** 1-based line to highlight after a crash, or null. */
   errorLine: number | null;
   /** 1-based line the debugger is waiting on, or null. */
@@ -74,6 +91,26 @@ const debugLineField = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field),
 });
 
+function indentSettings(size: number): Extension {
+  return [indentUnit.of(" ".repeat(size)), EditorState.tabSize.of(size)];
+}
+
+/** CodeMirror wants offsets; the checker reports 1-based lines and columns. */
+function toDiagnostic(view: EditorView, problem: CodeProblem): Diagnostic {
+  const doc = view.state.doc;
+  const offset = (line: number, column: number) => {
+    const at = doc.line(Math.min(Math.max(line, 1), doc.lines));
+    return Math.min(at.from + Math.max(column - 1, 0), at.to);
+  };
+  const from = offset(problem.line, problem.column);
+  let to =
+    problem.endLine != null && problem.endColumn != null
+      ? offset(problem.endLine, problem.endColumn)
+      : from;
+  if (to <= from) to = Math.min(from + 1, doc.lineAt(from).to);
+  return { from, to: Math.max(to, from), severity: problem.severity, message: problem.message };
+}
+
 function fontTheme(size: number): Extension {
   return EditorView.theme({
     "&": { fontSize: `${size}px` },
@@ -87,6 +124,9 @@ export function CodeEditor({
   initialValue,
   theme,
   fontSize,
+  tabSize,
+  checkCode = null,
+  moduleMembers,
   errorLine,
   debugLine,
   onChange,
@@ -97,11 +137,15 @@ export function CodeEditor({
   const view = useRef<EditorView | null>(null);
   const themeCompartment = useRef(new Compartment());
   const fontCompartment = useRef(new Compartment());
+  const indentCompartment = useRef(new Compartment());
+  const lintCompartment = useRef(new Compartment());
+  const tools = useRef<ToolsRef["current"]>({ checkCode, moduleMembers });
+  tools.current = { checkCode, moduleMembers };
   const callbacks = useRef({ onChange, onCursorChange, onViewSet });
   callbacks.current = { onChange, onCursorChange, onViewSet };
   const lastDebug = useRef<number | null>(null);
-  const settings = useRef({ theme, fontSize });
-  settings.current = { theme, fontSize };
+  const settings = useRef({ theme, fontSize, tabSize });
+  settings.current = { theme, fontSize, tabSize };
 
   // (Re)create the document whenever a different file is loaded.
   useEffect(() => {
@@ -111,8 +155,9 @@ export function CodeEditor({
       extensions: [
         basicSetup,
         python(),
-        indentUnit.of("    "),
-        EditorState.tabSize.of(4),
+        pythonLanguage.data.of({ autocomplete: memberCompletion(tools) }),
+        indentCompartment.current.of(indentSettings(settings.current.tabSize)),
+        lintCompartment.current.of(liveCheck(tools, tools.current.checkCode !== null)),
         keymap.of([
           indentTab,
           // Thonny's Edit shortcuts that the basic setup does not bind.
@@ -172,6 +217,19 @@ export function CodeEditor({
   }, [fontSize]);
 
   useEffect(() => {
+    view.current?.dispatch({
+      effects: indentCompartment.current.reconfigure(indentSettings(tabSize)),
+    });
+  }, [tabSize]);
+
+  const checking = checkCode !== null;
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: lintCompartment.current.reconfigure(liveCheck(tools, checking)),
+    });
+  }, [checking]);
+
+  useEffect(() => {
     const editor = view.current;
     if (!editor) return;
     const effects: StateEffect<unknown>[] = [setErrorLine.of(errorLine)];
@@ -202,4 +260,41 @@ export function CodeEditor({
   }, [debugLine]);
 
   return <div ref={host} className="h-full min-h-0 overflow-hidden" />;
+}
+
+type ToolsRef = {
+  current: {
+    checkCode: CodeEditorProps["checkCode"];
+    moduleMembers: CodeEditorProps["moduleMembers"];
+  };
+};
+
+/** Underlines what Python's own checker finds, a short pause after the learner stops typing. */
+function liveCheck(tools: ToolsRef, on: boolean): Extension {
+  if (!on) return [];
+  return linter(
+    async (view) => {
+      const check = tools.current.checkCode;
+      if (!check) return [];
+      const problems = await check(view.state.doc.toString()).catch(() => []);
+      return problems.map((problem) => toDiagnostic(view, problem));
+    },
+    { delay: 700 },
+  );
+}
+
+/** `math.` → the names inside `math`, asked from the learner's own Python. */
+function memberCompletion(tools: ToolsRef) {
+  return async (context: CompletionContext): Promise<CompletionResult | null> => {
+    const match = context.matchBefore(/[A-Za-z_]\w*\.\w*$/);
+    if (!match || !tools.current.moduleMembers) return null;
+    const dot = match.text.indexOf(".");
+    const names = await tools.current.moduleMembers(match.text.slice(0, dot)).catch(() => []);
+    if (!names.length) return null;
+    return {
+      from: match.from + dot + 1,
+      options: names.map((label) => ({ label, type: "property" })),
+      validFor: /^\w*$/,
+    };
+  };
 }

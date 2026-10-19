@@ -9,11 +9,12 @@
 //! closure as the event sink; the `#[tauri::command]` functions are thin wrappers.
 
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::fs;
 use std::io::{self, BufRead, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
-use std::process::{ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
@@ -57,6 +58,8 @@ pub struct RunRequest {
     pub args: Option<Vec<String>>,
     /// `nice`/`fast` = step debugger, `trace` = record values per line, `None` = plain run.
     pub debug: Option<String>,
+    /// The Shell tab: run the code, then keep an interactive prompt on its names.
+    pub repl: Option<bool>,
 }
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -115,6 +118,8 @@ pub struct Prepared {
     pub args: Vec<String>,
     /// `nice`/`fast`/`trace` when the Run menu asked for the debugger or a trace run.
     pub debug: Option<String>,
+    /// Keep an interactive prompt open afterwards (the Shell tab).
+    pub repl: bool,
 }
 
 /// What the stdout reader needs to catch the debugger's announce line.
@@ -136,6 +141,13 @@ enum DebugWatch {
 /// The line the runner prints before exec'ing the program in debug mode.
 const DEBUG_PORT_PREFIX: &str = "@PYDE_DEBUG ";
 
+/// A runner started ahead of time (`--wait`), so the next Run skips Python's
+/// start-up. It is only used with the interpreter it was started with.
+struct Warm {
+    executable: String,
+    child: Child,
+}
+
 struct ActiveRun {
     pid: u32,
     stdin: Arc<Mutex<Option<ChildStdin>>>,
@@ -150,6 +162,7 @@ struct RunsInner {
     active: Mutex<HashMap<RunId, ActiveRun>>,
     /// Write half of the debugger socket per run, when the runner is paused.
     debug_writes: Mutex<HashMap<RunId, Arc<Mutex<Option<TcpStream>>>>>,
+    warm: Mutex<Option<Warm>>,
 }
 
 /// All running programs. Cheap to clone; clones share state.
@@ -170,56 +183,48 @@ impl Runs {
         prepared: Prepared,
         sink: Sink,
     ) -> io::Result<RunId> {
-        let runner = runner_script()?;
         let report_path = prepared.run_dir.join("report.json");
         let variables_path = prepared.run_dir.join("variables.json");
         let trace_path = prepared.run_dir.join("trace.json");
 
-        let mut command = Command::new(&python.executable);
-        command
-            .arg("-u")
-            .args(["-X", "utf8"])
-            .arg(&runner)
-            .arg("--report")
-            .arg(&report_path)
-            .arg("--globals")
-            .arg(&variables_path)
-            .arg("--display-name")
-            .arg(&prepared.display_name);
+        let mut args: Vec<OsString> = vec![
+            "--report".into(),
+            report_path.clone().into(),
+            "--globals".into(),
+            variables_path.clone().into(),
+            "--display-name".into(),
+            prepared.display_name.clone().into(),
+        ];
         match prepared.debug.as_deref() {
-            Some("nice") | Some("fast") => {
-                command
-                    .arg("--debug")
-                    .arg(prepared.debug.as_deref().unwrap_or_default());
-            }
-            Some("trace") => {
-                command.arg("--trace").arg(&trace_path);
-            }
+            Some(mode @ ("nice" | "fast")) => args.extend(["--debug".into(), mode.into()]),
+            Some("trace") => args.extend(["--trace".into(), trace_path.clone().into()]),
             _ => {}
         }
-        command
-            .arg("--")
-            .arg(&prepared.script)
-            .args(&prepared.args)
-            .current_dir(&prepared.cwd)
-            .env("PYTHONUNBUFFERED", "1")
-            .env("PYTHONIOENCODING", "utf-8")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        hide_console(&mut command);
-        new_process_group(&mut command);
-        die_with_parent(&mut command);
+        if prepared.repl {
+            args.push("--repl".into());
+        }
+        args.push("--".into());
+        args.push(prepared.script.clone().into());
+        args.extend(prepared.args.iter().map(OsString::from));
 
         let started = Instant::now();
-        let mut child = match command.spawn() {
+        let spawned = match self.take_warm(python, &prepared.cwd, &args) {
+            Some(child) => Ok(child),
+            None => runner_script().and_then(|runner| {
+                let mut extra = vec![runner.into_os_string()];
+                extra.extend(args);
+                spawn_python(&python.executable, &extra, &prepared.cwd)
+            }),
+        };
+        let mut child = match spawned {
             Ok(child) => child,
             Err(error) => {
                 let _ = fs::remove_dir_all(&prepared.run_dir);
                 return Err(error);
             }
         };
-        attach_to_parent_job(child.id());
+        // Get the next one ready while this program runs.
+        self.prewarm(python.clone());
         let stdout = child.stdout.take().expect("stdout is piped");
         let stderr = child.stderr.take().expect("stderr is piped");
         let stdin = Arc::new(Mutex::new(child.stdin.take()));
@@ -321,6 +326,72 @@ impl Runs {
             run.stopped.store(true, Ordering::SeqCst);
             let _ = kill_tree(run.pid);
         }
+        if let Some(mut warm) = self.warm_slot().take() {
+            let _ = warm.child.kill();
+        }
+    }
+
+    /// Start a waiting runner for `python` in the background, unless one is ready.
+    pub fn prewarm(&self, python: PythonInfo) {
+        let runs = self.clone();
+        thread::spawn(move || {
+            {
+                let mut slot = runs.warm_slot();
+                if let Some(warm) = slot.as_mut() {
+                    if warm.executable == python.executable
+                        && matches!(warm.child.try_wait(), Ok(None))
+                    {
+                        return;
+                    }
+                    let _ = warm.child.kill();
+                    *slot = None;
+                }
+            }
+            let child = runner_script().and_then(|runner| {
+                spawn_python(
+                    &python.executable,
+                    &[runner.into_os_string(), "--wait".into()],
+                    &base_dir(),
+                )
+            });
+            if let Ok(child) = child {
+                let mut slot = runs.warm_slot();
+                if let Some(mut old) = slot.replace(Warm {
+                    executable: python.executable,
+                    child,
+                }) {
+                    let _ = old.child.kill(); // two prewarms raced; keep one
+                }
+            }
+        });
+    }
+
+    /// Hand the waiting runner its program, if one is ready for this interpreter.
+    /// `None` (cold start) when there is none, it died, or an argument is not UTF-8.
+    fn take_warm(&self, python: &PythonInfo, cwd: &Path, args: &[OsString]) -> Option<Child> {
+        let mut warm = self.warm_slot().take()?;
+        let usable =
+            warm.executable == python.executable && matches!(warm.child.try_wait(), Ok(None));
+        let argv: Option<Vec<&str>> = args.iter().map(|arg| arg.to_str()).collect();
+        let (true, Some(argv), Some(cwd)) = (usable, argv, cwd.to_str()) else {
+            let _ = warm.child.kill();
+            return None;
+        };
+        let request = serde_json::json!({ "cwd": cwd, "argv": argv }).to_string() + "\n";
+        let stdin = warm.child.stdin.as_mut()?;
+        if stdin
+            .write_all(request.as_bytes())
+            .and_then(|()| stdin.flush())
+            .is_err()
+        {
+            let _ = warm.child.kill();
+            return None;
+        }
+        Some(warm.child)
+    }
+
+    fn warm_slot(&self) -> std::sync::MutexGuard<'_, Option<Warm>> {
+        self.inner.warm.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// Send one step command to the paused program's debugger channel.
@@ -387,6 +458,59 @@ impl Runs {
         self.inner.active.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
+
+/// Start `python -u -X utf8 <extra…>` with piped stdio, no console window, in its own
+/// process group and tied to PyDE's lifetime, so Stop and app exit can always kill it.
+fn spawn_python(executable: &str, extra: &[OsString], cwd: &Path) -> io::Result<Child> {
+    let mut command = Command::new(executable);
+    command
+        .arg("-u")
+        .args(["-X", "utf8"])
+        .args(extra)
+        .current_dir(cwd)
+        .env("PYTHONUNBUFFERED", "1")
+        .env("PYTHONIOENCODING", "utf-8")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    hide_console(&mut command);
+    new_process_group(&mut command);
+    die_with_parent(&mut command);
+    let child = command.spawn()?;
+    attach_to_parent_job(child.id());
+    Ok(child)
+}
+
+/// Editor helpers from `pyde_runner.py --tool`: the live check and module names.
+/// The request goes through a file (code can be longer than a command line allows).
+pub fn python_tool(
+    python: &PythonInfo,
+    request: &serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    static NEXT_TOOL: AtomicU32 = AtomicU32::new(1);
+    let runner = runner_script().map_err(|e| e.to_string())?;
+    let path = base_dir().join(format!(
+        "tool-{}.json",
+        NEXT_TOOL.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::write(&path, request.to_string()).map_err(|e| e.to_string())?;
+    let mut command = Command::new(&python.executable);
+    command
+        .arg("-I")
+        .args(["-X", "utf8"])
+        .arg(&runner)
+        .arg("--tool")
+        .arg(&path)
+        .env("PYTHONIOENCODING", "utf-8");
+    hide_console(&mut command);
+    let output = crate::process::bounded_output(&mut command, TOOL_DEADLINE);
+    let _ = fs::remove_file(&path);
+    let output = output?;
+    serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())
+}
+
+/// A live check that takes longer than this is not worth waiting for.
+const TOOL_DEADLINE: Duration = Duration::from_secs(5);
 
 fn spawn_reader(
     mut pipe: impl Read + Send + 'static,
@@ -664,6 +788,7 @@ pub fn prepare(
             run_dir,
             args,
             debug: request.debug.clone(),
+            repl: request.repl.unwrap_or(false),
         });
     }
     let display_name = request
@@ -684,6 +809,7 @@ pub fn prepare(
         run_dir,
         args,
         debug: request.debug.clone(),
+        repl: request.repl.unwrap_or(false),
     })
 }
 
@@ -708,6 +834,23 @@ pub async fn run_program(
         });
         runs.start(id, &python, prepared, sink)
             .map_err(|e| format!("Could not start Python: {e}"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Live check / completions for the editor. Errors become an empty answer: the
+/// editor simply shows nothing rather than bothering the learner.
+#[tauri::command]
+pub async fn python_tool_request(
+    pythons: tauri::State<'_, PythonCache>,
+    python: Option<String>,
+    request: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    let pythons = pythons.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let python = pythons.resolve(python.as_deref())?;
+        python_tool(&python, &request)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -957,6 +1100,84 @@ mod tests {
             unreachable!()
         };
         assert_eq!(code, Some(0));
+    }
+
+    #[test]
+    fn a_prewarmed_runner_runs_the_next_program() {
+        let Ok(python) = find_python(None) else {
+            return;
+        };
+        let runs = Runs::default();
+        runs.prewarm(python.clone());
+        for _ in 0..200 {
+            if runs.warm_slot().is_some() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert!(runs.warm_slot().is_some(), "no warm runner was started");
+        let dir = base_dir().join("warm-test");
+        fs::create_dir_all(&dir).unwrap();
+        let script = dir.join("hi.py");
+        fs::write(
+            &script,
+            "import os\nprint(input(), os.path.basename(os.getcwd()))\n",
+        )
+        .unwrap();
+        let request = RunRequest {
+            path: Some(script.display().to_string()),
+            ..Default::default()
+        };
+        let id = runs.allocate_id();
+        let prepared = prepare(id, &request, None).unwrap();
+        let (tx, rx) = mpsc::channel();
+        let sink: Sink = Arc::new(move |event| {
+            let _ = tx.send(event);
+        });
+        runs.start(id, &python, prepared, sink).unwrap();
+        runs.send_input(id, "warm\n").unwrap();
+        let (stdout, stderr, _) = Recorder { events: rx }.wait_for_exit();
+        assert_eq!(stdout, "warm warm-test\n", "{stderr}");
+        let _ = fs::remove_dir_all(&dir);
+        runs.stop_all();
+    }
+
+    #[test]
+    fn shell_mode_keeps_a_prompt_on_the_programs_names() {
+        let Ok(python) = find_python(None) else {
+            return;
+        };
+        let runs = Runs::default();
+        let id = runs.allocate_id();
+        let request = RunRequest {
+            code: Some("x = 41\n".into()),
+            repl: Some(true),
+            ..Default::default()
+        };
+        let prepared = prepare(id, &request, None).unwrap();
+        let (tx, rx) = mpsc::channel();
+        let sink: Sink = Arc::new(move |event| {
+            let _ = tx.send(event);
+        });
+        runs.start(id, &python, prepared, sink).unwrap();
+        runs.send_input(id, "print(x + 1)\n").unwrap();
+        runs.close_input(id).unwrap();
+        let (stdout, _, _) = Recorder { events: rx }.wait_for_exit();
+        assert!(stdout.contains("42"), "{stdout:?}");
+        runs.stop_all();
+    }
+
+    #[test]
+    fn the_editor_tool_finds_undefined_names() {
+        let Ok(python) = find_python(None) else {
+            return;
+        };
+        let answer = python_tool(
+            &python,
+            &serde_json::json!({ "kind": "lint", "code": "print(nme)\n" }),
+        )
+        .unwrap();
+        assert_eq!(answer[0]["name"], "nme");
     }
 
     #[test]

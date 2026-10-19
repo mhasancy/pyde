@@ -22,12 +22,43 @@ export const ACCENTS: readonly AccentName[] = [
   "lavender",
 ];
 
-export interface ThemeChoice {
+/** The colors actually on screen: one Catppuccin flavor plus an accent. */
+export interface Theme {
   flavor: FlavorName;
   accent: AccentName;
 }
 
-export const DEFAULT_THEME: ThemeChoice = { flavor: "mocha", accent: "mauve" };
+/** Like VS Code: light, dark, or follow the operating system. */
+export type ThemeMode = "light" | "dark" | "system";
+export const MODES: readonly ThemeMode[] = ["light", "dark", "system"];
+export const MODE_LABELS: Record<ThemeMode, string> = {
+  light: "Light",
+  dark: "Dark",
+  system: "Same as my computer",
+};
+
+/** Dark flavors to pick from; Latte is the one light flavor. */
+export const DARK_FLAVORS: readonly FlavorName[] = ["frappe", "macchiato", "mocha"];
+
+/** What the learner picked. `dark` is the flavor used whenever the mode is dark. */
+export interface ThemeChoice {
+  mode: ThemeMode;
+  dark: FlavorName;
+  accent: AccentName;
+}
+
+export const DEFAULT_THEME: ThemeChoice = { mode: "system", dark: "mocha", accent: "mauve" };
+
+/** Turn the learner's choice into the flavor on screen. */
+export function resolveTheme({ mode, dark, accent }: ThemeChoice, systemDark: boolean): Theme {
+  const useDark = mode === "dark" || (mode === "system" && systemDark);
+  return { flavor: useDark ? dark : "latte", accent };
+}
+
+/** Whether the operating system asks for dark colors right now. */
+export function systemPrefersDark(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+}
 
 const COLOR_NAMES: readonly ColorName[] = [
   ...ACCENTS,
@@ -66,7 +97,7 @@ export function colorHex(flavor: FlavorName, color: ColorName): string {
  * (`--background`, `--primary`, …) and expose every Catppuccin color as
  * `--ctp-<name>` (Tailwind classes such as `text-ctp-red`).
  */
-export function themeVariables({ flavor, accent }: ThemeChoice): Record<string, string> {
+export function themeVariables({ flavor, accent }: Theme): Record<string, string> {
   const c = (name: ColorName) => colorHex(flavor, name);
   const onColor = isDark(flavor) ? c("crust") : c("base");
   const vars: Record<string, string> = {
@@ -111,10 +142,16 @@ export function themeVariables({ flavor, accent }: ThemeChoice): Record<string, 
 
 export function parseThemeChoice(raw: unknown): ThemeChoice {
   if (typeof raw !== "object" || raw === null) return DEFAULT_THEME;
-  const { flavor, accent } = raw as Partial<Record<keyof ThemeChoice, unknown>>;
+  const { mode, dark, accent, flavor } = raw as Record<string, unknown>;
+  const pick = <T>(list: readonly T[], value: unknown, fallback: T) =>
+    list.includes(value as T) ? (value as T) : fallback;
+  // Older saves stored one `flavor`: Latte meant light, any other flavor meant dark.
+  const legacyMode =
+    flavor === "latte" ? "light" : DARK_FLAVORS.includes(flavor as FlavorName) ? "dark" : undefined;
   return {
-    flavor: FLAVORS.includes(flavor as FlavorName) ? (flavor as FlavorName) : DEFAULT_THEME.flavor,
-    accent: ACCENTS.includes(accent as AccentName) ? (accent as AccentName) : DEFAULT_THEME.accent,
+    mode: pick(MODES, mode ?? legacyMode, DEFAULT_THEME.mode),
+    dark: pick(DARK_FLAVORS, dark ?? flavor, DEFAULT_THEME.dark),
+    accent: pick(ACCENTS, accent, DEFAULT_THEME.accent),
   };
 }
 
@@ -138,10 +175,7 @@ export function saveThemeChoice(choice: ThemeChoice): void {
 }
 
 /** Apply a theme to the document. Safe to call before React renders. */
-export function applyTheme(
-  choice: ThemeChoice,
-  root: HTMLElement = document.documentElement,
-): void {
+export function applyTheme(choice: Theme, root: HTMLElement = document.documentElement): void {
   for (const [name, value] of Object.entries(themeVariables(choice))) {
     root.style.setProperty(name, value);
   }

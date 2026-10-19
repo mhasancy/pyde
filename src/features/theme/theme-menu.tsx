@@ -1,4 +1,4 @@
-import { CheckIcon, PaletteIcon } from "lucide-react";
+import { CheckIcon, MonitorIcon, MoonIcon, PaletteIcon, SunIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -14,16 +14,21 @@ import { cn } from "@/lib/utils";
 import { useTheme } from "./theme-context";
 import {
   ACCENTS,
-  FLAVORS,
+  DARK_FLAVORS,
+  MODES,
+  MODE_LABELS,
   accentLabel,
   colorHex,
   flavorLabel,
   type AccentName,
   type FlavorName,
+  type ThemeMode,
 } from "./themes";
 
+const MODE_ICONS = { light: SunIcon, dark: MoonIcon, system: MonitorIcon } as const;
+
 export function ThemeMenu() {
-  const { theme, setTheme } = useTheme();
+  const { theme, choice, setChoice } = useTheme();
   return (
     <DropdownMenu>
       <Tooltip>
@@ -37,12 +42,28 @@ export function ThemeMenu() {
         <TooltipContent>Theme</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuLabel>Catppuccin flavor</DropdownMenuLabel>
+        <DropdownMenuLabel>Mode</DropdownMenuLabel>
         <DropdownMenuRadioGroup
-          value={theme.flavor}
-          onValueChange={(flavor) => setTheme({ ...theme, flavor: flavor as FlavorName })}
+          value={choice.mode}
+          onValueChange={(mode) => setChoice({ ...choice, mode: mode as ThemeMode })}
         >
-          {FLAVORS.map((flavor) => (
+          {MODES.map((mode) => {
+            const Icon = MODE_ICONS[mode];
+            return (
+              <DropdownMenuRadioItem key={mode} value={mode}>
+                <Icon aria-hidden />
+                {MODE_LABELS[mode]}
+              </DropdownMenuRadioItem>
+            );
+          })}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Dark colors</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={choice.dark}
+          onValueChange={(dark) => setChoice({ ...choice, dark: dark as FlavorName })}
+        >
+          {DARK_FLAVORS.map((flavor) => (
             <DropdownMenuRadioItem key={flavor} value={flavor}>
               <span
                 aria-hidden
@@ -70,7 +91,7 @@ export function ThemeMenu() {
                     role="radio"
                     aria-checked={selected}
                     aria-label={accentLabel(accent)}
-                    onClick={() => setTheme({ ...theme, accent })}
+                    onClick={() => setChoice({ ...choice, accent })}
                     className={cn(
                       "flex size-6 items-center justify-center rounded-full outline-none transition-transform",
                       "hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover",

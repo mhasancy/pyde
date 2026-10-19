@@ -1,6 +1,6 @@
 # PyDE task list
 
-This is a living checklist. The rule for everyone working on this repo:
+This is a living checklist. The rule for everyone working on this repo :
 before starting work, add the tasks you are about to do here. Tick each one as soon as it is finished,
 and add newly discovered tasks as they appear. See `AGENTS.md`.
 
@@ -30,7 +30,8 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 
 - [x] About dialog: drop the "Made by" heading and the job title, link to mahadi.net
 - [x] Thonny-style tab strip above the editor showing the open file's name and a close button
-- [ ] Interactive Python shell (REPL) tab next to Output, sharing the same backend process model
+- [x] Interactive Python shell (REPL) tab next to Output, sharing the same backend process model
+      (runner `--repl` = `code.InteractiveConsole`; its own `useRunner`; Up/Down history; Restart shell)
 - [x] Nice fixes from the repo audit: one shared `errorText(error)` helper replaces the nine
       copies (2 local helper dups + 7 inline), the packages dialog fetches `pip list` in one
       place, the `name = value` chip is one shared component (debug bar + bird's-eye trace), and
@@ -83,8 +84,8 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
       placeholders until their tasks land.
 - [x] View menu: close/reopen the Output ("Shell") and Assistant panels, like Thonny's View items.
       Panels hide/show in place; Output reopens by itself when a program runs.
-- [ ] Settings dialog: Python interpreter path, editor font size, tab size, local model
-      (`src/lib/settings.ts` already stores `pythonPath` and `localModel`; only the UI is missing)
+- [x] Settings dialog (Tools > Settings…): look (light/dark/system, dark flavor, accent), editor
+      (font size, tab size 2/4/8, live check on/off), Python path (test and save), local tutor model
 - [x] New bug button in the toolbar (bug icon, left of the About/info button): opens a small dialog where
       the learner types the problem, then opens a pre-filled issue on github.com/mhasancy/pyde; the
       learner pastes a screenshot there (GitHub accepts paste). Nothing leaves the app except this text.
@@ -102,15 +103,26 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Window controls ride the menu-bar row's right end (top-right corner, Windows-style), leaving
       no dead strip between Help and the buttons; the menu row's empty part drags like the toolbar
 - [x] Recent files list (File > Recent files, `src/lib/recents.ts`)
-- [ ] Bundle a standalone CPython (python-build-standalone via `uv`) so no install is needed
-- [ ] Pre-warm the next Python process while idle, so Run starts instantly
-- [ ] Virtualize the output view for very large outputs
+- [~] Bundle a standalone CPython (python-build-standalone via `uv`) so no install is needed: the
+  release workflow fetches it into `src-tauri/python-runtime` and builds with
+  `tauri.bundle-python.conf.json`; discovery tries it right after `PYDE_PYTHON`. The Windows
+  installer was built and checked locally; macOS and Linux not yet.
+- [x] Pre-warm the next Python process while idle, so Run starts instantly (runner `--wait`; one
+      warm process per interpreter, started after detection and after each Run)
+- [x] Very large output stays smooth: events are painted once per animation frame (`use-runner`),
+      on top of the existing 4 MB / 400k-character caps. Full virtualization skipped: the capped
+      buffer is a few dozen text nodes.
 - [x] Support `\r` (carriage return) progress output in the Output panel (overwrite the line)
 - [x] Inline input in the output panel (type where the prompt is, like Thonny) instead of a separate box
-- [ ] Hide the window until the first paint (`visible: false` + show) so Latte users don't see a dark flash
+- [x] Hide the window until the first paint (`visible: false` + show) so Latte users don't see a dark flash
+      (Rust shows it after 4 s if the UI never does)
+- [x] VS Code-style theme modes: Light (Latte) / Dark (Frappé, Macchiato or Mocha) / Same as my
+      computer (live); the whole UI and the code colors follow. Old saved themes migrate.
 - [x] Tab inserts 4 spaces at the cursor instead of indenting the whole line
       (`src/features/editor/tab.ts`; block indenting still happens when lines are selected)
-- [ ] More error rules (see `docs/ERROR_EXPLAINER.md` → "Wanted rules")
+- [x] More error rules: `else if`, keyword as a name, string item assignment, `range(input())`,
+      list index not int, `.remove()`/`.index()` not found, math domain, OverflowError,
+      IsADirectoryError (more ideas stay in `docs/ERROR_EXPLAINER.md` → "Wanted rules")
 - [x] Explain exceptions raised in background threads (`threading.excepthook` in the runner)
 - [ ] Verify release builds on real Windows, macOS and Linux machines
 - [x] Runner hardening: a second Run in the same tick is ignored instead of leaving an invisible
@@ -145,13 +157,17 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 
 ## Phase 2: Learning tools
 
-- [~] Debugger using `sys.monitoring` (Python 3.12+), with `sys.settrace` fallback: step over / into / out.
-  Stepping works today on stdlib `bdb` (`sys.settrace`); the faster `sys.monitoring` path is still to do
+- [x] Debugger using `sys.monitoring` (Python 3.12+), with `bdb` fallback: step over / into / out;
+      Continue switches events off entirely (full speed). The Python tests run both debuggers.
 - [x] Variables panel (live while debugging, snapshot after a crash; the data is already in the report)
-- [ ] Step-through expression evaluation (Thonny-style)
+- [x] Step-through expression evaluation (Thonny-style): each pause shows the line boiling down to
+      its value (`10 + price * 2` → `10 + 3 * 2` → `10 + 6` → `16`); calls are never evaluated
 - [~] Package manager UI backed by `uv pip` (Tools > Manage packages… works with `pip` today)
-- [ ] Live linting with `ruff` and autocomplete (jedi or a language server)
-- [ ] "Learn more" links from explanations to lessons
+- [x] Live check while typing (syntax errors + names never created, from the learner's own Python
+      via `pyde_runner.py --tool`, no new dependency) and `math.`-style completions for the
+      standard library. CodeMirror already completed keywords, builtins, local names and snippets.
+- [x] "Learn more" links from explanations to Python's own documentation (tutorial for syntax,
+      exceptions reference for the rest)
 
 ## Phase 3: Later
 
