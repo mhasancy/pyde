@@ -20,6 +20,7 @@ interface StatusBarProps {
   cursor: CursorPosition;
   path: string | null;
   fontSize: number;
+  tabSize: number;
   onFontSize: (size: number) => void;
 }
 
@@ -29,27 +30,31 @@ export function StatusBar({
   cursor,
   path,
   fontSize,
+  tabSize,
   onFontSize,
 }: StatusBarProps) {
   const state = STATE_LABEL[runState];
   return (
-    <footer className="flex h-7 shrink-0 items-center gap-4 border-t bg-card px-3 text-xs text-muted-foreground">
-      <span className="flex items-center gap-1.5" aria-live="polite">
+    <footer className="flex min-h-7 shrink-0 items-center gap-3 border-t bg-card px-3 text-xs text-muted-foreground">
+      <span className="flex shrink-0 items-center gap-1.5" aria-live="polite">
         <span className={cn("size-2 rounded-full", state.dot)} />
         {state.label}
       </span>
-      <span>{python ? `Python ${python}` : "Python not found"}</span>
+      <span className="shrink-0">{python ? `Python ${python}` : "Python not found"}</span>
       {path && (
         <span className="min-w-0 truncate" title={path}>
           {path}
         </span>
       )}
-      <span className="ml-auto">
-        Ln {cursor.line}, Col {cursor.column}
+      <span
+        className="ml-auto shrink-0"
+        aria-label={`Line ${cursor.line}, column ${cursor.column}`}
+      >
+        {cursor.line}:{cursor.column}
       </span>
-      <span>Spaces: 4</span>
-      <span>UTF-8</span>
-      <span className="flex items-center gap-0.5">
+      <span className="hidden shrink-0 lg:inline">Spaces: {tabSize}</span>
+      <span className="hidden xl:inline">UTF-8</span>
+      <span className="flex shrink-0 items-center gap-0.5">
         <Button
           variant="ghost"
           size="icon-xs"

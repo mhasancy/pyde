@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { nextDocumentId, nextUntitledName } from "./documents";
+import { nextDocumentId, nextUntitledName, restoreSavedDocuments } from "./documents";
 
 describe("nextUntitledName", () => {
   it("uses untitled.py while that name is free", () => {
@@ -22,4 +22,17 @@ describe("nextDocumentId", () => {
     expect(nextDocumentId([])).toBe(1);
     expect(nextDocumentId([{ id: 1 }, { id: 4 }, { id: 2 }])).toBe(5);
   });
+});
+
+it("discards only approved edits and keeps the saved version in the recovery session", () => {
+  const docs = [
+    { id: 1, path: "/hello.py", name: "hello.py", text: "changed", savedText: "saved" },
+    { id: 2, path: null, name: "untitled.py", text: "draft", savedText: "" },
+    { id: 3, path: null, name: "keep.py", text: "keep this draft", savedText: "" },
+  ];
+  const restored = restoreSavedDocuments(docs, [1, 2]);
+  expect(restored.map((doc) => doc.text)).toEqual(["saved", "", "keep this draft"]);
+  expect(restored[0]!.savedText).toBe("saved");
+  expect(restored[2]).toBe(docs[2]);
+  expect(docs[0]!.text).toBe("changed");
 });

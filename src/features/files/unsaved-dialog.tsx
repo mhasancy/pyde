@@ -22,7 +22,7 @@ export function UnsavedDialog({
 }) {
   return (
     <Dialog open={names !== null} onOpenChange={(open) => !open && onAnswer("cancel")}>
-      <DialogContent showCloseButton={false}>
+      <DialogContent showCloseButton={false} presentation="sheet">
         <DialogHeader>
           <DialogTitle>Save your changes?</DialogTitle>
           <DialogDescription>
