@@ -4,6 +4,7 @@
 //! (write a sibling temp file, then rename) so a crash never leaves half a file.
 
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -40,15 +41,26 @@ pub fn read_text(path: &Path) -> Result<String, String> {
 }
 
 pub fn write_text(path: &Path, contents: &str) -> Result<(), String> {
-    let file_name = path.file_name().ok_or("Invalid file name.")?;
-    let mut temp_name = file_name.to_os_string();
-    temp_name.push(".pyde-tmp");
-    let temp = path.with_file_name(temp_name);
-    fs::write(&temp, contents).map_err(|e| e.to_string())?;
-    fs::rename(&temp, path).map_err(|e| {
-        let _ = fs::remove_file(&temp);
-        e.to_string()
-    })
+    path.file_name().ok_or("Invalid file name.")?;
+    let parent = path
+        .parent()
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let mut temp = tempfile::Builder::new()
+        .prefix(".pyde-")
+        .suffix(".pyde-tmp")
+        .tempfile_in(parent)
+        .map_err(|e| e.to_string())?;
+    temp.write_all(contents.as_bytes())
+        .map_err(|e| e.to_string())?;
+    if let Ok(metadata) = fs::metadata(path) {
+        temp.as_file()
+            .set_permissions(metadata.permissions())
+            .map_err(|e| e.to_string())?;
+    }
+    temp.persist(path)
+        .map(|_| ())
+        .map_err(|e| e.error.to_string())
 }
 
 #[tauri::command]
@@ -124,10 +136,40 @@ mod tests {
         );
     }
 
+    #[test]
+    fn saving_does_not_follow_an_existing_temporary_link() {
+        let path = temp_path("linked-save.py");
+        let other = temp_path("linked-save-other.txt");
+        let link = path.with_file_name("linked-save.py.pyde-tmp");
+        fs::write(&path, "old code").unwrap();
+        fs::write(&other, "keep this file").unwrap();
+        fs::hard_link(&other, &link).unwrap();
+        let saved = write_text(&path, "new code");
+        let other_text = fs::read_to_string(&other).unwrap();
+        let _ = fs::remove_file(&link);
+        saved.unwrap();
+        assert_eq!(other_text, "keep this file");
+        assert_eq!(fs::read_to_string(path).unwrap(), "new code");
+    }
+
     fn temp_path(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("pyde-files-test-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         dir.join(name)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn saving_keeps_the_original_files_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let path = temp_path("private-save.py");
+        fs::write(&path, "old code").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        write_text(&path, "new code").unwrap();
+        assert_eq!(
+            fs::metadata(path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
     }
 
     #[test]

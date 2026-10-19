@@ -1,7 +1,7 @@
 //! Small cross-platform helpers for child processes.
 
-use std::io::Read;
-use std::process::{Command, Output, Stdio};
+use std::io::{self, Read};
+use std::process::{Child, Command, Output, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -52,6 +52,35 @@ pub fn die_with_parent(command: &mut Command) {
     }
     #[cfg(not(target_os = "linux"))]
     let _ = command;
+}
+
+pub fn spawn_child(command: Command) -> io::Result<Child> {
+    #[cfg(target_os = "linux")]
+    {
+        use std::sync::OnceLock;
+        type Request = (Command, mpsc::SyncSender<io::Result<Child>>);
+        static SPAWNER: OnceLock<mpsc::Sender<Request>> = OnceLock::new();
+        let spawner = SPAWNER.get_or_init(|| {
+            let (sender, requests) = mpsc::channel::<Request>();
+            // Linux's parent-death signal follows this thread, so keep it alive for the app.
+            thread::spawn(move || {
+                for (mut command, answer) in requests {
+                    let _ = answer.send(command.spawn());
+                }
+            });
+            sender
+        });
+        let (answer, result) = mpsc::sync_channel(1);
+        spawner
+            .send((command, answer))
+            .map_err(|e| io::Error::other(e.to_string()))?;
+        result.recv().map_err(|e| io::Error::other(e.to_string()))?
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let mut command = command;
+        command.spawn()
+    }
 }
 
 /// Windows: every child joins one job object with `KILL_ON_JOB_CLOSE`. When PyDE dies, the
@@ -259,16 +288,15 @@ pub fn bounded_output(command: &mut Command, limit: Duration) -> Result<Output, 
 mod tests {
     use super::*;
 
-    /// Same convention as the runner tests: leave quietly on machines without Python.
-    fn python() -> Option<String> {
+    fn python() -> String {
         crate::python::find_python(None)
-            .ok()
-            .map(|info| info.executable)
+            .expect("Python 3.10+ is required for process tests")
+            .executable
     }
 
     #[test]
     fn collects_output_and_kills_hangs() {
-        let Some(python) = python() else { return };
+        let python = python();
 
         // A chatty child must not wedge on a full pipe while we wait for it.
         let mut command = Command::new(&python);
