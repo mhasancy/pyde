@@ -89,9 +89,7 @@ pub enum RunEvent {
         text: String,
     },
     /// One debugger stop (or a debugger problem): a JSON payload from the runner.
-    Debug {
-        data: serde_json::Value,
-    },
+    Debug(serde_json::Value),
     Exited {
         code: Option<i32>,
         stopped: bool,
@@ -607,7 +605,7 @@ fn spawn_debug_client(runs: &Runs, id: RunId, sink: &Sink, port: u16) {
                     Ok(0) | Err(_) => break,
                     Ok(_) => {
                         if let Ok(value) = serde_json::from_str::<serde_json::Value>(line.trim()) {
-                            sink(RunEvent::Debug { data: value });
+                            sink(RunEvent::Debug(value));
                         }
                     }
                 }
@@ -615,12 +613,10 @@ fn spawn_debug_client(runs: &Runs, id: RunId, sink: &Sink, port: u16) {
             runs.drop_debug_writer(&id);
         }
         Err(error) => {
-            sink(RunEvent::Debug {
-                data: serde_json::json!({
-                    "kind": "error",
-                    "message": format!("The debugger could not connect ({error}); the program runs without pause points.")
-                }),
-            });
+            sink(RunEvent::Debug(serde_json::json!({
+                "kind": "error",
+                "message": format!("The debugger could not connect ({error}); the program runs without pause points.")
+            })));
         }
     });
 }
@@ -910,6 +906,17 @@ pub fn debug_command(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn serializes_debug_payload_for_the_frontend() {
+        let data = serde_json::json!({
+            "kind": "paused", "line": 1, "frames": [], "locals": [], "values": []
+        });
+        assert_eq!(
+            serde_json::to_value(RunEvent::Debug(data.clone())).unwrap(),
+            serde_json::json!({ "event": "debug", "data": data })
+        );
+    }
     use crate::python::find_python;
 
     struct Recorder {
@@ -995,7 +1002,7 @@ mod tests {
                     stream: Stream::Stderr,
                     text,
                 } => stderr.push_str(&text),
-                RunEvent::Debug { data } => {
+                RunEvent::Debug(data) => {
                     if let Some(&command) = commands.get(next) {
                         next += 1;
                         let line = data["line"].as_u64().expect("pause has a line");
