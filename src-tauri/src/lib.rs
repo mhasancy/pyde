@@ -35,8 +35,8 @@ pub fn run() {
             // The UI shows the window after its first paint; never leave it hidden if that fails.
             if let Some(window) = tauri::Manager::get_webview_window(app, "main") {
                 #[cfg(windows)]
-                unsafe {
-                    windows_icon::set_taskbar_icon(window.hwnd()?.0)?;
+                if let Err(error) = unsafe { windows_icon::set_taskbar_icon(window.hwnd()?.0) } {
+                    log::warn!("Could not set the Windows taskbar icon: {error}");
                 }
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_secs(4));
