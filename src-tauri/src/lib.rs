@@ -5,21 +5,27 @@
 
 mod ai;
 mod files;
+mod open_files;
 mod process;
 mod python;
 mod runner;
 mod terminal;
 mod utf8;
+#[cfg(windows)]
+mod windows_icon;
 
 use tauri::RunEvent;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let runs = runner::Runs::default();
+    let open_files = open_files::OpenFiles::default();
+    open_files.add(std::env::args_os().skip(1).map(std::path::PathBuf::from));
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(runs.clone())
+        .manage(open_files)
         .manage(python::PythonCache::default())
         .setup(|app| {
             runner::sweep_temp_dirs();
@@ -28,6 +34,10 @@ pub fn run() {
             }
             // The UI shows the window after its first paint; never leave it hidden if that fails.
             if let Some(window) = tauri::Manager::get_webview_window(app, "main") {
+                #[cfg(windows)]
+                if let Err(error) = unsafe { windows_icon::set_taskbar_icon(window.hwnd()?.0) } {
+                    log::warn!("Could not set the Windows taskbar icon: {error}");
+                }
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_secs(4));
                     if !window.is_visible().unwrap_or(true) {
@@ -61,13 +71,25 @@ pub fn run() {
             files::rename_file,
             files::list_files,
             files::reveal_app_folder,
+            open_files::take_open_files,
             ai::local_model_status,
             ai::local_model_generate,
         ])
         .build(tauri::generate_context!())
         .expect("error while building PyDE");
 
-    app.run(move |_, event| {
+    app.run(move |_app, event| {
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Opened { urls } = &event {
+            use tauri::{Emitter, Manager};
+            _app.state::<open_files::OpenFiles>()
+                .add(urls.iter().filter_map(|url| url.to_file_path().ok()));
+            let _ = _app.emit("pyde:open-files", ());
+            if let Some(window) = _app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }
         if let RunEvent::Exit = event {
             // Never leave a learner's program running after the window closes.
             runs.stop_all();
