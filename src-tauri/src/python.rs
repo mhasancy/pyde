@@ -237,7 +237,6 @@ fn error_tail(text: &str) -> String {
     }
     let start = trimmed
         .char_indices()
-        .rev()
         .find(|(index, _)| trimmed.len() - index <= 160)
         .map_or(0, |(index, _)| index);
     format!("\n{}", &trimmed[start..])
@@ -246,6 +245,23 @@ fn error_tail(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pip_errors_keep_the_last_160_bytes_on_a_character_boundary() {
+        assert_eq!(
+            error_tail("ERROR: No module named pip"),
+            "\nERROR: No module named pip"
+        );
+        assert_eq!(
+            error_tail(&"x".repeat(200)),
+            format!("\n{}", "x".repeat(160))
+        );
+        assert_eq!(
+            error_tail(&"界".repeat(100)),
+            format!("\n{}", "界".repeat(53))
+        );
+        assert_eq!(error_tail("  "), "\nThe Python did not say why.");
+    }
 
     #[test]
     fn parses_probe_output() {

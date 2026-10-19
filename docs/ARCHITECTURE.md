@@ -35,10 +35,10 @@
 2. `desktopBackend.run` opens a Tauri `Channel` and invokes `run_program`.
 3. `run_program` (Rust, on a blocking thread):
    - resolves Python through `PythonCache` (probed once, then cached);
-   - `prepare` creates a per-run temp folder (`<tmp>/pyde-<version>-<pid>/run-<id>/`) and writes unsaved code there;
+   - `prepare` creates a per-run temp folder (`<tmp>/pyde-<version>-<random>-<pid>/run-<id>/`) and writes unsaved code there. The instance folder is created exclusively, with owner-only permissions on Unix;
    - spawns Python with the embedded runner script. The child gets its own process group (Unix) or a
      hidden console (Windows), so `kill_tree` can stop it and anything it started; it also dies with
-     PyDE itself (Windows job object, Linux `PR_SET_PDEATHSIG`), and stale `pyde-*` folders are
+     PyDE itself (Windows job object, Linux `PR_SET_PDEATHSIG`). Linux spawns run on one thread that stays alive for the app, so a completed background task cannot kill Python. Stale `pyde-*` folders are
      swept at startup;
    - starts two reader threads (stdout/stderr) feeding a forwarder thread that batches output roughly
      every 16 ms, up to 64 KB per event, and stops forwarding after 4 MB (the pipes keep draining so
@@ -92,8 +92,8 @@ CodeMirror `Compartment` without recreating the editor.
 
 ## Local tutor (optional)
 
-`ai.rs` talks to Ollama on `127.0.0.1:11434` (override: `PYDE_OLLAMA_URL`) using `ureq`, without TLS
-because traffic stays local. Calls are made from Rust, so the web view's CSP stays strict and Ollama's
+`ai.rs` talks to Ollama on `127.0.0.1:11434` (`PYDE_OLLAMA_URL` may choose another loopback address) using `ureq`, without TLS
+because traffic stays local. Proxies and redirects are disabled. Cloud-backed models are excluded, and Rust rechecks the selected model's local metadata before sending a prompt. Calls are made from Rust, so the web view's CSP stays strict and Ollama's
 CORS settings don't matter. The prompt (`local-model.ts`) asks for an explanation plus one hint, not a
 full solution. Nothing happens until the learner has Ollama installed, picks a model in Settings and presses **Ask**.
 
@@ -103,9 +103,11 @@ full solution. Nothing happens until the learner has Ollama installed, picks a m
   styles are allowed because CodeMirror and React style attributes need them.
 - Capabilities (`src-tauri/capabilities/default.json`): `core:default`, `dialog:default`, `opener:default` and the few `core:window:*` permissions the custom title bar needs (drag, minimize, maximize, close, show, title).
 - Settings, recent files and the restored session live in the web view's `localStorage` for now.
+- Rust process tests require Python 3.10 or newer; discovery failures fail the suite instead of skipping coverage.
 - Learner code is never evaluated in the app process. It runs as a normal child process with the
   learner's own permissions, like running `python script.py` in a terminal. It is **not sandboxed**.
 - File commands read/write paths chosen in the native dialogs (plus rename and folder listing for the Files view). Reads are limited to 5 MB.
+- Saves use an exclusively created, unique sibling file before replacing the destination. Existing file permissions are retained.
 
 ## Performance notes
 

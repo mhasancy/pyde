@@ -27,7 +27,7 @@ use tauri::ipc::Channel;
 
 use crate::process::{
     attach_to_parent_job, die_with_parent, hide_console, kill_tree, new_process_group,
-    process_alive,
+    process_alive, spawn_child,
 };
 use crate::python::{PythonCache, PythonInfo};
 use crate::utf8::Utf8Decoder;
@@ -89,9 +89,7 @@ pub enum RunEvent {
         text: String,
     },
     /// One debugger stop (or a debugger problem): a JSON payload from the runner.
-    Debug {
-        data: serde_json::Value,
-    },
+    Debug(serde_json::Value),
     Exited {
         code: Option<i32>,
         stopped: bool,
@@ -146,6 +144,14 @@ const DEBUG_PORT_PREFIX: &str = "@PYDE_DEBUG ";
 struct Warm {
     executable: String,
     child: Child,
+}
+
+fn discard_warm(mut warm: Warm) {
+    let _ = warm.child.kill();
+    // Killing alone leaves a zombie on Unix; reap without blocking the UI.
+    thread::spawn(move || {
+        let _ = warm.child.wait();
+    });
 }
 
 struct ActiveRun {
@@ -326,8 +332,8 @@ impl Runs {
             run.stopped.store(true, Ordering::SeqCst);
             let _ = kill_tree(run.pid);
         }
-        if let Some(mut warm) = self.warm_slot().take() {
-            let _ = warm.child.kill();
+        if let Some(warm) = self.warm_slot().take() {
+            discard_warm(warm);
         }
     }
 
@@ -343,24 +349,25 @@ impl Runs {
                     {
                         return;
                     }
-                    let _ = warm.child.kill();
-                    *slot = None;
+                    if let Some(warm) = slot.take() {
+                        discard_warm(warm);
+                    }
                 }
             }
             let child = runner_script().and_then(|runner| {
                 spawn_python(
                     &python.executable,
                     &[runner.into_os_string(), "--wait".into()],
-                    &base_dir(),
+                    &base_dir()?,
                 )
             });
             if let Ok(child) = child {
                 let mut slot = runs.warm_slot();
-                if let Some(mut old) = slot.replace(Warm {
+                if let Some(old) = slot.replace(Warm {
                     executable: python.executable,
                     child,
                 }) {
-                    let _ = old.child.kill(); // two prewarms raced; keep one
+                    discard_warm(old); // two prewarms raced; keep one
                 }
             }
         });
@@ -374,17 +381,20 @@ impl Runs {
             warm.executable == python.executable && matches!(warm.child.try_wait(), Ok(None));
         let argv: Option<Vec<&str>> = args.iter().map(|arg| arg.to_str()).collect();
         let (true, Some(argv), Some(cwd)) = (usable, argv, cwd.to_str()) else {
-            let _ = warm.child.kill();
+            discard_warm(warm);
             return None;
         };
         let request = serde_json::json!({ "cwd": cwd, "argv": argv }).to_string() + "\n";
-        let stdin = warm.child.stdin.as_mut()?;
+        let Some(stdin) = warm.child.stdin.as_mut() else {
+            discard_warm(warm);
+            return None;
+        };
         if stdin
             .write_all(request.as_bytes())
             .and_then(|()| stdin.flush())
             .is_err()
         {
-            let _ = warm.child.kill();
+            discard_warm(warm);
             return None;
         }
         Some(warm.child)
@@ -476,7 +486,7 @@ fn spawn_python(executable: &str, extra: &[OsString], cwd: &Path) -> io::Result<
     hide_console(&mut command);
     new_process_group(&mut command);
     die_with_parent(&mut command);
-    let child = command.spawn()?;
+    let child = spawn_child(command)?;
     attach_to_parent_job(child.id());
     Ok(child)
 }
@@ -489,7 +499,7 @@ pub fn python_tool(
 ) -> Result<serde_json::Value, String> {
     static NEXT_TOOL: AtomicU32 = AtomicU32::new(1);
     let runner = runner_script().map_err(|e| e.to_string())?;
-    let path = base_dir().join(format!(
+    let path = base_dir().map_err(|e| e.to_string())?.join(format!(
         "tool-{}.json",
         NEXT_TOOL.fetch_add(1, Ordering::Relaxed)
     ));
@@ -607,7 +617,7 @@ fn spawn_debug_client(runs: &Runs, id: RunId, sink: &Sink, port: u16) {
                     Ok(0) | Err(_) => break,
                     Ok(_) => {
                         if let Ok(value) = serde_json::from_str::<serde_json::Value>(line.trim()) {
-                            sink(RunEvent::Debug { data: value });
+                            sink(RunEvent::Debug(value));
                         }
                     }
                 }
@@ -615,12 +625,10 @@ fn spawn_debug_client(runs: &Runs, id: RunId, sink: &Sink, port: u16) {
             runs.drop_debug_writer(&id);
         }
         Err(error) => {
-            sink(RunEvent::Debug {
-                data: serde_json::json!({
-                    "kind": "error",
-                    "message": format!("The debugger could not connect ({error}); the program runs without pause points.")
-                }),
-            });
+            sink(RunEvent::Debug(serde_json::json!({
+                "kind": "error",
+                "message": format!("The debugger could not connect ({error}); the program runs without pause points.")
+            })));
         }
     });
 }
@@ -630,13 +638,18 @@ fn forward(rx: mpsc::Receiver<(Stream, String)>, sink: Sink) {
     let mut pending: Option<(Stream, String)> = None;
     let mut sent = 0usize;
     let mut limited = false;
+    let mut deadline = Instant::now() + FLUSH_INTERVAL;
     let flush = |pending: &mut Option<(Stream, String)>| {
         if let Some((stream, text)) = pending.take() {
             sink(RunEvent::Output { stream, text });
         }
     };
     loop {
-        match rx.recv_timeout(FLUSH_INTERVAL) {
+        if Instant::now() >= deadline {
+            flush(&mut pending);
+            deadline = Instant::now() + FLUSH_INTERVAL;
+        }
+        match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
             Ok((stream, text)) => {
                 if limited {
                     continue; // keep draining so the program never blocks on a full pipe
@@ -673,12 +686,26 @@ fn forward(rx: mpsc::Receiver<(Stream, String)>, sink: Sink) {
 }
 
 /// Base temp directory for this app instance.
-fn base_dir() -> PathBuf {
-    std::env::temp_dir().join(format!(
-        "pyde-{}-{}",
-        env!("CARGO_PKG_VERSION"),
-        std::process::id()
-    ))
+static INSTANCE_DIR: Mutex<Option<tempfile::TempDir>> = Mutex::new(None);
+
+fn base_dir() -> io::Result<PathBuf> {
+    let mut slot = INSTANCE_DIR.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(dir) = slot.as_ref().filter(|dir| dir.path().is_dir()) {
+        return Ok(dir.path().to_path_buf());
+    }
+    let prefix = format!("pyde-{}-", env!("CARGO_PKG_VERSION"));
+    let suffix = format!("-{}", std::process::id());
+    let mut builder = tempfile::Builder::new();
+    builder.prefix(&prefix).suffix(&suffix);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        builder.permissions(fs::Permissions::from_mode(0o700));
+    }
+    let dir = builder.tempdir()?;
+    let path = dir.path().to_path_buf();
+    *slot = Some(dir);
+    Ok(path)
 }
 
 /// Write the embedded runner script once per app instance and return its path.
@@ -690,8 +717,7 @@ fn runner_script() -> io::Result<PathBuf> {
     {
         return Ok(path.clone());
     }
-    let dir = base_dir();
-    fs::create_dir_all(&dir)?;
+    let dir = base_dir()?;
     let path = dir.join("pyde_runner.py");
     fs::write(&path, RUNNER_SOURCE)?;
     *cached = Some(path.clone());
@@ -700,7 +726,10 @@ fn runner_script() -> io::Result<PathBuf> {
 
 /// Remove this instance's temp files. Called when the app exits.
 pub fn cleanup() {
-    let _ = fs::remove_dir_all(base_dir());
+    INSTANCE_DIR
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
 }
 
 /// A folder whose pid died gets removed whenever this instance spots it. One
@@ -768,8 +797,8 @@ pub fn prepare(
             "This code is larger than 5 MB, which is too big to run in PyDE.",
         ));
     }
-    let run_dir = base_dir().join(format!("run-{id}"));
-    fs::create_dir_all(&run_dir)?;
+    let run_dir = base_dir()?.join(format!("run-{id}"));
+    fs::create_dir(&run_dir)?;
     let args = request
         .args
         .as_ref()
@@ -857,18 +886,31 @@ pub async fn python_tool_request(
 }
 
 #[tauri::command]
-pub fn send_input(runs: tauri::State<'_, Runs>, run_id: RunId, text: String) -> Result<(), String> {
-    runs.send_input(run_id, &text)
+pub async fn send_input(
+    runs: tauri::State<'_, Runs>,
+    run_id: RunId,
+    text: String,
+) -> Result<(), String> {
+    let runs = runs.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || runs.send_input(run_id, &text))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-pub fn close_input(runs: tauri::State<'_, Runs>, run_id: RunId) -> Result<(), String> {
-    runs.close_input(run_id)
+pub async fn close_input(runs: tauri::State<'_, Runs>, run_id: RunId) -> Result<(), String> {
+    let runs = runs.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || runs.close_input(run_id))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-pub fn stop_program(runs: tauri::State<'_, Runs>, run_id: RunId) -> Result<(), String> {
-    runs.stop(run_id)
+pub async fn stop_program(runs: tauri::State<'_, Runs>, run_id: RunId) -> Result<(), String> {
+    let runs = runs.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || runs.stop(run_id))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[derive(Deserialize)]
@@ -892,7 +934,74 @@ pub fn debug_command(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn serializes_debug_payload_for_the_frontend() {
+        let data = serde_json::json!({
+            "kind": "paused", "line": 1, "frames": [], "locals": [], "values": []
+        });
+        assert_eq!(
+            serde_json::to_value(RunEvent::Debug(data.clone())).unwrap(),
+            serde_json::json!({ "event": "debug", "data": data })
+        );
+    }
     use crate::python::find_python;
+
+    #[test]
+    fn python_survives_its_callers_thread() {
+        let python = find_python(None).expect("Python 3.10+ is required for runner tests");
+        let mut child = thread::spawn(move || {
+            spawn_python(
+                &python.executable,
+                &["-c".into(), "import time; time.sleep(0.2)".into()],
+                &base_dir().unwrap(),
+            )
+            .unwrap()
+        })
+        .join()
+        .unwrap();
+        assert!(
+            child.wait().unwrap().success(),
+            "Python died with its spawning thread"
+        );
+    }
+
+    #[test]
+    fn discarded_warm_process_is_reaped() {
+        let python = find_python(None).expect("Python 3.10+ is required for runner tests");
+        let child = spawn_python(
+            &python.executable,
+            &["-c".into(), "import time; time.sleep(30)".into()],
+            &base_dir().unwrap(),
+        )
+        .unwrap();
+        let pid = child.id();
+        discard_warm(Warm {
+            executable: python.executable,
+            child,
+        });
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while process_alive(pid) && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(!process_alive(pid), "discarded warm process was not reaped");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn instance_directory_is_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = base_dir().unwrap();
+        assert_eq!(
+            fs::metadata(&dir).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        assert_eq!(base_dir().unwrap(), dir);
+        assert_ne!(
+            dir.file_name().unwrap(),
+            format!("pyde-{}-{}", env!("CARGO_PKG_VERSION"), std::process::id()).as_str()
+        );
+    }
 
     struct Recorder {
         events: mpsc::Receiver<RunEvent>,
@@ -922,20 +1031,14 @@ mod tests {
         }
     }
 
-    /// Start `code` as an unsaved document. Returns `None` when no Python is installed.
+    /// Start `code` as an unsaved document; process tests require Python.
     fn start(code: &str) -> Option<(Runs, RunId, Recorder)> {
         start_with_args(code, &[])
     }
 
     /// Start a run in one of the Run menu's debug/trace modes.
     fn start_debug(code: &str, mode: &str) -> Option<(Runs, RunId, Recorder)> {
-        let python = match find_python(None) {
-            Ok(python) => python,
-            Err(_) => {
-                eprintln!("skipping: no Python 3.10+ on PATH");
-                return None;
-            }
-        };
+        let python = find_python(None).expect("Python 3.10+ is required for debugger tests");
         let runs = Runs::default();
         let id = runs.allocate_id();
         let request = RunRequest {
@@ -977,7 +1080,7 @@ mod tests {
                     stream: Stream::Stderr,
                     text,
                 } => stderr.push_str(&text),
-                RunEvent::Debug { data } => {
+                RunEvent::Debug(data) => {
                     if let Some(&command) = commands.get(next) {
                         next += 1;
                         let line = data["line"].as_u64().expect("pause has a line");
@@ -995,13 +1098,7 @@ mod tests {
     }
 
     fn start_with_args(code: &str, args: &[&str]) -> Option<(Runs, RunId, Recorder)> {
-        let python = match find_python(None) {
-            Ok(python) => python,
-            Err(_) => {
-                eprintln!("skipping: no Python 3.10+ on PATH");
-                return None;
-            }
-        };
+        let python = find_python(None).expect("Python 3.10+ is required for runner tests");
         let runs = Runs::default();
         let id = runs.allocate_id();
         let request = RunRequest {
@@ -1104,9 +1201,7 @@ mod tests {
 
     #[test]
     fn a_prewarmed_runner_runs_the_next_program() {
-        let Ok(python) = find_python(None) else {
-            return;
-        };
+        let python = find_python(None).expect("Python 3.10+ is required for runner tests");
         let runs = Runs::default();
         runs.prewarm(python.clone());
         for _ in 0..200 {
@@ -1116,7 +1211,7 @@ mod tests {
             thread::sleep(Duration::from_millis(20));
         }
         assert!(runs.warm_slot().is_some(), "no warm runner was started");
-        let dir = base_dir().join("warm-test");
+        let dir = base_dir().unwrap().join("warm-test");
         fs::create_dir_all(&dir).unwrap();
         let script = dir.join("hi.py");
         fs::write(
@@ -1144,9 +1239,7 @@ mod tests {
 
     #[test]
     fn shell_mode_keeps_a_prompt_on_the_programs_names() {
-        let Ok(python) = find_python(None) else {
-            return;
-        };
+        let python = find_python(None).expect("Python 3.10+ is required for runner tests");
         let runs = Runs::default();
         let id = runs.allocate_id();
         let request = RunRequest {
@@ -1169,9 +1262,7 @@ mod tests {
 
     #[test]
     fn the_editor_tool_finds_undefined_names() {
-        let Ok(python) = find_python(None) else {
-            return;
-        };
+        let python = find_python(None).expect("Python 3.10+ is required for runner tests");
         let answer = python_tool(
             &python,
             &serde_json::json!({ "kind": "lint", "code": "print(nme)\n" }),
@@ -1229,8 +1320,50 @@ mod tests {
     }
 
     #[test]
+    fn continuous_small_output_is_flushed_before_the_stream_ends() {
+        let (tx, rx) = mpsc::channel();
+        let (events, received) = mpsc::channel();
+        let sink: Sink = Arc::new(move |event| {
+            let _ = events.send(event);
+        });
+        let forwarder = thread::spawn(move || forward(rx, sink));
+        let producing = Arc::new(AtomicBool::new(true));
+        let keep_producing = producing.clone();
+        let producer = thread::spawn(move || {
+            while keep_producing.load(Ordering::Relaxed) {
+                if tx.send((Stream::Stdout, ".".into())).is_err() {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(1));
+            }
+        });
+        let event = received.recv_timeout(Duration::from_millis(500));
+        producing.store(false, Ordering::Relaxed);
+        producer.join().unwrap();
+        forwarder.join().unwrap();
+        assert!(
+            matches!(event, Ok(RunEvent::Output { .. })),
+            "output waited for the stream to end"
+        );
+    }
+
+    #[test]
+    fn stop_unblocks_a_large_input_write_when_python_is_not_reading() {
+        let Some((runs, id, recorder)) = start("while True:\n    pass\n") else {
+            return;
+        };
+        let input_runs = runs.clone();
+        let writer = thread::spawn(move || input_runs.send_input(id, &"x".repeat(2 * 1024 * 1024)));
+        thread::sleep(Duration::from_millis(100));
+        runs.stop(id).unwrap();
+        assert!(writer.join().unwrap().is_err());
+        recorder.wait_for_exit();
+        runs.stop_all();
+    }
+
+    #[test]
     fn saved_files_run_in_their_own_folder() {
-        let dir = base_dir().join("saved-file-test");
+        let dir = base_dir().unwrap().join("saved-file-test");
         fs::create_dir_all(&dir).unwrap();
         let script = dir.join("hello.py");
         fs::write(&script, "print('saved')\n").unwrap();
@@ -1255,7 +1388,7 @@ mod tests {
         let error = prepare(id, &request, None).unwrap_err();
         assert!(error.to_string().contains("5 MB"));
         assert!(
-            !base_dir().join(format!("run-{id}")).exists(),
+            !base_dir().unwrap().join(format!("run-{id}")).exists(),
             "nothing should be written for refused code"
         );
     }
