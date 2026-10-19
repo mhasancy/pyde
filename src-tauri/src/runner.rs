@@ -630,13 +630,18 @@ fn forward(rx: mpsc::Receiver<(Stream, String)>, sink: Sink) {
     let mut pending: Option<(Stream, String)> = None;
     let mut sent = 0usize;
     let mut limited = false;
+    let mut deadline = Instant::now() + FLUSH_INTERVAL;
     let flush = |pending: &mut Option<(Stream, String)>| {
         if let Some((stream, text)) = pending.take() {
             sink(RunEvent::Output { stream, text });
         }
     };
     loop {
-        match rx.recv_timeout(FLUSH_INTERVAL) {
+        if Instant::now() >= deadline {
+            flush(&mut pending);
+            deadline = Instant::now() + FLUSH_INTERVAL;
+        }
+        match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
             Ok((stream, text)) => {
                 if limited {
                     continue; // keep draining so the program never blocks on a full pipe
@@ -857,18 +862,31 @@ pub async fn python_tool_request(
 }
 
 #[tauri::command]
-pub fn send_input(runs: tauri::State<'_, Runs>, run_id: RunId, text: String) -> Result<(), String> {
-    runs.send_input(run_id, &text)
+pub async fn send_input(
+    runs: tauri::State<'_, Runs>,
+    run_id: RunId,
+    text: String,
+) -> Result<(), String> {
+    let runs = runs.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || runs.send_input(run_id, &text))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-pub fn close_input(runs: tauri::State<'_, Runs>, run_id: RunId) -> Result<(), String> {
-    runs.close_input(run_id)
+pub async fn close_input(runs: tauri::State<'_, Runs>, run_id: RunId) -> Result<(), String> {
+    let runs = runs.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || runs.close_input(run_id))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-pub fn stop_program(runs: tauri::State<'_, Runs>, run_id: RunId) -> Result<(), String> {
-    runs.stop(run_id)
+pub async fn stop_program(runs: tauri::State<'_, Runs>, run_id: RunId) -> Result<(), String> {
+    let runs = runs.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || runs.stop(run_id))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[derive(Deserialize)]
@@ -1226,6 +1244,48 @@ mod tests {
         }
         assert!(saw_limit);
         let _ = runs.stop(id);
+    }
+
+    #[test]
+    fn continuous_small_output_is_flushed_before_the_stream_ends() {
+        let (tx, rx) = mpsc::channel();
+        let (events, received) = mpsc::channel();
+        let sink: Sink = Arc::new(move |event| {
+            let _ = events.send(event);
+        });
+        let forwarder = thread::spawn(move || forward(rx, sink));
+        let producing = Arc::new(AtomicBool::new(true));
+        let keep_producing = producing.clone();
+        let producer = thread::spawn(move || {
+            while keep_producing.load(Ordering::Relaxed) {
+                if tx.send((Stream::Stdout, ".".into())).is_err() {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(1));
+            }
+        });
+        let event = received.recv_timeout(Duration::from_millis(500));
+        producing.store(false, Ordering::Relaxed);
+        producer.join().unwrap();
+        forwarder.join().unwrap();
+        assert!(
+            matches!(event, Ok(RunEvent::Output { .. })),
+            "output waited for the stream to end"
+        );
+    }
+
+    #[test]
+    fn stop_unblocks_a_large_input_write_when_python_is_not_reading() {
+        let Some((runs, id, recorder)) = start("while True:\n    pass\n") else {
+            return;
+        };
+        let input_runs = runs.clone();
+        let writer = thread::spawn(move || input_runs.send_input(id, &"x".repeat(2 * 1024 * 1024)));
+        thread::sleep(Duration::from_millis(100));
+        runs.stop(id).unwrap();
+        assert!(writer.join().unwrap().is_err());
+        recorder.wait_for_exit();
+        runs.stop_all();
     }
 
     #[test]
