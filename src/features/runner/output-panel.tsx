@@ -70,7 +70,7 @@ export function OutputPanel({
   };
 
   return (
-    <section aria-label="Program output" className="flex h-full min-h-0 flex-col bg-card">
+    <section aria-label="Program output" className="flex h-full min-h-0 flex-col bg-background">
       <div
         ref={scroller}
         onScroll={(event) => {

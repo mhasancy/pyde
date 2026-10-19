@@ -20,7 +20,7 @@ export function ViewsDock({
 }) {
   const openDefs = VIEW_DEFS.filter((def) => open.includes(def.id));
   return (
-    <aside aria-label="Views" className="flex h-full min-h-0 items-stretch bg-sidebar">
+    <aside aria-label="Views" className="app-chrome flex h-full min-h-0 items-stretch">
       <Toolbar.Root
         orientation="vertical"
         loop
@@ -36,8 +36,8 @@ export function ViewsDock({
             aria-pressed={def.id === active}
             onClick={() => onActivate(def.id)}
             className={cn(
-              "flex size-8 items-center justify-center rounded-md hover:bg-accent",
-              def.id === active && "bg-accent text-primary",
+              "flex size-8 items-center justify-center rounded-full outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
+              def.id === active && "bg-control text-primary shadow-(--shadow-control)",
             )}
           >
             <def.icon className="size-4" aria-hidden="true" />

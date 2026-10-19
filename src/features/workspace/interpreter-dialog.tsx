@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { backend } from "@/lib/backend";
+import { IS_MAC } from "@/lib/platform";
 
 /** Pick which Python interpreter runs the programs (Run menu > Configure interpreter…). */
 export function InterpreterDialog({
@@ -47,7 +48,7 @@ export function InterpreterDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Interpreter configuration</DialogTitle>
+          <DialogTitle>Choose Python</DialogTitle>
           <DialogDescription>
             Which Python runs the programs? Leave the box empty to let PyDE find a Python
             automatically.
@@ -55,13 +56,13 @@ export function InterpreterDialog({
         </DialogHeader>
 
         <label className="text-sm" htmlFor="python-path">
-          Path to python.exe
+          Path to Python
         </label>
         <Input
           id="python-path"
           value={path}
           onChange={(event) => setPath(event.target.value)}
-          placeholder="C:\Users\you\AppData\Local\Programs\Python\Python312\python.exe"
+          placeholder={IS_MAC ? "/usr/bin/python3" : "Full path to Python"}
           spellCheck={false}
         />
         {check && (

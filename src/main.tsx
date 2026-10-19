@@ -17,9 +17,10 @@ import App from "./App";
 import { SettingsWindow } from "@/features/workspace/settings-window";
 import "./index.css";
 
-// Apply the saved Catppuccin theme before the first paint.
+// Apply the saved appearance before the first paint.
 applyTheme(resolveTheme(loadThemeChoice(), systemPrefersDark()));
 document.documentElement.dataset.platform = IS_MAC ? "macos" : "other";
+document.documentElement.dataset.backend = backend.kind;
 document.documentElement.style.fontSize = `${(loadSettings().uiScale / 100) * 16}px`;
 
 createRoot(document.getElementById("root")!).render(

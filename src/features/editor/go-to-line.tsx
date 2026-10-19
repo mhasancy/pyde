@@ -40,8 +40,8 @@ export function GoToLineDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xs">
-        <DialogHeader>
+      <DialogContent presentation="sheet" showCloseButton={false} className="sm:max-w-xs">
+        <DialogHeader className="pr-0">
           <DialogTitle>Go to line</DialogTitle>
           <DialogDescription>Which line should the caret jump to?</DialogDescription>
         </DialogHeader>
@@ -57,7 +57,7 @@ export function GoToLineDialog({
           autoFocus
         />
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button onClick={go} disabled={!line}>

@@ -30,7 +30,7 @@ function Light({
     >
       <span
         data-light
-        className={`flex size-3.5 items-center justify-center rounded-full ring-1 ring-foreground/15 ring-inset ${disabled ? "bg-ctp-surface1" : className}`}
+        className={`flex size-3 items-center justify-center rounded-full ring-1 ring-foreground/15 ring-inset ${disabled ? "bg-ctp-surface1" : className}`}
       >
         <span
           aria-hidden="true"

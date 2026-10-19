@@ -10,6 +10,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { APP } from "@/config/about";
 import { backend } from "@/lib/backend";
+import { shortcutLabel } from "@/lib/platform";
 
 // GitHub's issue form takes title and body in the URL; the learner pastes
 // screenshots there, because attachments can't be pre-filled.
@@ -42,7 +43,7 @@ export function BugReportDialog({
           <DialogTitle>Report a problem</DialogTitle>
           <DialogDescription>
             Type what went wrong. On the page that opens, click in the box and press{" "}
-            <kbd>Ctrl+V</kbd> to paste a screenshot, then press Submit.
+            <kbd>{shortcutLabel("CmdOrCtrl+V")}</kbd> to paste a screenshot, then press Submit.
           </DialogDescription>
         </DialogHeader>
 
