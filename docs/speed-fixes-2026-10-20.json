@@ -1,0 +1,890 @@
+{
+  "date": "2026-10-20",
+  "timezone": "Asia/Dhaka",
+  "sourceBase": "d352497",
+  "fixBranch": "agents/speed-review-fixes",
+  "machine": {
+    "cpu": "Intel Core i5-12400",
+    "os": "Windows 11 Pro 10.0.26300 x64",
+    "visibleMemoryGiB": 31.7
+  },
+  "versions": {
+    "PyDE": "0.1.0 release",
+    "Thonny": "5.0.0",
+    "Python": "3.14.6, same base interpreter"
+  },
+  "method": "Same saved programs and isolated profiles as the baseline. One warmup per app excluded, 20 measured Runs per app, balanced order. Request-to-program timestamp includes key delivery/automation and initial imports, excludes painted output. Three process-family samples per idle and stress workload, one second apart. Stress ran only in PyDE; Thonny is the idle timing/memory comparator.",
+  "budgetsPrivateMiB": {
+    "idleMedian": 256,
+    "outputStressRecovery": 384
+  },
+  "firstFixBeforeLineCap": {
+    "releaseExecutableSha256": "a434f500182789d93a21c44cedebac0aaee47136493fa95f826e11bb26503675",
+    "timingSummary": [
+      {
+        "app": "PyDE",
+        "n": 20,
+        "medianMs": 118.180352,
+        "p95Ms": 130.665728,
+        "minimumMs": 75.762688,
+        "maximumMs": 133.11104
+      },
+      {
+        "app": "Thonny",
+        "n": 20,
+        "medianMs": 250.121088,
+        "p95Ms": 281.248,
+        "minimumMs": 206.957312,
+        "maximumMs": 294.639872
+      }
+    ],
+    "timingSamples": [
+      {
+        "app": "PyDE",
+        "ms": 131.44192,
+        "warmup": true
+      },
+      {
+        "app": "Thonny",
+        "ms": 230.337536,
+        "warmup": true
+      },
+      {
+        "app": "PyDE",
+        "ms": 119.279104,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 271.54304,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 211.209984,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 127.943424,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 75.762688,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 252.481792,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 238.622976,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 129.644032,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 76.56064,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 294.639872,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 206.957312,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 133.11104,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 112.014848,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 261.030912,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 217.990144,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 126.925568,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 80.789248,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 256.016128,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 213.17248,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 119.688704,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 81.547008,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 262.298624,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 228.524544,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 117.0816,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 82.935552,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 252.546048,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 281.248,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 130.184448,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 76.42112,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 270.703104,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 217.119744,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 130.665728,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 82.9312,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 261.52704,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 226.320128,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 122.296064,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 94.808576,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 247.760384,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 215.139072,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 122.273792,
+        "warmup": false
+      }
+    ],
+    "idleMemorySamples": [
+      {
+        "app": "pyde",
+        "sample": 1,
+        "processCount": 9,
+        "privateMiB": 226.89,
+        "workingSetMiB": 500.96
+      },
+      {
+        "app": "thonny",
+        "sample": 1,
+        "processCount": 4,
+        "privateMiB": 69.91,
+        "workingSetMiB": 114.5
+      },
+      {
+        "app": "pyde",
+        "sample": 2,
+        "processCount": 9,
+        "privateMiB": 227.39,
+        "workingSetMiB": 501.82
+      },
+      {
+        "app": "thonny",
+        "sample": 2,
+        "processCount": 4,
+        "privateMiB": 69.88,
+        "workingSetMiB": 114.49
+      },
+      {
+        "app": "pyde",
+        "sample": 3,
+        "processCount": 9,
+        "privateMiB": 226.25,
+        "workingSetMiB": 500.76
+      },
+      {
+        "app": "thonny",
+        "sample": 3,
+        "processCount": 4,
+        "privateMiB": 69.88,
+        "workingSetMiB": 114.49
+      }
+    ],
+    "stressRecoverySamples": [
+      {
+        "app": "pyde",
+        "sample": 1,
+        "workload": "after output limit and Stop",
+        "processCount": 9,
+        "privateMiB": 518.7,
+        "workingSetMiB": 788.61
+      },
+      {
+        "app": "pyde",
+        "sample": 2,
+        "workload": "after output limit and Stop",
+        "processCount": 9,
+        "privateMiB": 531.19,
+        "workingSetMiB": 799.49
+      },
+      {
+        "app": "pyde",
+        "sample": 3,
+        "workload": "after output limit and Stop",
+        "processCount": 9,
+        "privateMiB": 560.57,
+        "workingSetMiB": 824.47
+      }
+    ],
+    "pydeIdleProcessProfile": [
+      {
+        "pid": 31980,
+        "name": "pyde-after",
+        "role": "pyde-after",
+        "privateBytes": 6881280,
+        "workingSetBytes": 42037248
+      },
+      {
+        "pid": 24496,
+        "name": "msedgewebview2",
+        "role": "browser",
+        "privateBytes": 36171776,
+        "workingSetBytes": 126230528
+      },
+      {
+        "pid": 32260,
+        "name": "msedgewebview2",
+        "role": "crashpad-handler",
+        "privateBytes": 3145728,
+        "workingSetBytes": 16809984
+      },
+      {
+        "pid": 17332,
+        "name": "msedgewebview2",
+        "role": "gpu-process",
+        "privateBytes": 86294528,
+        "workingSetBytes": 117501952
+      },
+      {
+        "pid": 31140,
+        "name": "msedgewebview2",
+        "role": "utility",
+        "privateBytes": 12251136,
+        "workingSetBytes": 43147264
+      },
+      {
+        "pid": 31732,
+        "name": "msedgewebview2",
+        "role": "utility",
+        "privateBytes": 7688192,
+        "workingSetBytes": 23986176
+      },
+      {
+        "pid": 20812,
+        "name": "msedgewebview2",
+        "role": "renderer",
+        "privateBytes": 69955584,
+        "workingSetBytes": 127021056
+      },
+      {
+        "pid": 19464,
+        "name": "python",
+        "role": "python",
+        "privateBytes": 14315520,
+        "workingSetBytes": 20582400
+      },
+      {
+        "pid": 31412,
+        "name": "conhost",
+        "role": "conhost",
+        "privateBytes": 1212416,
+        "workingSetBytes": 7979008
+      }
+    ],
+    "pydeStressProcessProfile": [
+      {
+        "pid": 31980,
+        "name": "pyde-after",
+        "privateBytes": 7651328,
+        "workingSetBytes": 42524672
+      },
+      {
+        "pid": 24496,
+        "name": "msedgewebview2",
+        "privateBytes": 221790208,
+        "workingSetBytes": 309559296
+      },
+      {
+        "pid": 32260,
+        "name": "msedgewebview2",
+        "privateBytes": 2961408,
+        "workingSetBytes": 16711680
+      },
+      {
+        "pid": 17332,
+        "name": "msedgewebview2",
+        "privateBytes": 88178688,
+        "workingSetBytes": 119648256
+      },
+      {
+        "pid": 31140,
+        "name": "msedgewebview2",
+        "privateBytes": 12300288,
+        "workingSetBytes": 43384832
+      },
+      {
+        "pid": 31732,
+        "name": "msedgewebview2",
+        "privateBytes": 7692288,
+        "workingSetBytes": 23994368
+      },
+      {
+        "pid": 20812,
+        "name": "msedgewebview2",
+        "privateBytes": 231702528,
+        "workingSetBytes": 280100864
+      },
+      {
+        "pid": 32564,
+        "name": "python",
+        "privateBytes": 14299136,
+        "workingSetBytes": 20615168
+      },
+      {
+        "pid": 32200,
+        "name": "conhost",
+        "privateBytes": 1224704,
+        "workingSetBytes": 7979008
+      }
+    ]
+  },
+  "finalFixWithLineCap": {
+    "releaseExecutableSha256": "7c82cee198097deda74aaf230a1f2238f35a7272ad1f4dd4b0778585c3875fba",
+    "timingSummary": [
+      {
+        "app": "PyDE",
+        "n": 20,
+        "medianMs": 111.56992,
+        "p95Ms": 138.614272,
+        "minimumMs": 74.389504,
+        "maximumMs": 139.698688
+      },
+      {
+        "app": "Thonny",
+        "n": 20,
+        "medianMs": 240.517376,
+        "p95Ms": 273.565952,
+        "minimumMs": 206.779392,
+        "maximumMs": 286.97728
+      }
+    ],
+    "timingSamples": [
+      {
+        "app": "PyDE",
+        "ms": 148.34816,
+        "warmup": true
+      },
+      {
+        "app": "Thonny",
+        "ms": 338.478848,
+        "warmup": true
+      },
+      {
+        "app": "PyDE",
+        "ms": 106.216448,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 273.565952,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 223.749888,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 139.698688,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 76.301824,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 266.214144,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 218.193664,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 129.554176,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 101.447936,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 249.9136,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 238.624,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 138.614272,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 87.278848,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 242.410752,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 221.957888,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 116.923392,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 74.389504,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 257.134848,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 218.486016,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 127.829504,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 79.239424,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 286.97728,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 210.055168,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 123.539456,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 95.760128,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 255.682304,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 206.779392,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 129.238528,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 76.554752,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 246.159104,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 223.261696,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 133.309696,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 85.829632,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 245.805824,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 233.048576,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 136.786176,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 78.853376,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 263.427072,
+        "warmup": false
+      },
+      {
+        "app": "Thonny",
+        "ms": 212.271872,
+        "warmup": false
+      },
+      {
+        "app": "PyDE",
+        "ms": 126.170112,
+        "warmup": false
+      }
+    ],
+    "idleMemorySamples": [
+      {
+        "app": "pyde",
+        "sample": 1,
+        "workload": "idle after warm Run trials",
+        "processCount": 9,
+        "privateMiB": 212.45,
+        "workingSetMiB": 485.76
+      },
+      {
+        "app": "thonny",
+        "sample": 1,
+        "workload": "idle after warm Run trials",
+        "processCount": 4,
+        "privateMiB": 70.02,
+        "workingSetMiB": 113.27
+      },
+      {
+        "app": "pyde",
+        "sample": 2,
+        "workload": "idle after warm Run trials",
+        "processCount": 9,
+        "privateMiB": 212.45,
+        "workingSetMiB": 485.76
+      },
+      {
+        "app": "thonny",
+        "sample": 2,
+        "workload": "idle after warm Run trials",
+        "processCount": 4,
+        "privateMiB": 70.02,
+        "workingSetMiB": 113.27
+      },
+      {
+        "app": "pyde",
+        "sample": 3,
+        "workload": "idle after warm Run trials",
+        "processCount": 9,
+        "privateMiB": 212.42,
+        "workingSetMiB": 485.72
+      },
+      {
+        "app": "thonny",
+        "sample": 3,
+        "workload": "idle after warm Run trials",
+        "processCount": 4,
+        "privateMiB": 70.02,
+        "workingSetMiB": 113.27
+      }
+    ],
+    "stressRecoverySamples": [
+      {
+        "app": "pyde",
+        "sample": 1,
+        "workload": "after output limit and Stop",
+        "processCount": 9,
+        "privateMiB": 249.19,
+        "workingSetMiB": 520.04
+      },
+      {
+        "app": "pyde",
+        "sample": 2,
+        "workload": "after output limit and Stop",
+        "processCount": 9,
+        "privateMiB": 248.91,
+        "workingSetMiB": 519.81
+      },
+      {
+        "app": "pyde",
+        "sample": 3,
+        "workload": "after output limit and Stop",
+        "processCount": 9,
+        "privateMiB": 248.91,
+        "workingSetMiB": 519.79
+      }
+    ],
+    "pydeIdleProcessProfile": [
+      {
+        "pid": 23404,
+        "name": "pyde-final",
+        "role": "pyde-final",
+        "privateBytes": 6148096,
+        "workingSetBytes": 39514112
+      },
+      {
+        "pid": 33124,
+        "name": "msedgewebview2",
+        "role": "browser",
+        "privateBytes": 35868672,
+        "workingSetBytes": 125931520
+      },
+      {
+        "pid": 31280,
+        "name": "msedgewebview2",
+        "role": "crashpad-handler",
+        "privateBytes": 3080192,
+        "workingSetBytes": 16760832
+      },
+      {
+        "pid": 14832,
+        "name": "msedgewebview2",
+        "role": "gpu-process",
+        "privateBytes": 75173888,
+        "workingSetBytes": 106606592
+      },
+      {
+        "pid": 1340,
+        "name": "msedgewebview2",
+        "role": "utility",
+        "privateBytes": 11939840,
+        "workingSetBytes": 42983424
+      },
+      {
+        "pid": 31456,
+        "name": "msedgewebview2",
+        "role": "utility",
+        "privateBytes": 7720960,
+        "workingSetBytes": 24018944
+      },
+      {
+        "pid": 7640,
+        "name": "msedgewebview2",
+        "role": "renderer",
+        "privateBytes": 67682304,
+        "workingSetBytes": 125300736
+      },
+      {
+        "pid": 32740,
+        "name": "python",
+        "role": "python",
+        "privateBytes": 13934592,
+        "workingSetBytes": 20258816
+      },
+      {
+        "pid": 7924,
+        "name": "conhost",
+        "role": "conhost",
+        "privateBytes": 1220608,
+        "workingSetBytes": 7983104
+      }
+    ],
+    "pydeStressProcessProfile": [
+      {
+        "pid": 23404,
+        "name": "pyde-final",
+        "role": "pyde-final",
+        "privateBytes": 7524352,
+        "workingSetBytes": 40275968
+      },
+      {
+        "pid": 33124,
+        "name": "msedgewebview2",
+        "role": "browser",
+        "privateBytes": 48644096,
+        "workingSetBytes": 138653696
+      },
+      {
+        "pid": 31280,
+        "name": "msedgewebview2",
+        "role": "crashpad-handler",
+        "privateBytes": 2965504,
+        "workingSetBytes": 16699392
+      },
+      {
+        "pid": 14832,
+        "name": "msedgewebview2",
+        "role": "gpu-process",
+        "privateBytes": 87183360,
+        "workingSetBytes": 116903936
+      },
+      {
+        "pid": 1340,
+        "name": "msedgewebview2",
+        "role": "utility",
+        "privateBytes": 12009472,
+        "workingSetBytes": 43102208
+      },
+      {
+        "pid": 31456,
+        "name": "msedgewebview2",
+        "role": "utility",
+        "privateBytes": 7720960,
+        "workingSetBytes": 24027136
+      },
+      {
+        "pid": 7640,
+        "name": "msedgewebview2",
+        "role": "renderer",
+        "privateBytes": 79560704,
+        "workingSetBytes": 136847360
+      },
+      {
+        "pid": 32524,
+        "name": "python",
+        "role": "python",
+        "privateBytes": 14172160,
+        "workingSetBytes": 20557824
+      },
+      {
+        "pid": 29276,
+        "name": "conhost",
+        "role": "conhost",
+        "privateBytes": 1216512,
+        "workingSetBytes": 7974912
+      }
+    ]
+  },
+  "limitations": [
+    "Accessibility automation was active; memory includes its effect on the app.",
+    "Logical newlines are bounded; soft-wrapped rows are not separately counted.",
+    "Not peak or universal memory bounds, Python execution benchmarks, or application startup timings.",
+    "No beginner trials or live macOS/Linux UI trials."
+  ]
+}
