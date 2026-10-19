@@ -72,6 +72,7 @@ const expectedRule: Record<string, string> = {
   "remove-missing": "value-not-in-list",
   "math-domain": "value-math-domain",
   overflow: "overflow",
+  "thread-index": "index-out-of-range",
 };
 
 describe("explainError", () => {
@@ -118,6 +119,13 @@ describe("explainError", () => {
     expect(explanation.title).toContain("`pritn`");
     expect(explanation.title).toContain("`print`");
     expect(explanation.line).toBe(1);
+  });
+
+  it("says when the error happened in a background thread", () => {
+    const explanation = explain("thread-index");
+    expect(explanation.line).toBe(3);
+    expect(explanation.summary).toContain("background thread `worker`");
+    expect(explain("index-out-of-range").summary).not.toContain("thread");
   });
 
   it("explains that input() returns text", () => {

@@ -102,10 +102,11 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
       minimize / maximize-restore / close at its right end
 - [x] Window controls ride the menu-bar row's right end (top-right corner, Windows-style), leaving
       no dead strip between Help and the buttons; the menu row's empty part drags like the toolbar
-- [ ] Recent files list
+- [x] Recent files list (File > Recent files, `src/lib/recents.ts`)
 - [~] Bundle a standalone CPython (python-build-standalone via `uv`) so no install is needed: the
   release workflow fetches it into `src-tauri/python-runtime` and builds with
-  `tauri.bundle-python.conf.json`; discovery tries it right after `PYDE_PYTHON`. Not run yet.
+  `tauri.bundle-python.conf.json`; discovery tries it right after `PYDE_PYTHON`. The Windows
+  installer was built and checked locally; macOS and Linux not yet.
 - [x] Pre-warm the next Python process while idle, so Run starts instantly (runner `--wait`; one
       warm process per interpreter, started after detection and after each Run)
 - [x] Very large output stays smooth: events are painted once per animation frame (`use-runner`),
@@ -122,7 +123,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] More error rules: `else if`, keyword as a name, string item assignment, `range(input())`,
       list index not int, `.remove()`/`.index()` not found, math domain, OverflowError,
       IsADirectoryError (more ideas stay in `docs/ERROR_EXPLAINER.md` → "Wanted rules")
-- [ ] Explain exceptions raised in background threads (`threading.excepthook` in the runner)
+- [x] Explain exceptions raised in background threads (`threading.excepthook` in the runner)
 - [ ] Verify release builds on real Windows, macOS and Linux machines
 - [x] Runner hardening: a second Run in the same tick is ignored instead of leaving an invisible
       orphan process (`use-runner.ts` busy ref)
@@ -137,14 +138,31 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Editor tabs: an arrow-key switch keeps focus in the strip; a mouse click still hands it to the
       editor (`code-editor.tsx` no longer steals it)
 
+## Audit, October 2026
+
+- [x] Debugger: Run to cursor crashed the program with `NotImplementedError` (bdb's temporary
+      breakpoint needs `do_clear`), never stopped in unsaved code (bdb made the display name
+      absolute, so the breakpoint was refused), and Faster mode ran past a target inside a function
+- [x] Debugger: tracebacks and the Stack view showed `bdb.py` frames from PyDE's own debugger
+- [x] Debugger: a step key pressed while the program runs between pauses no longer queues up and
+      skips the next pause
+- [x] Linux "Run in terminal" / package install: the terminal flags (`-e`, `--`, `-x`) were never
+      passed, so nothing ran; the window now stays open after the command, and shell quoting is
+      POSIX-correct (macOS also escapes the AppleScript string)
+- [x] Run in terminal, Manage packages: use the detected interpreter instead of a bare `python`
+      (missing on most Linux and macOS systems, a Store stub on Windows)
+- [x] Output panel: `\r` progress output overwrites the line (the open Phase 1 task)
+- [x] Runner: explain exceptions raised in background threads (`threading.excepthook`, the open
+      Phase 1 task)
+
 ## Phase 2: Learning tools
 
 - [x] Debugger using `sys.monitoring` (Python 3.12+), with `bdb` fallback: step over / into / out;
       Continue switches events off entirely (full speed). The Python tests run both debuggers.
-- [ ] Variables panel (live while debugging, snapshot after a crash; the data is already in the report)
+- [x] Variables panel (live while debugging, snapshot after a crash; the data is already in the report)
 - [x] Step-through expression evaluation (Thonny-style): each pause shows the line boiling down to
       its value (`10 + price * 2` → `10 + 3 * 2` → `10 + 6` → `16`); calls are never evaluated
-- [ ] Package manager UI backed by `uv pip`
+- [~] Package manager UI backed by `uv pip` (Tools > Manage packages… works with `pip` today)
 - [x] Live check while typing (syntax errors + names never created, from the learner's own Python
       via `pyde_runner.py --tool`, no new dependency) and `math.`-style completions for the
       standard library. CodeMirror already completed keywords, builtins, local names and snippets.

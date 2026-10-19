@@ -1874,5 +1874,58 @@
     ],
     "details": {},
     "python": "fixture"
+  },
+  "thread-index": {
+    "version": 1,
+    "kind": "runtime",
+    "type": "IndexError",
+    "message": "list index out of range",
+    "file": "main.py",
+    "line": 3,
+    "column": 42,
+    "endLine": 3,
+    "endColumn": 49,
+    "sourceLine": "worker = threading.Thread(target=lambda: nums[5], name='worker')",
+    "frames": [
+      {
+        "file": "<library>",
+        "line": 1082,
+        "function": "_bootstrap_inner",
+        "code": "self._context.run(self.run)",
+        "isUser": false
+      },
+      {
+        "file": "<library>",
+        "line": 1024,
+        "function": "run",
+        "code": "self._target(*self._args, **self._kwargs)",
+        "isUser": false
+      },
+      {
+        "file": "main.py",
+        "line": 3,
+        "function": "<lambda>",
+        "code": "worker = threading.Thread(target=lambda: nums[5], name='worker')",
+        "isUser": true
+      }
+    ],
+    "values": [
+      {
+        "name": "worker",
+        "type": "Thread",
+        "repr": "<Thread(worker, started 14344)>"
+      },
+      {
+        "name": "nums",
+        "type": "list",
+        "repr": "[1, 2]",
+        "length": 2
+      }
+    ],
+    "locals": [],
+    "details": {
+      "thread": "worker"
+    },
+    "python": "fixture"
   }
 }

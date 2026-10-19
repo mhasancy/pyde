@@ -12,6 +12,11 @@ export interface OutputSegment {
 export interface OutputBuffer {
   segments: OutputSegment[];
   total: number;
+  /**
+   * The last program text ended with `\r`. Held until the next text shows whether it was half
+   * of a `\r\n` line end or a progress bar going back to the start of its line.
+   */
+  carriage: boolean;
 }
 
 /** Keep roughly this many characters on screen; older output is dropped. */
@@ -20,13 +25,12 @@ export const MAX_OUTPUT_CHARS = 400_000;
 /** Longest text one segment carries; appending then copies at most this much per event. */
 export const MAX_SEGMENT_CHARS = 16_000;
 
-export const EMPTY_OUTPUT: OutputBuffer = { segments: [], total: 0 };
+export const EMPTY_OUTPUT: OutputBuffer = { segments: [], total: 0, carriage: false };
 
 /**
  * Append text, merging with the previous segment when it has the same kind and still has room,
- * and drop the oldest text beyond `maxChars`. A lone `\r` (progress bars, spinners) goes back to
- * the start of the line, like a terminal, so the line is rewritten instead of repeated.
- * Returns a new buffer.
+ * and drop the oldest text beyond `maxChars`. A `\r` in program output overwrites the current
+ * line, like a terminal, so progress bars update in place. Returns a new buffer.
  */
 export function appendOutput(
   buffer: OutputBuffer,
@@ -35,42 +39,23 @@ export function appendOutput(
   maxChars = MAX_OUTPUT_CHARS,
 ): OutputBuffer {
   if (!text) return buffer;
-  if (text.includes("\r")) {
-    const [first, ...rewrites] = text.replace(/\r\n/g, "\n").split("\r");
-    let result = appendPlain(buffer, kind, first!, maxChars);
-    for (const part of rewrites)
-      result = appendPlain(backToLineStart(result, kind), kind, part, maxChars);
-    return result;
-  }
-  return appendPlain(buffer, kind, text, maxChars);
-}
-
-/** Drop the current (unfinished) line of the last segment, when it is ours. */
-function backToLineStart(buffer: OutputBuffer, kind: SegmentKind): OutputBuffer {
-  const last = buffer.segments.at(-1);
-  if (!last || last.kind !== kind) return buffer;
-  // ponytail: only rewinds inside the last segment; a line split across segments keeps its head.
-  const keep = last.text.slice(0, last.text.lastIndexOf("\n") + 1);
-  const segments = buffer.segments.slice(0, -1);
-  if (keep) segments.push({ kind, text: keep });
-  return { segments, total: buffer.total - (last.text.length - keep.length) };
-}
-
-function appendPlain(
-  buffer: OutputBuffer,
-  kind: SegmentKind,
-  text: string,
-  maxChars: number,
-): OutputBuffer {
-  if (!text) return buffer;
   const segments = buffer.segments.slice();
-  const last = segments.at(-1);
-  if (last && last.kind === kind && last.text.length + text.length <= MAX_SEGMENT_CHARS) {
-    segments[segments.length - 1] = { kind, text: last.text + text };
-  } else {
-    segments.push({ kind, text });
+  let total = buffer.total;
+  let carriage = false;
+  const fromProgram = kind === "stdout" || kind === "stderr";
+  if (fromProgram) {
+    if (buffer.carriage && !text.startsWith("\n")) total = eraseLine(segments, total);
+    text = text.replaceAll("\r\n", "\n");
+    if (text.endsWith("\r")) {
+      carriage = true;
+      text = text.slice(0, -1);
+    }
   }
-  let total = buffer.total + text.length;
+  const parts = fromProgram ? text.split("\r") : [text];
+  parts.forEach((part, index) => {
+    if (index > 0) total = eraseLine(segments, total);
+    if (part) total = push(segments, total, kind, part);
+  });
   let first = 0;
   while (total > maxChars && first < segments.length) {
     const head = segments[first]!;
@@ -83,5 +68,31 @@ function appendPlain(
       total -= excess;
     }
   }
-  return { segments: first ? segments.slice(first) : segments, total };
+  return { segments: first ? segments.slice(first) : segments, total, carriage };
+}
+
+/** Adds `text` at the end of `segments` (in place) and returns the new total. */
+function push(segments: OutputSegment[], total: number, kind: SegmentKind, text: string): number {
+  const last = segments.at(-1);
+  if (last && last.kind === kind && last.text.length + text.length <= MAX_SEGMENT_CHARS) {
+    segments[segments.length - 1] = { kind, text: last.text + text };
+  } else {
+    segments.push({ kind, text });
+  }
+  return total + text.length;
+}
+
+/** Removes everything after the last line break (in place) and returns the new total. */
+function eraseLine(segments: OutputSegment[], total: number): number {
+  while (segments.length > 0) {
+    const last = segments.at(-1)!;
+    const lineStart = last.text.lastIndexOf("\n") + 1;
+    total -= last.text.length - lineStart;
+    if (lineStart > 0) {
+      segments[segments.length - 1] = { kind: last.kind, text: last.text.slice(0, lineStart) };
+      break;
+    }
+    segments.pop();
+  }
+  return total;
 }

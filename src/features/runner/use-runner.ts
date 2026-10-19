@@ -37,6 +37,8 @@ export function useRunner({
   const [outcome, setOutcome] = useState<RunOutcome | null>(null);
   const [pause, setPause] = useState<DebugEvent | null>(null);
   const runId = useRef<number | null>(null);
+  // The runner reads one command per pause; one sent while it runs would skip the next pause.
+  const pausedRef = useRef(false);
   // Bumped on every start so late events from an earlier run are ignored.
   const generation = useRef(0);
   // `busy` is React state and lags behind fast key repeats, so a ref blocks a second start
@@ -77,6 +79,7 @@ export function useRunner({
       setBuffer(EMPTY_OUTPUT);
       setOutcome(null);
       setPause(null);
+      pausedRef.current = false;
       setState("starting");
       try {
         const id = await backend.run(request, (event) => {
@@ -92,6 +95,7 @@ export function useRunner({
               append(action.stream, action.text);
               return;
             case "pauses":
+              pausedRef.current = action.pause.kind === "paused";
               setPause(action.pause);
               onPauseRef.current?.(action.pause);
               return;
@@ -99,6 +103,7 @@ export function useRunner({
               exited = true;
               runId.current = null;
               busyRef.current = false;
+              pausedRef.current = false;
               setPause(null);
               append("system", exitSummary(action.outcome));
               setOutcome(action.outcome);
@@ -124,7 +129,8 @@ export function useRunner({
 
   /** Tell a paused program to continue: "over", "into", "out", "resume" or "run_to". */
   const debugCommand = useCallback(async (action: string, line?: number) => {
-    if (runId.current === null) return;
+    if (runId.current === null || !pausedRef.current) return;
+    pausedRef.current = false;
     setPause(null);
     await backend.debugCommand(runId.current, action, line).catch(() => undefined);
   }, []);

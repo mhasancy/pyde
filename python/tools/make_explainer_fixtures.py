@@ -79,6 +79,13 @@ CASES: list[tuple[str, str, str, dict[str, str]]] = [
     ("remove-missing", "items = [1, 2, 3]\nitems.remove(5)\n", "", {}),
     ("math-domain", "import math\nx = -1\nprint(math.sqrt(x))\n", "", {}),
     ("overflow", "x = 2.0\nprint(x ** 10000)\n", "", {}),
+    (
+        "thread-index",
+        "import threading\nnums = [1, 2]\nworker = threading.Thread(target=lambda: nums[5], name='worker')\n"
+        "worker.start()\nworker.join()\n",
+        "",
+        {},
+    ),
 ]
 
 

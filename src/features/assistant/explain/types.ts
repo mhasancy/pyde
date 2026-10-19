@@ -58,6 +58,8 @@ export interface ErrorDetails {
   /** A learner file that hides a standard-library module, e.g. "random". */
   shadowedModule?: string;
   shadowPath?: string;
+  /** Name of the background thread the error happened in; absent for the main program. */
+  thread?: string | null;
 }
 
 /**
