@@ -258,8 +258,21 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 
 ## Windows taskbar icon size, October 19, 2026
 
-- [x] Measure the Windows icon artwork and check how the running window and pinned shortcut select it (32px artwork fills its frame; PyDE's white mark is 14px tall versus Claude's 22px and WhatsApp's 20px).
-- [x] Correct the taskbar icon size while keeping the flat PyDE design (the white mark now reaches 21px at 32px, matching the reference apps; all ICO sizes pass the 60% height check).
-- [x] Verify the rebuilt Windows app in Latte and Mocha; Run, input, loop Stop, and error explanation passed. The executable's extracted 32px symbol is 21px tall.
+- [x] Investigate icon sizes and try a larger white mark (reverted below: the user wants the whole tile enlarged, with the original `>_` proportions).
+- [x] Verify the experimental build in Latte and Mocha; Run, input, loop Stop, and error explanation passed. The original artwork is restored and rechecked below.
 - [x] Run all required checks (155 frontend, 63 Python, 49 Rust tests; format/lint/types, UI build, and Clippy).
-- [x] Rebuild the Windows installer and update pull request #5 with the size correction (both app and setup EXEs embed the larger 21px mark).
+- [x] Fix incremental Windows builds reusing an older embedded icon after the ICO changes (`build.rs` now tracks `icons/icon.ico`).
+- [x] Verify the resource-tracking fix from fresh executable and installer file paths; the requested artwork restoration and final verification follow below.
+
+## Taskbar footprint correction, October 19, 2026
+
+- [x] Restore the previous white `>_` proportions, as requested.
+- [x] Compare the whole running taskbar icon with Claude and WhatsApp: all three tiles fill the same taskbar footprint. Windows startup now sets the previously missing `ICON_BIG` slot from the embedded ICO; a real-window test checks both dimensions against the system icon size.
+- [x] Verify the rebuilt Windows executable and NSIS installer from fresh file paths: both have the full 32px tile and the original symbol pixels. All required checks passed (155 frontend, 63 Python, 50 Rust tests, formatting, lint/types, UI build, and Clippy).
+- [ ] Open the follow-up pull request against main and verify hosted CI (pull requests #4 and #5 have been merged).
+
+## macOS experience audit, October 19, 2026
+
+- [x] Inspect typography, window chrome, controls, motion, accessibility, and desktop integration against macOS guidance (including contrast calculations for all 90 flavor/accent combinations).
+- [~] Inspect the running interface in light and dark themes and record runtime verification limits (preview started, but the available browser cannot reach localhost and native inspection is unavailable; saved screenshots predate the current title bar).
+- [x] Report the current strengths and prioritize the gaps that prevent a convincing Mac app experience (window/menu behavior, shortcuts, motion preferences, contrast, keyboard access, and visual consistency).

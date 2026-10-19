@@ -11,6 +11,8 @@ mod python;
 mod runner;
 mod terminal;
 mod utf8;
+#[cfg(windows)]
+mod windows_icon;
 
 use tauri::RunEvent;
 
@@ -32,6 +34,10 @@ pub fn run() {
             }
             // The UI shows the window after its first paint; never leave it hidden if that fails.
             if let Some(window) = tauri::Manager::get_webview_window(app, "main") {
+                #[cfg(windows)]
+                unsafe {
+                    windows_icon::set_taskbar_icon(window.hwnd()?.0)?;
+                }
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_secs(4));
                     if !window.is_visible().unwrap_or(true) {
