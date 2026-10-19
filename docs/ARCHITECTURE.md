@@ -124,6 +124,8 @@ full solution. Nothing happens until the learner has Ollama installed, picks a m
 - `python assets/make-icons.py` writes the flat app mark and all desktop icon sizes. Windows uses
   the same embedded icon for the executable, taskbar, shortcuts, and file associations; NSIS uses it
   for its installer and uninstaller too. The macOS document icon is declared in `src-tauri/Info.plist`.
+  Windows startup also sets `ICON_BIG` from the executable resource for the full taskbar footprint;
+  `build.rs` tracks the ICO so incremental builds replace the embedded artwork too.
 - The editor's live check and `math.` completions run `pyde_runner.py --tool` with `-I`: the code is
   only parsed, never run, and only standard-library modules are imported for completions.
 - Debugging uses `sys.monitoring` on Python 3.12+ (no cost while running freely) and `bdb` before.
