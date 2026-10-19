@@ -254,4 +254,12 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Connect Python file associations to the same icon and open associated files in the editor (Windows paths, macOS file URLs, preserved unsaved edits, and readable file errors).
 - [x] Run the required checks (155 frontend, 63 Python, and 49 Rust tests; format/lint/types, UI build, and Clippy).
 - [x] Verify the Windows desktop (file tabs, input, loop Stop, error explanation, Latte and Mocha) and build/check the NSIS installer; macOS/Linux desktop appearance and installed associations were not manually tested.
-- [x] Open pull request #5, based on the pending review-fixes branch; hosted CI is running.
+- [x] Open pull request #5, based on the pending review-fixes branch; all 10 hosted CI checks passed.
+
+## Windows taskbar icon size, October 19, 2026
+
+- [x] Measure the Windows icon artwork and check how the running window and pinned shortcut select it (32px artwork fills its frame; PyDE's white mark is 14px tall versus Claude's 22px and WhatsApp's 20px).
+- [x] Correct the taskbar icon size while keeping the flat PyDE design (the white mark now reaches 21px at 32px, matching the reference apps; all ICO sizes pass the 60% height check).
+- [x] Verify the rebuilt Windows app in Latte and Mocha; Run, input, loop Stop, and error explanation passed. The executable's extracted 32px symbol is 21px tall.
+- [x] Run all required checks (155 frontend, 63 Python, 49 Rust tests; format/lint/types, UI build, and Clippy).
+- [x] Rebuild the Windows installer and update pull request #5 with the size correction (both app and setup EXEs embed the larger 21px mark).
