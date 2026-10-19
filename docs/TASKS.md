@@ -307,4 +307,4 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Integrate supported native macOS materials and preserve accessible fallbacks on other platforms and older macOS versions (native Liquid Glass and older-system fallback configured for main/Settings; actual Mac rendering remains a device check).
 - [x] Match the editor's completion popover and search controls, plus secondary view fields, to the shared design.
 - [x] Run all required checks and verify light/dark appearance, keyboard access, Run, input, Stop, and errors (181 frontend, 63 Python, 52 Rust tests; all format/lint/type/build checks passed; Windows desktop, Latte/Mocha and 200% Settings verified; OS accessibility toggles and real Mac materials remain device checks).
-- [~] Review the final diff, document platform limits, and open a pull request with passing CI (local review and verification complete; publishing and hosted checks next).
+- [x] Review the final diff, document platform limits, and open pull request #8 (all 10 hosted Windows, macOS, and Linux CI jobs passed).
