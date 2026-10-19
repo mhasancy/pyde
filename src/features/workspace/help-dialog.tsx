@@ -40,9 +40,10 @@ const TOPICS: { title: string; text: string }[] = [
   {
     title: "Stop things",
     text:
-      "{stop} (or the Stop button, or Run > Stop the Program) ends the running program and any " +
-      "children it started. Run > Send end-of-file closes the program's input, which ends " +
-      "programs that loop over input().",
+      "The Stop button at the top ends your script and any children it started. " +
+      "Use Stop shell inside Shell to end the Shell. {stop} and the Run menu stop " +
+      "whichever tab is selected: Output or Shell. Send end-of-file closes that tab's input, " +
+      "which ends programs that loop over input().",
   },
   {
     title: "Move around with the keyboard",

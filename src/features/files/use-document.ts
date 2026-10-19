@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { backend } from "@/lib/backend";
 import { addRecent, loadRecents } from "@/lib/recents";
 import { errorText } from "@/lib/utils";
-import { nextDocumentId, nextUntitledName, restoreSavedDocuments } from "./documents";
+import { nextUntitledName, restoreSavedDocuments } from "./documents";
 import { fileName, sameFilePath, withPyExtension } from "./paths";
 import { loadSession, saveSession, type StoredDocument } from "./session";
 
@@ -15,6 +15,7 @@ export interface PyDocument extends StoredDocument {
 interface DocumentsState {
   docs: PyDocument[];
   activeId: number;
+  nextId: number;
 }
 
 export const STARTER_CODE = `# Welcome to PyDE!
@@ -27,9 +28,9 @@ age = input("How old are you? ")
 print("Next year you will be", int(age) + 1)
 `;
 
-function blankDocument(docs: readonly PyDocument[]): PyDocument {
+function blankDocument(docs: readonly PyDocument[], id: number): PyDocument {
   return {
-    id: nextDocumentId(docs),
+    id,
     path: null,
     name: nextUntitledName(docs.map((doc) => doc.name)),
     text: "",
@@ -44,7 +45,7 @@ function initialDocuments(): DocumentsState {
     // shortcut: the text comes back exactly as it was, so a file changed on disk by another
     // program is not re-read; read clean files again on start when that limit matters.
     const docs: PyDocument[] = session.docs.map((doc, index) => ({ ...doc, id: index + 1 }));
-    return { docs, activeId: docs[session.activeIndex]!.id };
+    return { docs, activeId: docs[session.activeIndex]!.id, nextId: docs.length + 1 };
   }
   const starter: PyDocument = {
     id: 1,
@@ -53,7 +54,7 @@ function initialDocuments(): DocumentsState {
     text: STARTER_CODE,
     savedText: STARTER_CODE,
   };
-  return { docs: [starter], activeId: starter.id };
+  return { docs: [starter], activeId: starter.id, nextId: 2 };
 }
 
 /**
@@ -96,7 +97,16 @@ export function useDocument() {
   const discardChanges = useCallback(
     (ids: readonly number[]) => {
       const restored = restoreSavedDocuments(latestDocs.current, ids);
-      setState((current) => ({ ...current, docs: restoreSavedDocuments(current.docs, ids) }));
+      setState((current) => {
+        let { nextId, activeId } = current;
+        const docs = restoreSavedDocuments(current.docs, ids).map((doc) => {
+          if (!ids.includes(doc.id)) return doc;
+          const id = nextId++;
+          if (doc.id === activeId) activeId = id;
+          return { ...doc, id };
+        });
+        return { docs, activeId, nextId };
+      });
       // Quit may finish before the debounced recovery write runs.
       saveSession({
         docs: restored,
@@ -123,8 +133,8 @@ export function useDocument() {
   /** A new empty tab; the open ones stay open. */
   const newFile = useCallback(() => {
     setState((current) => {
-      const doc = blankDocument(current.docs);
-      return { docs: [...current.docs, doc], activeId: doc.id };
+      const doc = blankDocument(current.docs, current.nextId);
+      return { docs: [...current.docs, doc], activeId: doc.id, nextId: current.nextId + 1 };
     });
   }, []);
 
@@ -138,13 +148,13 @@ export function useDocument() {
           const open = current.docs.find((doc) => doc.path && sameFilePath(doc.path, path));
           if (open) return { ...current, activeId: open.id };
           const doc: PyDocument = {
-            id: nextDocumentId(current.docs),
+            id: current.nextId,
             path,
             name: fileName(path),
             text,
             savedText: text,
           };
-          return { docs: [...current.docs, doc], activeId: doc.id };
+          return { docs: [...current.docs, doc], activeId: doc.id, nextId: current.nextId + 1 };
         });
         remember(path);
       } catch (error) {
@@ -262,12 +272,12 @@ export function useDocument() {
         if (index === -1) return current;
         const rest = current.docs.filter((candidate) => candidate.id !== id);
         if (rest.length === 0) {
-          const doc = blankDocument(current.docs);
-          return { docs: [doc], activeId: doc.id };
+          const doc = blankDocument(current.docs, current.nextId);
+          return { docs: [doc], activeId: doc.id, nextId: current.nextId + 1 };
         }
         const stillActive =
           current.activeId === id ? rest[Math.min(index, rest.length - 1)]!.id : current.activeId;
-        return { docs: rest, activeId: stillActive };
+        return { ...current, docs: rest, activeId: stillActive };
       });
     },
     [docs],

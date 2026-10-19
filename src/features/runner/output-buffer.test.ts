@@ -2,6 +2,29 @@ import { describe, expect, it } from "vite-plus/test";
 import { appendOutput, EMPTY_OUTPUT, MAX_SEGMENT_CHARS } from "./output-buffer";
 
 describe("appendOutput", () => {
+  it("retains only the newest 2000 lines and signals hidden output until Clear", () => {
+    const lines = Array.from({ length: 5000 }, (_, index) => `line ${index}\n`);
+    let buffer = appendOutput(EMPTY_OUTPUT, "stdout", lines.slice(0, 2500).join(""));
+    buffer = appendOutput(buffer, "stderr", lines.slice(2500).join(""));
+    expect(buffer.segments.map((segment) => segment.text).join("")).toBe(
+      lines.slice(-2000).join(""),
+    );
+    expect(buffer.total).toBe(lines.slice(-2000).join("").length);
+    expect(buffer).toHaveProperty("truncated", true);
+    buffer = appendOutput(buffer, "system", "Stopped.");
+    expect(buffer).toHaveProperty("truncated", true);
+    expect(EMPTY_OUTPUT).toHaveProperty("truncated", false);
+  });
+
+  it("counts normalized lines while retaining progress updates and a lone newline", () => {
+    let buffer = appendOutput(EMPTY_OUTPUT, "stdout", "old\r\n".repeat(2000));
+    buffer = appendOutput(buffer, "stdout", "10%\r50%\r\ndone\n");
+    expect(buffer.segments.map((segment) => segment.text).join("")).toBe(
+      "old\n".repeat(1998) + "50%\ndone\n",
+    );
+    expect(appendOutput(EMPTY_OUTPUT, "stdout", "\n").total).toBe(1);
+  });
+
   it("merges text from the same stream and tracks the total", () => {
     let buffer = appendOutput(EMPTY_OUTPUT, "stdout", "Hel");
     buffer = appendOutput(buffer, "stdout", "lo\n");

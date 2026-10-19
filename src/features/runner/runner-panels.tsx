@@ -1,4 +1,4 @@
-import { EraserIcon, RotateCcwIcon, TerminalIcon } from "lucide-react";
+import { EraserIcon, RotateCcwIcon, SquareIcon, TerminalIcon } from "lucide-react";
 import type { RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -38,6 +38,11 @@ export function RunnerPanels({
           <TabsTrigger value="output">Output</TabsTrigger>
           <TabsTrigger value="shell">Shell</TabsTrigger>
         </TabsList>
+        {tab === "shell" && shell.busy && (
+          <Button variant="ghost" size="sm" onClick={() => void shell.stop()}>
+            <SquareIcon aria-hidden="true" /> Stop shell
+          </Button>
+        )}
         {tab === "shell" && !shell.busy && (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -73,6 +78,7 @@ export function RunnerPanels({
         <OutputPanel
           fontSize={fontSize}
           output={runner.output}
+          truncated={runner.outputTruncated}
           state={runner.state}
           inputRef={inputRef}
           onSendLine={(line) => void runner.sendLine(line)}
@@ -83,6 +89,7 @@ export function RunnerPanels({
         <OutputPanel
           fontSize={fontSize}
           output={shell.output}
+          truncated={shell.outputTruncated}
           state={shell.state}
           inputRef={shellInputRef}
           onSendLine={(line) => void shell.sendLine(line)}

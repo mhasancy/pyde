@@ -34,8 +34,9 @@ export interface CursorPosition {
 }
 
 interface CodeEditorProps {
-  /** Changing this replaces the whole document (new file / file opened). */
+  /** Each open tab keeps its own history and selection. */
   documentId: number;
+  documentIds: readonly number[];
   initialValue: string;
   theme: Theme;
   fontSize: number;
@@ -121,6 +122,7 @@ function fontTheme(size: number): Extension {
 /** CodeMirror 6 Python editor. Uncontrolled: the parent only hears about changes. */
 export function CodeEditor({
   documentId,
+  documentIds,
   initialValue,
   theme,
   fontSize,
@@ -135,6 +137,9 @@ export function CodeEditor({
 }: CodeEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+  const documents = useRef(new Map<number, { state: EditorState; scroll: StateEffect<unknown> }>());
+  const openIds = useRef(documentIds);
+  openIds.current = documentIds;
   const themeCompartment = useRef(new Compartment());
   const fontCompartment = useRef(new Compartment());
   const indentCompartment = useRef(new Compartment());
@@ -147,53 +152,76 @@ export function CodeEditor({
   const settings = useRef({ theme, fontSize, tabSize });
   settings.current = { theme, fontSize, tabSize };
 
-  // (Re)create the document whenever a different file is loaded.
+  useEffect(() => {
+    for (const id of documents.current.keys()) {
+      if (!documentIds.includes(id)) documents.current.delete(id);
+    }
+  }, [documentIds]);
+
+  // Keep one view, but restore each tab's complete state, including undo history.
   useEffect(() => {
     if (!host.current) return;
-    const state = EditorState.create({
-      doc: initialValue,
-      extensions: [
-        basicSetup,
-        python(),
-        pythonLanguage.data.of({ autocomplete: memberCompletion(tools) }),
-        indentCompartment.current.of(indentSettings(settings.current.tabSize)),
-        lintCompartment.current.of(liveCheck(tools, tools.current.checkCode !== null)),
-        keymap.of([
-          indentTab,
-          // Thonny's Edit shortcuts that the basic setup does not bind.
-          { key: "Mod-3", run: toggleComment },
-          { key: "Alt-3", run: lineComment },
-          { key: "Alt-4", run: lineUncomment },
-          { key: "Mod-y", run: redo },
-          {
-            key: "Mod-Shift-Space",
-            run: (target) => showParameterInfo(target),
-          },
-        ]),
-        errorLineField,
-        debugLineField,
-        themeCompartment.current.of(catppuccinEditorTheme(settings.current.theme)),
-        fontCompartment.current.of(fontTheme(settings.current.fontSize)),
-        EditorView.contentAttributes.of({ "aria-label": "Python code editor" }),
-        EditorView.updateListener.of((update) => {
-          if (update.docChanged) callbacks.current.onChange(update.state.doc.toString());
-          if (update.selectionSet || update.docChanged) {
-            const head = update.state.selection.main.head;
-            const line = update.state.doc.lineAt(head);
-            callbacks.current.onCursorChange?.({ line: line.number, column: head - line.from + 1 });
-          }
-        }),
-      ],
-    });
+    const documentStates = documents.current;
+    const saved = documentStates.get(documentId);
+    const state =
+      saved?.state ??
+      EditorState.create({
+        doc: initialValue,
+        extensions: [
+          basicSetup,
+          python(),
+          pythonLanguage.data.of({ autocomplete: memberCompletion(tools) }),
+          indentCompartment.current.of(indentSettings(settings.current.tabSize)),
+          lintCompartment.current.of(liveCheck(tools, tools.current.checkCode !== null)),
+          keymap.of([
+            indentTab,
+            // Thonny's Edit shortcuts that the basic setup does not bind.
+            { key: "Mod-3", run: toggleComment },
+            { key: "Alt-3", run: lineComment },
+            { key: "Alt-4", run: lineUncomment },
+            { key: "Mod-y", run: redo },
+            {
+              key: "Mod-Shift-Space",
+              run: (target) => showParameterInfo(target),
+            },
+          ]),
+          errorLineField,
+          debugLineField,
+          themeCompartment.current.of(catppuccinEditorTheme(settings.current.theme)),
+          fontCompartment.current.of(fontTheme(settings.current.fontSize)),
+          EditorView.contentAttributes.of({ "aria-label": "Python code editor" }),
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged) callbacks.current.onChange(update.state.doc.toString());
+            if (update.selectionSet || update.docChanged) {
+              const head = update.state.selection.main.head;
+              const line = update.state.doc.lineAt(head);
+              callbacks.current.onCursorChange?.({
+                line: line.number,
+                column: head - line.from + 1,
+              });
+            }
+          }),
+        ],
+      });
     if (view.current) {
       view.current.setState(state);
     } else {
       view.current = new EditorView({ state, parent: host.current });
       callbacks.current.onViewSet?.(view.current);
     }
+    const head = state.selection.main.head;
+    const line = state.doc.lineAt(head);
+    callbacks.current.onCursorChange?.({ line: line.number, column: head - line.from + 1 });
+    lastDebug.current = null;
     // Move focus into the editor so typing can start right away — but never steal it from the
     // tab strip, where Left/Right keep moving between tabs.
     if (document.activeElement?.getAttribute("role") !== "tab") view.current.focus();
+    return () => {
+      const editor = view.current;
+      if (editor && openIds.current.includes(documentId)) {
+        documentStates.set(documentId, { state: editor.state, scroll: editor.scrollSnapshot() });
+      }
+    };
     // initialValue is only read when documentId changes, by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [documentId]);
@@ -210,24 +238,24 @@ export function CodeEditor({
     view.current?.dispatch({
       effects: themeCompartment.current.reconfigure(catppuccinEditorTheme(theme)),
     });
-  }, [theme]);
+  }, [theme, documentId]);
 
   useEffect(() => {
     view.current?.dispatch({ effects: fontCompartment.current.reconfigure(fontTheme(fontSize)) });
-  }, [fontSize]);
+  }, [fontSize, documentId]);
 
   useEffect(() => {
     view.current?.dispatch({
       effects: indentCompartment.current.reconfigure(indentSettings(tabSize)),
     });
-  }, [tabSize]);
+  }, [tabSize, documentId]);
 
   const checking = checkCode !== null;
   useEffect(() => {
     view.current?.dispatch({
       effects: lintCompartment.current.reconfigure(liveCheck(tools, checking)),
     });
-  }, [checking]);
+  }, [checking, documentId]);
 
   useEffect(() => {
     const editor = view.current;
@@ -239,7 +267,7 @@ export function CodeEditor({
       );
     }
     editor.dispatch({ effects });
-  }, [errorLine]);
+  }, [errorLine, documentId]);
 
   useEffect(() => {
     const editor = view.current;
@@ -257,7 +285,13 @@ export function CodeEditor({
       lastDebug.current = null;
     }
     editor.dispatch({ effects });
-  }, [debugLine]);
+  }, [debugLine, documentId]);
+
+  useEffect(() => {
+    const saved = documents.current.get(documentId);
+    // Tab activation restores the viewport after reapplying existing error/debug highlights.
+    if (saved) view.current?.dispatch({ effects: saved.scroll });
+  }, [documentId]);
 
   return <div ref={host} className="h-full min-h-0 overflow-hidden" />;
 }

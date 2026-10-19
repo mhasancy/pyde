@@ -12,6 +12,7 @@ export interface OutputSegment {
 export interface OutputBuffer {
   segments: OutputSegment[];
   total: number;
+  truncated: boolean;
   /**
    * The last program text ended with `\r`. Held until the next text shows whether it was half
    * of a `\r\n` line end or a progress bar going back to the start of its line.
@@ -21,11 +22,17 @@ export interface OutputBuffer {
 
 /** Keep roughly this many characters on screen; older output is dropped. */
 export const MAX_OUTPUT_CHARS = 400_000;
+const MAX_OUTPUT_LINES = 2000;
 
 /** Longest text one segment carries; appending then copies at most this much per event. */
 export const MAX_SEGMENT_CHARS = 16_000;
 
-export const EMPTY_OUTPUT: OutputBuffer = { segments: [], total: 0, carriage: false };
+export const EMPTY_OUTPUT: OutputBuffer = {
+  segments: [],
+  total: 0,
+  carriage: false,
+  truncated: false,
+};
 
 /**
  * Append text, merging with the previous segment when it has the same kind and still has room,
@@ -56,6 +63,23 @@ export function appendOutput(
     if (index > 0) total = eraseLine(segments, total);
     if (part) total = push(segments, total, kind, part);
   });
+  // Short lines can overwhelm layout and accessibility long before the character limit.
+  let breaks = 0;
+  let kept = 0;
+  lines: for (let index = segments.length - 1; index >= 0; index--) {
+    const value = segments[index]!.text;
+    let at = value.length;
+    while (at > 0) {
+      at = value.lastIndexOf("\n", at - 1);
+      if (at < 0) break;
+      if (++breaks > MAX_OUTPUT_LINES) {
+        maxChars = Math.min(maxChars, kept + value.length - at - 1);
+        break lines;
+      }
+    }
+    kept += value.length;
+  }
+  const truncated = buffer.truncated || total > maxChars;
   let first = 0;
   while (total > maxChars && first < segments.length) {
     const head = segments[first]!;
@@ -68,7 +92,7 @@ export function appendOutput(
       total -= excess;
     }
   }
-  return { segments: first ? segments.slice(first) : segments, total, carriage };
+  return { segments: first ? segments.slice(first) : segments, total, carriage, truncated };
 }
 
 /** Adds `text` at the end of `segments` (in place) and returns the new total. */

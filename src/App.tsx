@@ -69,8 +69,8 @@ export default function App() {
       if (values?.length) {
         setHistory((previous) => [...previous.slice(-11), { run: previous.length + 1, values }]);
       }
-      // A trace run ends with its recording: show it straight away.
-      if (outcome.trace) activateView("birdseye");
+      if (outcome.report) activateView("assistant");
+      else if (outcome.trace) activateView("birdseye");
     },
     // The first stop of a debug run puts the values next to the code.
     onPause: (pause) => {
@@ -406,6 +406,7 @@ export default function App() {
         onClearShell={() => activeRunner.clear()}
         runnerBusy={runner.busy}
         outputBusy={activeRunner.busy}
+        shellSelected={bottomTab === "shell"}
         paused={runner.pause !== null}
         hasSavedFile={file.doc.path !== null}
         onRun={() => void run("plain")}
@@ -429,9 +430,9 @@ export default function App() {
         onAbout={() => setAboutOpen(true)}
         toolbar={
           <Toolbar
-            runState={activeRunner.state}
+            runState={runner.state}
             onRun={() => void run("plain")}
-            onStop={() => void activeRunner.stop()}
+            onStop={() => void runner.stop()}
           />
         }
       />
@@ -469,6 +470,7 @@ export default function App() {
                 >
                   <CodeEditor
                     documentId={file.doc.id}
+                    documentIds={file.docs.map((doc) => doc.id)}
                     initialValue={file.doc.text}
                     theme={theme}
                     fontSize={settings.fontSize}

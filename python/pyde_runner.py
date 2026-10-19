@@ -35,11 +35,11 @@ import collections
 import copy
 import difflib
 import io
+import itertools
 import json
 import keyword
 import linecache
 import os
-import reprlib
 import socket
 import sys
 import threading
@@ -64,14 +64,7 @@ DEBUG_PORT_PREFIX = "@PYDE_DEBUG "
 
 RUNNER_FILE = os.path.normcase(os.path.abspath(__file__))
 
-_repr = reprlib.Repr()
-_repr.maxstring = 80
-_repr.maxother = 80
-_repr.maxlist = 10
-_repr.maxtuple = 10
-_repr.maxdict = 10
-_repr.maxset = 10
-_repr.maxlevel = 3
+_type_name = type.__dict__["__name__"]
 
 _SKIP_TYPES = (
     types.ModuleType,
@@ -159,6 +152,8 @@ def main(argv: list[str]) -> int:
         if not args.repl:
             return 1
     finally:
+        if trace is not None:
+            sys.settrace(None)
         # In every exit path (normal, SystemExit, crash) the names the program
         # created are what the Variables view shows.
         if args.globals:
@@ -286,7 +281,7 @@ def module_members(name: str) -> list[str]:
         module = importlib.import_module(name)
     except Exception:
         return []
-    return sorted(n for n in _safe_dir(module) if not n.startswith("_"))
+    return sorted(n for n in dir(module) if not n.startswith("_"))
 
 
 # --------------------------------------------------------------------------- report
@@ -707,15 +702,16 @@ class LineTrace:
     def line(self, frame, event, arg):
         if frame.f_code.co_filename != self.display:
             return self.line  # inside an imported module or library call
+        if len(self.records) >= TRACE_LINES:
+            self.skipped = True
+            self.pending.clear()
+            sys.settrace(None)
+            return None
         if event == "return":
             self.flush(frame)
             return self.line
         if event != "line":
             return self.line
-        if len(self.records) >= TRACE_LINES:
-            self.skipped = True
-            self.pending.clear()
-            return None  # stop tracing from here on: protect the desktop's memory
         self.flush(frame)
         self.pending[frame] = (frame.f_lineno, linecache.getline(self.display, frame.f_lineno))
         return self.line
@@ -827,10 +823,11 @@ def exception_details(exc: BaseException, frame, frames: list[dict]) -> dict:
         details["name"] = name
         if name is not None and hasattr(exc, "obj"):
             obj = exc.obj
-            details["objectType"] = type(obj).__name__
+            details["objectType"] = type_name(type(obj))
             details["suggestion"] = suggest(name, [n for n in _safe_dir(obj) if not n.startswith("_")])
-            if isinstance(obj, types.ModuleType):
-                details.update(_module_details(obj.__name__, getattr(obj, "__file__", None)))
+            if type(obj) is types.ModuleType:
+                namespace = vars(obj)
+                details.update(_module_details(namespace.get("__name__"), namespace.get("__file__")))
     elif isinstance(exc, ImportError):
         details["name"] = exc.name
         details.update(_module_details(exc.name, exc.path))
@@ -853,7 +850,7 @@ def exception_details(exc: BaseException, frame, frames: list[dict]) -> dict:
 
 def _module_details(name, path) -> dict:
     """Detect a learner file that hides a standard-library module, e.g. ``random.py``."""
-    if not name or not path:
+    if type(name) is not str or type(path) is not str or not name or not path:
         return {}
     root = name.split(".")[0]
     script_dir = os.path.normcase(os.path.abspath(sys.path[0] or "."))
@@ -888,7 +885,7 @@ def line_values(frame, source_line: str) -> list[dict]:
             value = frame.f_globals[name]
         else:
             continue
-        if isinstance(value, _SKIP_TYPES):
+        if issubclass(type(value), _SKIP_TYPES):
             continue
         values.append(describe(name, value))
         if len(values) >= MAX_VALUES:
@@ -898,10 +895,11 @@ def line_values(frame, source_line: str) -> list[dict]:
 
 def snapshot(namespace, is_module: bool) -> list[dict]:
     items = []
-    for name, value in list(namespace.items()):
-        if name.startswith("__") or (is_module and name.startswith("_")):
+    # Bound scanning too: a generated namespace may contain millions of hidden names.
+    for name, value in itertools.islice(namespace.items(), MAX_LOCALS * 4):
+        if type(name) is not str or name.startswith("__") or (is_module and name.startswith("_")):
             continue
-        if isinstance(value, _SKIP_TYPES):
+        if issubclass(type(value), _SKIP_TYPES):
             continue
         items.append(describe(name, value))
         if len(items) >= MAX_LOCALS:
@@ -909,12 +907,20 @@ def snapshot(namespace, is_module: bool) -> list[dict]:
     return items
 
 
+def type_name(kind) -> str:
+    return str.__getitem__(_type_name.__get__(kind), slice(0, MAX_REPR))
+
+
 def describe(name: str, value) -> dict:
-    item = {"name": name, "type": type(value).__name__, "repr": safe_repr(value)}
-    if isinstance(value, (str, bytes, list, tuple, dict, set, frozenset, range)):
-        item["length"] = len(value)
-    if isinstance(value, dict):
-        item["keys"] = [safe_repr(key) for key in list(value)[:MAX_KEYS]]
+    kind = type(value)
+    item = {"name": name, "type": type_name(kind), "repr": safe_repr(value)}
+    if any(kind is builtin for builtin in (str, bytes, list, tuple, dict, set, frozenset, range)):
+        try:
+            item["length"] = len(value)
+        except OverflowError:  # ranges can be longer than sys.maxsize
+            pass
+    if kind is dict:
+        item["keys"] = [safe_repr(key) for key in itertools.islice(value, MAX_KEYS)]
     return item
 
 
@@ -930,17 +936,64 @@ def _names_in(source_line: str) -> list[str]:
 
 
 def _safe_dir(obj) -> list[str]:
-    try:
-        return dir(obj)
-    except Exception:
-        return []
+    # Read class dictionaries directly: dir() can execute a learner's __dir__ method.
+    names = []
+    kind = type(obj)
+    is_class = issubclass(kind, type)
+    bases = obj if is_class else kind
+    namespaces = [type.__dict__["__dict__"].__get__(base)
+                  for base in itertools.islice(type.__dict__["__mro__"].__get__(bases), MAX_LOCALS)]
+    if not is_class:
+        for namespace in namespaces:
+            descriptor = namespace.get("__dict__")
+            if type(descriptor) is not types.GetSetDescriptorType:
+                continue
+            try:
+                attributes = descriptor.__get__(obj, kind)
+            except (AttributeError, TypeError):
+                continue
+            if type(attributes) is dict:
+                namespaces.insert(0, attributes)
+            break
+    for namespace in namespaces:
+        for name in itertools.islice(namespace, MAX_LOCALS * 4 - len(names)):
+            if type(name) is str:
+                names.append(name)
+    return names
 
 
-def safe_repr(value) -> str:
-    try:
-        text = _repr.repr(value)
-    except Exception:
-        text = f"<{type(value).__name__} object>"
+def safe_repr(value, depth: int = 3) -> str:
+    """Preview only exact builtins; learner methods must never run during inspection."""
+    kind = type(value)
+    if value is None or any(kind is builtin for builtin in (bool, float, complex)):
+        text = repr(value)
+    elif kind is int:
+        text = repr(value) if value.bit_length() <= MAX_REPR * 3 else "<large int>"
+    elif kind is str or kind is bytes:
+        text = repr(value[:80]) + ("..." if len(value) > 80 else "")
+    elif kind is range:
+        text = "range(" + ", ".join(safe_repr(n) for n in (value.start, value.stop, value.step)) + ")"
+    elif any(kind is builtin for builtin in (list, tuple, dict, set, frozenset)):
+        if depth == 0:
+            return "..."
+        if kind is dict:
+            parts = [safe_repr(k, depth - 1) + ": " + safe_repr(v, depth - 1)
+                     for k, v in itertools.islice(value.items(), MAX_KEYS)]
+        else:
+            parts = [safe_repr(v, depth - 1) for v in itertools.islice(value, MAX_KEYS)]
+        if len(value) > MAX_KEYS:
+            parts.append("...")
+        content = ", ".join(parts)
+        if kind is list:
+            text = "[" + content + "]"
+        elif kind is tuple:
+            text = "(" + content + ("," if len(value) == 1 else "") + ")"
+        elif kind is frozenset:
+            text = "frozenset({" + content + "})" if value else "frozenset()"
+        else:
+            text = "{" + content + "}" if value or kind is dict else "set()"
+    else:
+        text = f"<{type_name(kind)[:80]} object>"
     return text if len(text) <= MAX_REPR else text[: MAX_REPR - 3] + "..."
 
 
