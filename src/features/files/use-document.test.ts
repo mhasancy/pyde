@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   pick: vi.fn(),
   confirm: vi.fn().mockResolvedValue(true),
   error: vi.fn(),
+  read: vi.fn().mockResolvedValue("print('Opened for editing')"),
+  openFiles: vi.fn().mockResolvedValue(() => {}),
 }));
 
 // Exercise the hook's state transitions without a browser or a new DOM dependency.
@@ -40,6 +42,8 @@ vi.mock("@/lib/backend", () => ({
     writeTextFile: mocks.write,
     pickFileToSave: mocks.pick,
     confirm: mocks.confirm,
+    readTextFile: mocks.read,
+    onOpenFiles: mocks.openFiles,
   },
 }));
 vi.mock("./session", () => ({ loadSession: () => null, saveSession: () => undefined }));
@@ -59,6 +63,33 @@ beforeEach(() => {
 });
 
 describe("document transitions", () => {
+  it("opens associated files in tabs and keeps unsaved edits when the same file is opened again", async () => {
+    const file = render();
+    const handler = mocks.openFiles.mock.calls[0]![0] as (paths: string[]) => Promise<void>;
+    await handler(["C:\\Work\\lesson.py", "C:\\Work\\window.pyw"]);
+    expect(render().docs).toHaveLength(3);
+    expect(render().doc.path).toBe("C:\\Work\\window.pyw");
+    render().setText("# My unsaved work");
+    await handler(["c:/work/window.pyw"]);
+    expect(mocks.read).toHaveBeenCalledTimes(3);
+    expect(render().docs).toHaveLength(3);
+    expect(render().doc.text).toBe("# My unsaved work");
+    expect(file.doc.text).toContain("Welcome to PyDE");
+  });
+
+  it("keeps the current work and opens the next file when an associated file cannot be read", async () => {
+    const file = render();
+    const handler = mocks.openFiles.mock.calls[0]![0] as (paths: string[]) => Promise<void>;
+    mocks.read.mockRejectedValueOnce(new Error("The file was moved."));
+    await handler(["C:\\Work\\missing.py", "C:\\Work\\lesson.py"]);
+    expect(render().docs).toHaveLength(2);
+    expect(render().docs[0]!.text).toBe(file.doc.text);
+    expect(render().doc.path).toBe("C:\\Work\\lesson.py");
+    expect(mocks.error).toHaveBeenCalledWith("Could not open the file", {
+      description: "The file was moved.",
+    });
+  });
+
   it("replaces the final tab with a different editor identity and empty text", async () => {
     const file = render();
     await file.closeDocument(file.activeId);
