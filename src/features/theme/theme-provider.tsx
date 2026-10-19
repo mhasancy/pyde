@@ -62,8 +62,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const theme = useMemo(() => resolveTheme(choice, systemDark), [choice, systemDark]);
   useEffect(() => {
     applyTheme(theme);
-    void backend.setWindowTheme(isDark(theme.flavor) ? "dark" : "light").catch(() => {});
-  }, [theme]);
+    void backend
+      .setWindowTheme(choice.mode === "system" ? null : isDark(theme.flavor) ? "dark" : "light")
+      .catch(() => {});
+  }, [theme, choice.mode]);
 
   const value = useMemo(
     () => ({
