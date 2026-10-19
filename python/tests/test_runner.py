@@ -530,6 +530,30 @@ class DebugTests(unittest.TestCase):
             self.assertEqual(session.process.returncode, 0, msg=session.stderr)
             self.assertEqual(session.stdout.strip(), "['property', 'add', 'index', 'bool']")
 
+    def test_expression_preview_does_not_compare_custom_metaclasses(self):
+        source = textwrap.dedent("""\
+            events = []
+            class Meta(type):
+                def __eq__(cls, other):
+                    events.append('compare')
+                    return True
+            class Item(metaclass=Meta):
+                def __add__(self, other):
+                    events.append('add')
+                    return 3
+            item = Item()
+            answer = item + 1
+            print(events)
+            """)
+        with DebugRun(source) as session:
+            session.pause()
+            session.send(action="run_to", line=source.splitlines().index("answer = item + 1") + 1)
+            session.pause()
+            session.send(action="resume")
+            session.wait()
+            self.assertEqual(session.process.returncode, 0, msg=session.stderr)
+            self.assertEqual(session.stdout.strip(), "['add']")
+
 
 class BdbDebugTests(DebugTests):
     """The same stepping rules with the bdb debugger Python 3.10/3.11 use."""
