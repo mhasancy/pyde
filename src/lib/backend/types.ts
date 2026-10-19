@@ -188,7 +188,7 @@ export interface Backend {
   showWindow(): Promise<void>;
   toggleMaximizeWindow(): Promise<void>;
   toggleFullscreenWindow(): Promise<void>;
-  setWindowTheme(theme: "light" | "dark"): Promise<void>;
+  setWindowTheme(theme: "light" | "dark" | null): Promise<void>;
   /** Asks to close, so the unsaved-changes guard still runs. */
   closeWindow(): Promise<void>;
   localModelStatus(): Promise<LocalModelStatus>;

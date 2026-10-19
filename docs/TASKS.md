@@ -290,4 +290,5 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Keep keyboard focus in the Output/Shell tab strip when using arrow keys, while preserving unfinished input (verified against a running Python Shell).
 - [x] Run all required checks and exercise Run, input, Stop, errors, themes, keyboard access, and reduced motion in the app where available (180 frontend, 63 Python, and 51 Rust tests; Windows desktop plus Latte/Mocha browser checks at 100% and 200%).
 - [x] Review the final changes, update documentation, and open pull request #7 with visual and test evidence.
+- [x] Preserve automatic system appearance for native window chrome when Same as my computer is selected (clears Tauri's explicit theme override; browser light/dark changes verified).
 - [x] Verify the hosted Windows, macOS, and Linux CI checks (all 10 jobs passed on pull request #7).

@@ -28,6 +28,8 @@ keyboard tab changes without taking focus away from the tab strip.
 An isolated Edge browser check exercised Latte and Mocha at 100% and 200% interface size, the Settings
 dialog, menu and tab arrow keys, file-tab Home/End and Ctrl+Tab, the view rail, panel-size restoration,
 and reduced motion. Both themes completed without runtime errors. Contrast tests cover all 90 themes.
+Automatic appearance was checked through light/dark media changes; native chrome releases its forced
+theme when Same as my computer is selected.
 Native-menu and lifecycle tests cover routing, focused Settings, disabled/checked commands, editor-only
 accelerators, queued menu failures, Cancel, save failures, repeated close requests, and listener cleanup.
 Inverting the close guard made five safety tests fail; restoring it made them pass.
