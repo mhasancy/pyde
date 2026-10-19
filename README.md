@@ -23,6 +23,8 @@ It runs on Windows, macOS and Linux and works fully offline.
 - **Small and fast.** [Tauri 2](https://tauri.app) app (no bundled browser), Rust process management,
   a Python process warmed up ahead of time, and output streamed in batches so even endless `print` loops
   don't freeze the window. Open files and unsaved code come back after an unexpected close.
+- **Open Python files from your computer.** The installer registers PyDE for `.py` and `.pyw` files.
+  Choose **Open with > PyDE** to edit a file. It runs only when you press Run.
 
 > Status: early (v0.1). See [`docs/TASKS.md`](docs/TASKS.md) for what's done and what's next.
 
