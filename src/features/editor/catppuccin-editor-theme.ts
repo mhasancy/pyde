@@ -2,7 +2,7 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
-import { accentHex, colorHex, isDark, type Theme } from "@/features/theme/themes";
+import { accentHex, colorHex, isDark, readableHex, type Theme } from "@/features/theme/themes";
 
 /**
  * CodeMirror theme following the Catppuccin style guide
@@ -11,7 +11,8 @@ import { accentHex, colorHex, isDark, type Theme } from "@/features/theme/themes
  */
 export function catppuccinEditorTheme({ flavor, accent }: Theme): Extension {
   const c = (name: Parameters<typeof colorHex>[1]) => colorHex(flavor, name);
-  const a = accentHex(flavor, accent);
+  const ink = (name: Parameters<typeof colorHex>[1]) => readableHex(flavor, c(name));
+  const a = readableHex(flavor, accentHex(flavor, accent));
   const dark = isDark(flavor);
 
   const view = EditorView.theme(
@@ -22,7 +23,7 @@ export function catppuccinEditorTheme({ flavor, accent }: Theme): Extension {
       "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection":
         { backgroundColor: `${c("overlay2")}40` },
       ".cm-activeLine": { backgroundColor: `${c("surface0")}80` },
-      ".cm-gutters": { backgroundColor: c("base"), color: c("overlay1"), border: "none" },
+      ".cm-gutters": { backgroundColor: c("base"), color: ink("overlay1"), border: "none" },
       ".cm-activeLineGutter": { backgroundColor: `${c("surface0")}80`, color: a },
       ".cm-foldPlaceholder": {
         backgroundColor: c("surface0"),
@@ -67,31 +68,35 @@ export function catppuccinEditorTheme({ flavor, accent }: Theme): Extension {
   const highlight = HighlightStyle.define([
     {
       tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.operatorKeyword, t.definitionKeyword],
-      color: c("mauve"),
+      color: ink("mauve"),
     },
-    { tag: [t.string, t.special(t.string), t.docString], color: c("green") },
-    { tag: [t.escape, t.regexp], color: c("pink") },
-    { tag: [t.number, t.bool, t.null, t.atom], color: c("peach") },
-    { tag: [t.comment, t.lineComment, t.blockComment], color: c("overlay2"), fontStyle: "italic" },
+    { tag: [t.string, t.special(t.string), t.docString], color: ink("green") },
+    { tag: [t.escape, t.regexp], color: ink("pink") },
+    { tag: [t.number, t.bool, t.null, t.atom], color: ink("peach") },
+    {
+      tag: [t.comment, t.lineComment, t.blockComment],
+      color: ink("overlay2"),
+      fontStyle: "italic",
+    },
     {
       tag: [
         t.function(t.variableName),
         t.function(t.propertyName),
         t.function(t.definition(t.variableName)),
       ],
-      color: c("blue"),
+      color: ink("blue"),
     },
-    { tag: [t.className, t.typeName, t.definition(t.className)], color: c("yellow") },
-    { tag: [t.self, t.special(t.variableName)], color: c("red") },
-    { tag: [t.propertyName, t.attributeName], color: c("lavender") },
+    { tag: [t.className, t.typeName, t.definition(t.className)], color: ink("yellow") },
+    { tag: [t.self, t.special(t.variableName)], color: ink("red") },
+    { tag: [t.propertyName, t.attributeName], color: ink("lavender") },
     {
       tag: [t.operator, t.derefOperator, t.compareOperator, t.arithmeticOperator],
-      color: c("sky"),
+      color: ink("sky"),
     },
-    { tag: [t.meta, t.annotation], color: c("peach") },
+    { tag: [t.meta, t.annotation], color: ink("peach") },
     {
       tag: [t.punctuation, t.separator, t.bracket, t.paren, t.squareBracket, t.brace],
-      color: c("overlay2"),
+      color: ink("overlay2"),
     },
     { tag: t.variableName, color: c("text") },
     { tag: t.invalid, color: c("red"), textDecoration: "underline wavy" },

@@ -11,11 +11,15 @@ import {
   systemPrefersDark,
 } from "@/features/theme/themes";
 import { backend } from "@/lib/backend";
+import { IS_MAC } from "@/lib/platform";
+import { loadSettings } from "@/lib/settings";
 import App from "./App";
 import "./index.css";
 
 // Apply the saved Catppuccin theme before the first paint.
 applyTheme(resolveTheme(loadThemeChoice(), systemPrefersDark()));
+document.documentElement.dataset.platform = IS_MAC ? "macos" : "other";
+document.documentElement.style.fontSize = `${(loadSettings().uiScale / 100) * 16}px`;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

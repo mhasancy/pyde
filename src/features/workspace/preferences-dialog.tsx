@@ -23,7 +23,7 @@ import {
   flavorLabel,
 } from "@/features/theme/themes";
 import { backend, type LocalModelStatus } from "@/lib/backend";
-import { FONT_SIZES, TAB_SIZES, type Settings } from "@/lib/settings";
+import { FONT_SIZES, TAB_SIZES, UI_SCALES, type Settings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 
 /**
@@ -91,6 +91,13 @@ export function PreferencesDialog({
           </TabsList>
 
           <TabsContent value="look" className="space-y-4 pt-2">
+            <Field label="Interface size">
+              <Choices
+                options={UI_SCALES.map((scale) => ({ value: scale as number, label: `${scale}%` }))}
+                value={settings.uiScale}
+                onPick={(uiScale) => onChange({ uiScale })}
+              />
+            </Field>
             <Field label="Mode">
               <Choices
                 options={MODES.map((mode) => ({ value: mode, label: MODE_LABELS[mode] }))}

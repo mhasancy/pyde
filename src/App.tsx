@@ -42,7 +42,8 @@ import { Toolbar } from "@/features/workspace/toolbar";
 import { BugReportDialog } from "@/features/workspace/bug-report";
 import { backend } from "@/lib/backend";
 import { loadArgs, saveArgs, splitArgs } from "@/lib/args";
-import { FONT_SIZES, loadSettings, saveSettings, type Settings } from "@/lib/settings";
+import { FONT_SIZES } from "@/lib/settings";
+import { useSettings } from "@/lib/use-settings";
 import { errorText } from "@/lib/utils";
 import { APP } from "@/config/about";
 
@@ -76,7 +77,7 @@ export default function App() {
   const [bottomTab, setBottomTab] = useState<"output" | "shell">("output");
   const activeRunner = bottomTab === "shell" ? shell : runner;
   const [notes, setNotes] = useState<Record<string, NoteDraft>>({});
-  const [settings, setSettings] = useState<Settings>(loadSettings);
+  const { settings, updateSettings } = useSettings();
   const [cursor, setCursor] = useState<CursorPosition>({ line: 1, column: 1 });
   const [aboutOpen, setAboutOpen] = useState(false);
   const [bugOpen, setBugOpen] = useState(false);
@@ -98,17 +99,6 @@ export default function App() {
   const [ranCode, setRanCode] = useState("");
   const [ranDocumentId, setRanDocumentId] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  const updateSettings = useCallback(
-    (patch: Partial<Settings>) => {
-      setSettings((current) => {
-        const next = { ...current, ...patch };
-        saveSettings(next);
-        return next;
-      });
-    },
-    [setSettings],
-  );
 
   useEffect(() => {
     if (backend.kind !== "desktop") return;
@@ -434,6 +424,7 @@ export default function App() {
                   {bottomTab === "output" ? (
                     <OutputPanel
                       key="output"
+                      fontSize={settings.fontSize}
                       title={<BottomTabs value={bottomTab} onChange={setBottomTab} />}
                       output={runner.output}
                       state={runner.state}
@@ -445,6 +436,7 @@ export default function App() {
                   ) : (
                     <OutputPanel
                       key="shell"
+                      fontSize={settings.fontSize}
                       title={
                         <>
                           <BottomTabs value={bottomTab} onChange={setBottomTab} />

@@ -22,6 +22,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => query.removeEventListener("change", onChange);
   }, []);
 
+  useEffect(() => {
+    const receive = (event: StorageEvent) => {
+      if (event.key === "pyde.theme" || event.key === null) setChoiceState(loadThemeChoice());
+    };
+    window.addEventListener("storage", receive);
+    return () => window.removeEventListener("storage", receive);
+  }, []);
+
   const theme = useMemo(() => resolveTheme(choice, systemDark), [choice, systemDark]);
   useEffect(() => applyTheme(theme), [theme]);
 
