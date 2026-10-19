@@ -17,8 +17,8 @@ It runs on Windows, macOS and Linux and works fully offline.
   interpreter, Run in terminal and a bug report that opens a pre-filled GitHub issue.
 - **Optional local tutor.** If [Ollama](https://ollama.com) is installed, you can ask a local model for a
   longer explanation. It runs on your computer, so your code never leaves it.
-- **Modern UI** built with [shadcn/ui](https://ui.shadcn.com): Light, Dark or "same as my computer", every
-  PyLabs' own light and dark look (the default), every [Catppuccin](https://catppuccin.com) flavor (Latte,
+- **Modern UI** built with [shadcn/ui](https://ui.shadcn.com): Light, Dark or "same as my computer",
+  neutral macOS light and dark looks by default, PyLabs' own looks, every [Catppuccin](https://catppuccin.com) flavor (Latte,
   Frappé, Macchiato, Mocha), the PyLabs teal accent and all 14 Catppuccin accent colors.
 - **Small and fast.** [Tauri 2](https://tauri.app) app (no bundled browser), Rust process management,
   a Python process warmed up ahead of time, and output streamed in batches so even endless `print` loops
@@ -26,6 +26,7 @@ It runs on Windows, macOS and Linux and works fully offline.
 - **Desktop behavior.** Native macOS menus and traffic lights, a separate Settings window, remembered
   panel sizes and views, keyboard navigation, readable theme colors, reduced motion, and interface sizes
   from 100% to 200%. The editor and output share their own text-size control.
+  Mac window chrome uses native Liquid Glass where available, with an older-system material fallback.
 - **Open Python files from your computer.** The installer registers PyDE for `.py` and `.pyw` files.
   Choose **Open with > PyDE** to edit a file. It runs only when you press Run.
 

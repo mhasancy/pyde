@@ -49,7 +49,7 @@ export function AboutDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
-        <DialogHeader className="items-center text-center">
+        <DialogHeader className="items-center pr-0 text-center">
           <Logo className="size-14" />
           <DialogTitle className="text-xl">{APP.name}</DialogTitle>
           <DialogDescription>{APP.tagline}</DialogDescription>

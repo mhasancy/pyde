@@ -24,11 +24,11 @@ export function SettingsWindow() {
     return () => window.removeEventListener("keydown", close);
   }, []);
   return (
-    <main className="flex h-screen flex-col bg-background text-foreground">
+    <main className="flex h-screen flex-col text-foreground">
       <header
         data-titlebar
         data-tauri-drag-region="deep"
-        className="flex min-h-11 shrink-0 items-center gap-3 border-b bg-card px-4"
+        className="app-chrome flex min-h-11 shrink-0 items-center gap-3 border-b px-4"
       >
         <WindowControls utility />
         <h1 data-tauri-drag-region="deep" className="flex-1 text-center text-sm font-semibold">

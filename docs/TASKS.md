@@ -292,3 +292,19 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Review the final changes, update documentation, and open pull request #7 with visual and test evidence.
 - [x] Preserve automatic system appearance for native window chrome when Same as my computer is selected (clears Tauri's explicit theme override; browser light/dark changes verified).
 - [x] Verify the hosted Windows, macOS, and Linux CI checks (all 10 jobs passed on pull request #7).
+
+## Golden Gate design review, October 20, 2026
+
+- [x] Compare the current UI, fonts, controls, materials, and desktop behavior with Apple's macOS 27 guidance (native desktop foundations are present; custom controls, materials, dialogs, and motion remain approximations).
+- [x] Inspect the available light/dark screenshots against the current source and record runtime limits (the browser preview timed out; live animations and native macOS interactions could not be verified).
+- [x] Report whether the complete design goal is achieved, with concrete remaining gaps (Mac-inspired appearance is established; an exact macOS 27.0.1 match is not established).
+
+## Golden Gate design implementation, October 20, 2026
+
+- [x] Establish shared macOS surface, control, typography, and motion tokens while retaining readable learner text and existing theme choices (181 frontend tests passed; contrast checks now cover all 120 palette/accent combinations).
+- [x] Apply the design consistently to buttons, fields, tabs, menus, popovers, tooltips, notifications, and window/workspace surfaces.
+- [x] Complete Mac-style dialog, sheet, alert, and Settings presentation across their callers without weakening save protection or keyboard access (live Cancel via Enter preserved both unsaved files; Settings keyboard navigation and field focus verified).
+- [x] Integrate supported native macOS materials and preserve accessible fallbacks on other platforms and older macOS versions (native Liquid Glass and older-system fallback configured for main/Settings; actual Mac rendering remains a device check).
+- [x] Match the editor's completion popover and search controls, plus secondary view fields, to the shared design.
+- [x] Run all required checks and verify light/dark appearance, keyboard access, Run, input, Stop, and errors (181 frontend, 63 Python, 52 Rust tests; all format/lint/type/build checks passed; Windows desktop, Latte/Mocha and 200% Settings verified; OS accessibility toggles and real Mac materials remain device checks).
+- [~] Review the final diff, document platform limits, and open a pull request with passing CI (local review and verification complete; publishing and hosted checks next).

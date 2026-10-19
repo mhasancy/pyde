@@ -42,7 +42,7 @@ interface AssistantPanelProps {
 export function AssistantPanel(props: AssistantPanelProps) {
   const { state, explanation, pythonProblem } = props;
   return (
-    <aside aria-label="Assistant" className="flex h-full min-h-0 flex-col bg-sidebar">
+    <aside aria-label="Assistant" className="flex h-full min-h-0 flex-col">
       <header className="flex h-9 shrink-0 items-center gap-2 border-b px-3">
         <LightbulbIcon className="size-4 text-primary" />
         <h2 className="text-sm font-medium">Assistant</h2>
@@ -135,9 +135,7 @@ function ExplanationView({
 
       {explanation.steps.length > 0 && (
         <section className="space-y-2">
-          <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            How to fix it
-          </h4>
+          <h4 className="text-sm font-semibold text-foreground">How to fix it</h4>
           <ol className="space-y-2">
             {explanation.steps.map((step, index) => (
               <li key={index} className="flex gap-2 text-sm">
@@ -153,9 +151,7 @@ function ExplanationView({
 
       {explanation.example && (
         <section className="space-y-2">
-          <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            Example
-          </h4>
+          <h4 className="text-sm font-semibold text-foreground">Example</h4>
           <div className="grid gap-2">
             <CodeSample label="Instead of" tone="wrong" code={explanation.example.wrong} />
             <CodeSample label="Write" tone="right" code={explanation.example.right} />
@@ -165,7 +161,7 @@ function ExplanationView({
 
       {values.length > 0 && (
         <section className="space-y-2">
-          <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          <h4 className="text-sm font-semibold text-foreground">
             {report?.values.length ? "Values on that line" : "Variables when it stopped"}
           </h4>
           <div className="overflow-hidden rounded-lg border">

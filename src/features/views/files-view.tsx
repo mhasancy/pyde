@@ -3,6 +3,7 @@ import { ArrowUpIcon, FileCodeIcon, FolderIcon } from "lucide-react";
 import { toast } from "sonner";
 import { backend, type FileEntry } from "@/lib/backend";
 import { errorText } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 const PYTHON = [".py", ".pyw"];
 
@@ -60,15 +61,15 @@ export function FilesView({
   return (
     <div aria-label="Files" className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-1.5 border-b px-2 py-1.5">
-        <button
-          type="button"
-          className="shrink-0 rounded px-1 text-sm hover:bg-accent disabled:opacity-50"
+        <Button
+          variant="ghost"
+          size="icon-xs"
           aria-label="Up one folder"
           disabled={!up}
           onClick={() => setDir(up)}
         >
           <ArrowUpIcon aria-hidden="true" className="size-3.5" />
-        </button>
+        </Button>
         <span className="truncate text-xs text-muted-foreground" title={dir ?? ""}>
           {dir
             ? `… ${dir

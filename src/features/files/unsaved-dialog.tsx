@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { Logo } from "@/components/logo";
 import {
   Dialog,
   DialogContent,
@@ -23,7 +24,8 @@ export function UnsavedDialog({
   return (
     <Dialog open={names !== null} onOpenChange={(open) => !open && onAnswer("cancel")}>
       <DialogContent showCloseButton={false} presentation="sheet">
-        <DialogHeader>
+        <Logo aria-hidden className="mx-auto size-12" />
+        <DialogHeader className="items-center pr-0 text-center">
           <DialogTitle>Save your changes?</DialogTitle>
           <DialogDescription>
             {names?.length === 1
@@ -32,11 +34,11 @@ export function UnsavedDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onAnswer("cancel")}>
-            Cancel
-          </Button>
-          <Button variant="outline" onClick={() => onAnswer("discard")}>
+          <Button variant="ghost" className="mr-auto" onClick={() => onAnswer("discard")}>
             Don't save
+          </Button>
+          <Button variant="secondary" autoFocus onClick={() => onAnswer("cancel")}>
+            Cancel
           </Button>
           <Button onClick={() => onAnswer("save")}>Save and close</Button>
         </DialogFooter>
