@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     strategy:
@@ -42,6 +46,34 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - name: Check release versions and load notes
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { appendFileSync, readFileSync } from 'node:fs';
+          const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+          const cargo = readFileSync('src-tauri/Cargo.toml', 'utf8');
+          const lock = readFileSync('src-tauri/Cargo.lock', 'utf8');
+          assert.equal(cargo.match(/^version = "([^"]+)"/m)?.[1], version, 'Cargo.toml version must match package.json');
+          assert.equal(lock.match(/name = "pyde"\r?\nversion = "([^"]+)"/)?.[1], version, 'Cargo.lock version must match package.json');
+          const tag = `v${version}`;
+          assert.equal(process.env.GITHUB_REF_TYPE, 'tag', 'Choose a version tag when running the release workflow');
+          assert.equal(process.env.GITHUB_REF_NAME, tag, 'Tag must match the app version');
+          const release = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/releases/tags/${tag}`, {
+            headers: { Authorization: `Bearer ${process.env.GH_TOKEN}`, Accept: 'application/vnd.github+json' },
+          });
+          if (release.status !== 404) {
+            assert.equal(release.status, 200, 'Could not check the existing release');
+            assert.equal((await release.json()).draft, true, 'Published releases cannot be overwritten');
+          }
+          const notes = readFileSync(`docs/releases/${tag}.md`, 'utf8').replace(/\r\n/g, '\n');
+          assert.ok(notes.startsWith(`# PyDE ${tag}\n`), 'Release notes must identify this version');
+          appendFileSync(process.env.GITHUB_OUTPUT, `tag=${tag}\nnotes<<PYDE_RELEASE_NOTES\n${notes}\nPYDE_RELEASE_NOTES\n`);
+          NODE
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
@@ -61,9 +93,27 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: v__VERSION__
+          tagName: ${{ steps.release.outputs.tag }}
           releaseName: PyDE v__VERSION__
-          releaseBody: Download the installer for your system below.
+          releaseBody: ${{ steps.release.outputs.notes }}
+          releaseCommitish: ${{ github.sha }}
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }} --config src-tauri/tauri.bundle-python.conf.json
+
+  checksums:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Add installer checksums to the draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          test "$(gh release view "$tag" --json isDraft --jq '.isDraft')" = true
+          gh release download "$tag" --dir "$RUNNER_TEMP/release-assets" \
+            --pattern '*.exe' --pattern '*.msi' --pattern '*.dmg' --pattern '*.tar.gz' \
+            --pattern '*.AppImage' --pattern '*.deb' --pattern '*.rpm'
+          (cd "$RUNNER_TEMP/release-assets" && sha256sum -- *) > SHA256SUMS.txt
+          gh release upload "$tag" SHA256SUMS.txt --clobber

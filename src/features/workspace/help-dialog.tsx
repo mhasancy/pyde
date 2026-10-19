@@ -17,7 +17,7 @@ const TOPICS: { title: string; text: string }[] = [
       "type your answer beside it and press Enter.",
   },
   {
-    title: "Fix mistakes, without doom",
+    title: "Understand an error",
     text:
       "When a program stops with a red note, the Assistant turns it into plain English: what " +
       "went wrong, and what to try next. It never blames you — every mistake teaches a rule.",
@@ -31,10 +31,10 @@ const TOPICS: { title: string; text: string }[] = [
       "current function) and {continue} (run to the end).",
   },
   {
-    title: "Write down everything",
+    title: "Record values",
     text:
-      "Run menu > Record values on every line runs the whole program and remembers, for every " +
-      "line, what every name held at that moment. The Bird's eye trace view shows the notes; " +
+      "Run > Record Values on Every Line runs your program and remembers values as each line runs. " +
+      "It stops taking notes after 500 steps. The Bird's eye trace view shows the notes; " +
       "click a line to jump to it.",
   },
   {

@@ -182,3 +182,16 @@ full solution. Nothing happens until the learner has Ollama installed, picks a m
 - If a program leaves a background child process holding the output pipes, the UI waits up to 2 s
   for output before reporting the exit.
 - The release workflow builds unsigned installers. Windows SmartScreen and macOS Gatekeeper will warn.
+
+## Versions and release packaging
+
+`package.json` supplies the app version through `tauri.conf.json`; `src-tauri/Cargo.toml` and the
+`pyde` entry in `src-tauri/Cargo.lock` carry the same version. About reads the desktop app version
+through the backend. Release tags use `v<version>`. The release workflow checks these values and loads
+the matching `docs/releases/v<version>.md` before building.
+
+The four release targets are Windows x64, Linux x64, macOS Apple silicon and macOS Intel. Each build
+fetches standalone CPython 3.13 with `uv`, maps `python-runtime/` into the app's `python/` resources,
+and builds with `tauri.bundle-python.conf.json`. Ordinary `pnpm app:build` does not fetch or include
+Python. Installers are uploaded to a draft release for checking before publication. See
+[the release guide](RELEASING.md) for version changes, validation and publication.
