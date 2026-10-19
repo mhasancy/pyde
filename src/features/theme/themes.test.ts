@@ -14,6 +14,17 @@ import {
 } from "./themes";
 
 describe("themeVariables", () => {
+  it("keeps selected view labels readable on their highlight", () => {
+    for (const flavor of FLAVORS) {
+      for (const accent of ACCENTS) {
+        const vars = themeVariables({ flavor, accent });
+        expect(
+          contrastRatio(vars["--primary"]!, vars["--accent"]!),
+          `${flavor}/${accent}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
   it("covers every flavor and accent combination", () => {
     for (const flavor of FLAVORS) {
       for (const accent of ACCENTS) {
@@ -28,7 +39,7 @@ describe("themeVariables", () => {
     const vars = themeVariables({ flavor: "mocha", accent: "mauve" });
     expect(vars["--background"]).toBe("#1e1e2e");
     expect(vars["--foreground"]).toBe("#cdd6f4");
-    expect(vars["--primary"]).toBe("#cba6f7");
+    expect(colorHex("mocha", "mauve")).toBe("#cba6f7");
   });
 
   it("swaps PyLabs surfaces into Latte/Mocha", () => {
@@ -90,6 +101,34 @@ describe("themeVariables", () => {
 
   it("knows which flavors are dark", () => {
     expect(FLAVORS.map(isDark)).toEqual([false, false, true, true, true, true]);
+  });
+
+  it("keeps Run and Stop labels readable when hovered and pressed", () => {
+    const composite = (foreground: string, background: string, alpha: number) =>
+      `#${[1, 3, 5]
+        .map((start) =>
+          Math.round(
+            Number.parseInt(foreground.slice(start, start + 2), 16) * alpha +
+              Number.parseInt(background.slice(start, start + 2), 16) * (1 - alpha),
+          )
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join("")}`;
+    for (const flavor of FLAVORS) {
+      for (const accent of ACCENTS) {
+        const vars = themeVariables({ flavor, accent });
+        for (const role of ["primary", "destructive"]) {
+          for (const alpha of [1, 0.9]) {
+            const background = composite(vars[`--${role}`]!, vars["--card"]!, alpha);
+            expect(
+              contrastRatio(vars[`--${role}-foreground`]!, background),
+              `${flavor}/${accent}/${role}/${alpha}`,
+            ).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+      }
+    }
   });
 });
 

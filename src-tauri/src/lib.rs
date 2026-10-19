@@ -4,6 +4,7 @@
 //! read and save files, and talk to an optional local model. See docs/ARCHITECTURE.md.
 
 mod ai;
+mod desktop;
 mod files;
 mod open_files;
 mod process;
@@ -27,6 +28,7 @@ pub fn run() {
         .manage(runs.clone())
         .manage(open_files)
         .manage(python::PythonCache::default())
+        .manage(desktop::Lifecycle::default())
         .setup(|app| {
             runner::sweep_temp_dirs();
             if let Ok(dir) = tauri::Manager::path(app).resource_dir() {
@@ -34,6 +36,9 @@ pub fn run() {
             }
             // The UI shows the window after its first paint; never leave it hidden if that fails.
             if let Some(window) = tauri::Manager::get_webview_window(app, "main") {
+                if let Err(error) = desktop::fit_window(&window, (760.0, 480.0)) {
+                    log::warn!("Could not fit the editor to the display: {error}");
+                }
                 #[cfg(windows)]
                 if let Err(error) = unsafe { windows_icon::set_taskbar_icon(window.hwnd()?.0) } {
                     log::warn!("Could not set the Windows taskbar icon: {error}");
@@ -74,11 +79,32 @@ pub fn run() {
             open_files::take_open_files,
             ai::local_model_status,
             ai::local_model_generate,
+            desktop::open_settings,
+            desktop::request_app_quit,
+            desktop::finish_app_quit,
+            desktop::hide_main_window,
         ])
         .build(tauri::generate_context!())
         .expect("error while building PyDE");
 
     app.run(move |_app, event| {
+        #[cfg(target_os = "macos")]
+        match &event {
+            RunEvent::ExitRequested { api, .. } => {
+                use std::sync::atomic::Ordering;
+                use tauri::Manager;
+                if !_app
+                    .state::<desktop::Lifecycle>()
+                    .quitting
+                    .load(Ordering::SeqCst)
+                {
+                    api.prevent_exit();
+                    desktop::request_close_check(_app);
+                }
+            }
+            RunEvent::Reopen { .. } => desktop::show_main(_app),
+            _ => {}
+        }
         #[cfg(target_os = "macos")]
         if let RunEvent::Opened { urls } = &event {
             use tauri::{Emitter, Manager};

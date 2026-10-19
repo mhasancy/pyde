@@ -1,3 +1,5 @@
+import type { PyDocument } from "./use-document";
+
 const UNTITLED = "untitled.py";
 
 /** The next free tab id. Ids only have to be unique, not consecutive. */
@@ -12,4 +14,10 @@ export function nextUntitledName(names: readonly string[]): string {
     const candidate = `untitled-${n}.py`;
     if (!names.includes(candidate)) return candidate;
   }
+}
+export function restoreSavedDocuments(
+  docs: readonly PyDocument[],
+  ids: readonly number[],
+): PyDocument[] {
+  return docs.map((doc) => (ids.includes(doc.id) ? { ...doc, text: doc.savedText } : doc));
 }

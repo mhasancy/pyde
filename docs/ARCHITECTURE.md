@@ -90,6 +90,34 @@ on every change, and toggles the `.dark` class for dark flavors. The editor uses
 `catppuccin-editor-theme.ts`, which follows the Catppuccin style guide and is reconfigured through a
 CodeMirror `Compartment` without recreating the editor.
 
+Text accents, muted labels, syntax colors, and Run/Stop labels meet a 4.5:1 contrast floor across all
+90 flavor/accent combinations. Palette swatches keep their original colors. Interface size (100–200%)
+scales the app chrome through the root font size; the editor and output share a separate text-size setting.
+Motion uses shared timing tokens and respects reduced motion, reduced transparency, and increased contrast.
+
+## Desktop windows and workspace
+
+`MenuBar` owns one command list for the in-window Radix menubar and macOS's system menu.
+`src/lib/backend/desktop-menu.ts` builds the native menu, uses system editing actions for the focused
+text field, and keeps editor-only typing keys out of app-wide accelerators. macOS uses real traffic
+lights and an overlay title bar from `tauri.macos.conf.json`. Other platforms use the themed controls;
+the green control and F11 toggle full screen. New windows fit the display's work area, borders and scale.
+
+`desktop.rs` opens one nonmodal Settings window and manages application quitting. The main window's
+save guard runs before closing or quitting; Cancel and failed saves keep it open. On macOS, an approved
+window close stops Python processes and hides the main window; reopening from the Dock brings it back.
+Quit exits only after the guard approves it. Windows/Linux close exits the whole app, including Settings.
+Choosing Don't Save restores the saved versions in memory and immediately writes the recovery session.
+
+Preferences stay in localStorage in each webview. Desktop windows also exchange validated settings and
+theme values through `pyde:preference-changed`; storage notifications alone are unreliable across
+WebView2 environments. A new Settings window requests the main window's current values. Received values
+are persisted without broadcasting them again. The browser preview uses ordinary storage events.
+
+`workspace.ts` validates the saved views, active view, and output visibility. `useDefaultLayout` remembers
+panel proportions for each set of panel IDs. Output and Shell stay mounted when switching tabs, preserving
+input drafts and history. Tab strips, the view toolbar, and menus support keyboard navigation.
+
 ## Local tutor (optional)
 
 `ai.rs` talks to Ollama on `127.0.0.1:11434` (`PYDE_OLLAMA_URL` may choose another loopback address) using `ureq`, without TLS

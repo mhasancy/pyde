@@ -188,8 +188,8 @@ export function contrastRatio(first: string, second: string): number {
 
 /** Keep each hue, bringing small text up to readable contrast on the app's surfaces. */
 export function readableHex(flavor: Flavor, hex: string): string {
-  const surfaces = ["base", "mantle", "surface0"].map((name) =>
-    colorHex(flavor, name as ColorName),
+  const surfaces = ["base", "mantle", "surface0", ...(isDark(flavor) ? ["surface1"] : [])].map(
+    (name) => colorHex(flavor, name as ColorName),
   );
   const target = colorHex(flavor, "text");
   for (let step = 0; step <= 20; step++) {
@@ -226,13 +226,18 @@ export function themeVariables({ flavor, accent }: Theme): Record<string, string
     "--popover-foreground": c("text"),
     "--primary": a,
     "--primary-foreground": onColor,
+    "--shadow-control": "inset 0 1px 0 rgb(255 255 255 / 0.2), 0 1px 2px rgb(0 0 0 / 0.15)",
     "--secondary": c("surface0"),
     "--secondary-foreground": c("text"),
     "--muted": c("surface0"),
     "--muted-foreground": readableHex(flavor, c("subtext0")),
-    "--accent": c("surface1"),
+    "--accent": isDark(flavor) ? c("surface1") : c("surface0"),
     "--accent-foreground": c("text"),
     "--destructive": readableHex(flavor, c("red")),
+    "--destructive-foreground":
+      contrastRatio(readableHex(flavor, c("red")), preferredOnColor) >= 4.5
+        ? preferredOnColor
+        : "#11111b",
     "--border": c("surface0"),
     "--input": c("surface1"),
     "--ring": a,
@@ -265,6 +270,7 @@ export function themeVariables({ flavor, accent }: Theme): Record<string, string
   vars["--window-close"] = "#ff5f57";
   vars["--window-minimize"] = "#febc2e";
   vars["--window-zoom"] = "#28c840";
+  vars["--window-glyph"] = "#11111b";
   return vars;
 }
 

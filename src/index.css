@@ -18,6 +18,7 @@
   --color-window-close: var(--window-close);
   --color-window-minimize: var(--window-minimize);
   --color-window-zoom: var(--window-zoom);
+  --color-window-glyph: var(--window-glyph);
   --color-ctp-rosewater: var(--ctp-rosewater);
   --color-ctp-flamingo: var(--ctp-flamingo);
   --color-ctp-pink: var(--ctp-pink);
@@ -63,6 +64,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -246,7 +248,7 @@ article,
   background-color: var(--background);
 }
 
-:root[data-window-active="false"] [data-window-lights] button:not(:focus-visible) {
+:root[data-window-active="false"] [data-window-lights] button:not(:focus-visible) [data-light] {
   background-color: var(--ctp-surface2);
 }
 
@@ -265,5 +267,8 @@ article,
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  [data-slot="button"]:active {
+    scale: 1;
   }
 }

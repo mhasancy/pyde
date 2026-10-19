@@ -18,7 +18,7 @@ import { EditorTabs } from "@/features/editor/editor-tabs";
 import { UnsavedDialog } from "@/features/files/unsaved-dialog";
 import { useCloseGuard } from "@/features/files/use-close-guard";
 import { useDocument } from "@/features/files/use-document";
-import { OutputPanel } from "@/features/runner/output-panel";
+import { RunnerPanels } from "@/features/runner/runner-panels";
 import { useRunner } from "@/features/runner/use-runner";
 import { useTheme } from "@/features/theme/theme-context";
 import { ExceptionView } from "@/features/views/exception-view";
@@ -44,13 +44,21 @@ import { backend } from "@/lib/backend";
 import { loadArgs, saveArgs, splitArgs } from "@/lib/args";
 import { FONT_SIZES } from "@/lib/settings";
 import { useSettings } from "@/lib/use-settings";
+import { useDefaultLayout } from "react-resizable-panels";
+import { layoutStorage, loadWorkspace, saveWorkspace } from "@/features/workspace/workspace";
+import { IS_MAC } from "@/lib/platform";
+import { toast } from "sonner";
 import { errorText } from "@/lib/utils";
 import { APP } from "@/config/about";
 
 export default function App() {
   const { theme } = useTheme();
   const file = useDocument();
-  const closeGuard = useCloseGuard({ dirtyDocs: file.dirtyDocs, save: file.saveDocument });
+  const closeGuard = useCloseGuard({
+    dirtyDocs: file.dirtyDocs,
+    save: file.saveDocument,
+    discard: file.discardChanges,
+  });
   // Every run's final values feed the plotter; crashes feed it too (the runner
   // gathers them whatever way the program ended, unless it was stopped).
   const pauseShown = useRef(false);
@@ -81,9 +89,10 @@ export default function App() {
   const [cursor, setCursor] = useState<CursorPosition>({ line: 1, column: 1 });
   const [aboutOpen, setAboutOpen] = useState(false);
   const [bugOpen, setBugOpen] = useState(false);
-  const [outputOpen, setOutputOpen] = useState(true);
-  const [openViews, setOpenViews] = useState<ViewId[]>(["assistant"]);
-  const [activeView, setActiveView] = useState<ViewId | null>("assistant");
+  const [initialWorkspace] = useState(loadWorkspace);
+  const [outputOpen, setOutputOpen] = useState(initialWorkspace.outputOpen);
+  const [openViews, setOpenViews] = useState<ViewId[]>(initialWorkspace.openViews);
+  const [activeView, setActiveView] = useState<ViewId | null>(initialWorkspace.activeView);
   const [inspected, setInspected] = useState<ValueInfo | null>(null);
   const [history, setHistory] = useState<RunHistory[]>([]);
   const [argsLine, setArgsLine] = useState(loadArgs);
@@ -99,6 +108,29 @@ export default function App() {
   const [ranCode, setRanCode] = useState("");
   const [ranDocumentId, setRanDocumentId] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const openPreferences = useCallback(() => {
+    if (backend.kind === "browser") setPreferencesOpen(true);
+    else
+      void backend.openSettings().catch((error) => {
+        toast.error(errorText(error));
+        setPreferencesOpen(true);
+      });
+  }, [setPreferencesOpen]);
+  const horizontalLayout = useDefaultLayout({
+    id: "pyde.horizontal-layout",
+    panelIds: activeView === null ? ["editor-area"] : ["editor-area", "views"],
+    storage: layoutStorage,
+    onlySaveAfterUserInteractions: true,
+  });
+  const verticalLayout = useDefaultLayout({
+    id: "pyde.vertical-layout",
+    panelIds: outputOpen ? ["editor", "output"] : ["editor"],
+    storage: layoutStorage,
+    onlySaveAfterUserInteractions: true,
+  });
+  useEffect(() => {
+    saveWorkspace({ outputOpen, openViews, activeView });
+  }, [outputOpen, openViews, activeView]);
 
   useEffect(() => {
     if (backend.kind !== "desktop") return;
@@ -133,6 +165,11 @@ export default function App() {
       repl: true,
     });
   }, [settings.pythonPath, startShellRun]);
+  const focusShell = useCallback(() => {
+    setOutputOpen(true);
+    setBottomTab("shell");
+    requestAnimationFrame(() => shellInputRef.current?.focus());
+  }, [setOutputOpen, setBottomTab]);
 
   // The first visit to the Shell tab starts a prompt; after that, "Restart shell" does.
   const shellStarted = useRef(false);
@@ -142,7 +179,9 @@ export default function App() {
     startShell();
   }, [bottomTab, startShell]);
   useEffect(() => {
-    if (bottomTab === "shell" && shell.state === "running") shellInputRef.current?.focus();
+    const keyboardTab = document.activeElement?.matches('[role="tab"]:focus-visible');
+    if (bottomTab === "shell" && shell.state === "running" && !keyboardTab)
+      shellInputRef.current?.focus();
   }, [bottomTab, shell.state]);
 
   // Live check and `math.` completions come from the learner's own Python, on this computer.
@@ -203,9 +242,26 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        document.querySelector('[data-slot="dialog-content"][data-state="open"]')
+      )
+        return;
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
-      if (event.key === "F5") {
+      if (event.ctrlKey && event.key === "Tab") {
+        event.preventDefault();
+        const index = file.docs.findIndex((doc) => doc.id === file.activeId);
+        const next =
+          file.docs[(index + (event.shiftKey ? -1 : 1) + file.docs.length) % file.docs.length];
+        if (next) file.selectDocument(next.id);
+        return;
+      }
+      if (IS_MAC && backend.kind === "desktop") return;
+      if (event.key === "F11" && !mod) {
+        event.preventDefault();
+        void backend.toggleFullscreenWindow();
+      } else if (event.key === "F5") {
         event.preventDefault();
         // Run menu: F5 run, Ctrl+F5 nice debugger, Shift+F5 fast debugger.
         void run(mod ? "nice" : event.shiftKey ? "fast" : "plain");
@@ -230,18 +286,20 @@ export default function App() {
         void runner.debugCommand("resume");
       } else if (event.key === "t" && mod) {
         event.preventDefault();
-        void runInTerminal();
-      } else if (event.altKey && (key === "e" || key === "s")) {
+        if (IS_MAC && !event.altKey) file.newFile();
+        else void runInTerminal();
+      } else if (
+        IS_MAC
+          ? mod && event.altKey && (key === "1" || key === "2")
+          : event.altKey && (key === "e" || key === "s")
+      ) {
         // Focus editor / focus shell, like Thonny's View items. The shell
         // reappears first if the learner had hidden it, then the caret moves in.
         event.preventDefault();
-        if (key === "e") {
+        if (key === "e" || key === "1") {
           viewRef.current?.focus();
         } else {
-          setOutputOpen(true);
-          requestAnimationFrame(() =>
-            (bottomTab === "shell" ? shellInputRef : inputRef).current?.focus(),
-          );
+          focusShell();
         }
       } else if (mod && key === "s") {
         event.preventDefault();
@@ -252,7 +310,12 @@ export default function App() {
         }
       } else if (mod && key === "w") {
         event.preventDefault();
-        void (event.shiftKey ? file.closeAllDocuments() : file.closeDocument(file.activeId));
+        void ((IS_MAC ? event.altKey : event.shiftKey)
+          ? file.closeAllDocuments()
+          : file.closeDocument(file.activeId));
+      } else if (mod && key === ",") {
+        event.preventDefault();
+        openPreferences();
       } else if (mod && key === "g") {
         event.preventDefault();
         setGotoOpen(true);
@@ -280,7 +343,7 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     activeRunner,
-    bottomTab,
+    focusShell,
     cursor.line,
     file,
     run,
@@ -288,6 +351,7 @@ export default function App() {
     runner,
     settings.fontSize,
     updateSettings,
+    openPreferences,
   ]);
 
   const jump = (line: number) => {
@@ -330,7 +394,7 @@ export default function App() {
         onToggleView={toggleView}
         onOpenHelp={() => setHelpOpen(true)}
         onFocusEditor={() => viewRef.current?.focus()}
-        onFocusShell={() => (bottomTab === "shell" ? shellInputRef : inputRef).current?.focus()}
+        onFocusShell={focusShell}
         onMinimize={() => void backend.minimizeWindow()}
         onIncreaseFont={() =>
           updateSettings({ fontSize: Math.min(FONT_SIZES.max, settings.fontSize + 1) })
@@ -357,7 +421,7 @@ export default function App() {
         onManagePackages={() => setPackagesOpen(true)}
         onOpenSystemShell={() => void backend.openSystemTerminal().catch(() => undefined)}
         onRevealAppFolder={() => void backend.revealAppFolder().catch(() => undefined)}
-        onPreferences={() => setPreferencesOpen(true)}
+        onPreferences={openPreferences}
         onVersionHistory={() =>
           void backend.openExternal(`${APP.repository}/releases`).catch(() => undefined)
         }
@@ -372,10 +436,14 @@ export default function App() {
         }
       />
 
-      <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
-        <ResizablePanel defaultSize="76" minSize="35">
-          <ResizablePanelGroup orientation="vertical">
-            <ResizablePanel defaultSize="72" minSize="20">
+      <ResizablePanelGroup
+        orientation="horizontal"
+        className="min-h-0 flex-1"
+        {...horizontalLayout}
+      >
+        <ResizablePanel id="editor-area" defaultSize="76%" minSize="300px">
+          <ResizablePanelGroup orientation="vertical" {...verticalLayout}>
+            <ResizablePanel id="editor" defaultSize="72%" minSize="150px">
               <div className="flex h-full min-h-0 flex-col">
                 <EditorTabs
                   tabs={file.docs.map((doc) => ({
@@ -393,7 +461,12 @@ export default function App() {
                     onStep={(action) => void runner.debugCommand(action)}
                   />
                 )}
-                <div className="min-h-0 flex-1">
+                <div
+                  id={`editor-panel-${file.activeId}`}
+                  role="tabpanel"
+                  aria-labelledby={`editor-tab-${file.activeId}`}
+                  className="min-h-0 flex-1"
+                >
                   <CodeEditor
                     documentId={file.doc.id}
                     initialValue={file.doc.text}
@@ -420,46 +493,17 @@ export default function App() {
             {outputOpen && (
               <>
                 <ResizableHandle />
-                <ResizablePanel defaultSize="28" minSize="15">
-                  {bottomTab === "output" ? (
-                    <OutputPanel
-                      key="output"
-                      fontSize={settings.fontSize}
-                      title={<BottomTabs value={bottomTab} onChange={setBottomTab} />}
-                      output={runner.output}
-                      state={runner.state}
-                      inputRef={inputRef}
-                      onSendLine={(line) => void runner.sendLine(line)}
-                      onCloseInput={() => void runner.closeInput()}
-                      onClear={runner.clear}
-                    />
-                  ) : (
-                    <OutputPanel
-                      key="shell"
-                      fontSize={settings.fontSize}
-                      title={
-                        <>
-                          <BottomTabs value={bottomTab} onChange={setBottomTab} />
-                          {!shell.busy && (
-                            <button
-                              type="button"
-                              className="ml-2 text-xs text-primary hover:underline"
-                              onClick={startShell}
-                            >
-                              Restart shell
-                            </button>
-                          )}
-                        </>
-                      }
-                      emptyHint={<p className="text-sm text-muted-foreground">Starting Python…</p>}
-                      output={shell.output}
-                      state={shell.state}
-                      inputRef={shellInputRef}
-                      onSendLine={(line) => void shell.sendLine(line)}
-                      onCloseInput={() => void shell.closeInput()}
-                      onClear={shell.clear}
-                    />
-                  )}
+                <ResizablePanel id="output" defaultSize="28%" minSize="90px">
+                  <RunnerPanels
+                    runner={runner}
+                    shell={shell}
+                    tab={bottomTab}
+                    onTabChange={setBottomTab}
+                    onRestartShell={startShell}
+                    inputRef={inputRef}
+                    shellInputRef={shellInputRef}
+                    fontSize={settings.fontSize}
+                  />
                 </ResizablePanel>
               </>
             )}
@@ -468,7 +512,7 @@ export default function App() {
         {activeView !== null && (
           <>
             <ResizableHandle />
-            <ResizablePanel defaultSize="24" minSize="18">
+            <ResizablePanel id="views" defaultSize="24%" minSize="200px">
               <ViewsDock open={openViews} active={activeView} onActivate={activateView}>
                 {activeView === "assistant" && (
                   <AssistantPanel
@@ -570,6 +614,7 @@ export default function App() {
         cursor={cursor}
         path={file.doc.path}
         fontSize={settings.fontSize}
+        tabSize={settings.tabSize}
         onFontSize={(fontSize) => updateSettings({ fontSize })}
       />
       <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
@@ -624,39 +669,6 @@ export default function App() {
 }
 
 /** Output (the program's run) and Shell (type Python one line at a time), Thonny-style. */
-function BottomTabs({
-  value,
-  onChange,
-}: {
-  value: "output" | "shell";
-  onChange: (tab: "output" | "shell") => void;
-}) {
-  return (
-    <div
-      role="tablist"
-      aria-label="Bottom panel"
-      className="flex rounded-md bg-foreground/[0.06] p-0.5"
-    >
-      {(["output", "shell"] as const).map((tab) => (
-        <button
-          key={tab}
-          type="button"
-          role="tab"
-          aria-selected={value === tab}
-          onClick={() => onChange(tab)}
-          className={
-            value === tab
-              ? "rounded-[5px] bg-background px-2.5 py-px text-xs font-medium text-foreground shadow-xs ring-1 ring-foreground/10"
-              : "rounded-[5px] px-2.5 py-px text-xs text-muted-foreground hover:text-foreground"
-          }
-        >
-          {tab === "output" ? "Output" : "Shell"}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** The folder of a saved file, or null for an unsaved one. */
 function parentOf(path: string | null): string | null {
   if (!path) return null;

@@ -1,5 +1,6 @@
 import { VIEW_DEFS } from "./view-defs";
 import { cn } from "@/lib/utils";
+import { Toolbar } from "radix-ui";
 import type { ViewId } from "./hint";
 
 /**
@@ -20,9 +21,14 @@ export function ViewsDock({
   const openDefs = VIEW_DEFS.filter((def) => open.includes(def.id));
   return (
     <aside aria-label="Views" className="flex h-full min-h-0 items-stretch bg-sidebar">
-      <nav aria-label="View buttons" className="flex w-9 shrink-0 flex-col gap-0.5 border-r py-1">
+      <Toolbar.Root
+        orientation="vertical"
+        loop
+        aria-label="View buttons"
+        className="flex w-9 shrink-0 flex-col gap-0.5 border-r py-1"
+      >
         {openDefs.map((def) => (
-          <button
+          <Toolbar.Button
             key={def.id}
             type="button"
             title={def.label}
@@ -35,10 +41,12 @@ export function ViewsDock({
             )}
           >
             <def.icon className="size-4" aria-hidden="true" />
-          </button>
+          </Toolbar.Button>
         ))}
-      </nav>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+      </Toolbar.Root>
+      <div key={active} className="panel-reveal flex min-h-0 min-w-0 flex-1 flex-col">
+        {children}
+      </div>
     </aside>
   );
 }

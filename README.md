@@ -23,6 +23,9 @@ It runs on Windows, macOS and Linux and works fully offline.
 - **Small and fast.** [Tauri 2](https://tauri.app) app (no bundled browser), Rust process management,
   a Python process warmed up ahead of time, and output streamed in batches so even endless `print` loops
   don't freeze the window. Open files and unsaved code come back after an unexpected close.
+- **Desktop behavior.** Native macOS menus and traffic lights, a separate Settings window, remembered
+  panel sizes and views, keyboard navigation, readable theme colors, reduced motion, and interface sizes
+  from 100% to 200%. The editor and output share their own text-size control.
 - **Open Python files from your computer.** The installer registers PyDE for `.py` and `.pyw` files.
   Choose **Open with > PyDE** to edit a file. It runs only when you press Run.
 
@@ -115,6 +118,21 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · adding error expl
 | End input (EOF)              | <kbd>Ctrl</kbd>+<kbd>D</kbd> before typing an answer                                                                       |
 
 The Edit menu lists more (comment toggles, Find & Replace, indent), each with its shortcut.
+
+On macOS, use **Command** in place of Ctrl and **Option** in place of Alt in the table, except:
+
+| Action                         | macOS shortcut                      |
+| ------------------------------ | ----------------------------------- |
+| New tab                        | Command+T                           |
+| Run in a terminal window       | Command+Option+T                    |
+| Close all files / Close window | Command+Option+W / Command+Shift+W  |
+| Focus editor / Shell           | Command+Option+1 / Command+Option+2 |
+| Full screen                    | Control+Command+F                   |
+
+On every platform, **Ctrl+Tab** switches files and **Command+,** (macOS) or **Ctrl+,** opens Settings.
+On Windows/Linux, **F11** toggles full screen. Arrow keys move between menus, tabs, and view buttons;
+Home/End select the first/last file tab. Closing a macOS window keeps PyDE available in the Dock;
+**Command+Q** quits after checking for unsaved changes.
 
 ## License
 

@@ -9,5 +9,6 @@ describe("shortcutLabel", () => {
     expect(shortcutLabel("CmdOrCtrl+,", true)).toBe("⌘,");
     expect(shortcutLabel("Ctrl+Cmd+F", true)).toBe("⌃⌘F");
     expect(shortcutLabel("F5", true)).toBe("F5");
+    expect(shortcutLabel("CmdOrCtrl++", true)).toBe("⌘+");
   });
 });

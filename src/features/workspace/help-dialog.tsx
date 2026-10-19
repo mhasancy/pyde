@@ -1,3 +1,4 @@
+import { IS_MAC, shortcutLabel } from "@/lib/platform";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,9 +12,9 @@ const TOPICS: { title: string; text: string }[] = [
   {
     title: "Write and run a program",
     text:
-      "Type Python code in the big editor. Press Ctrl+S to save, then F5 to run. What the " +
-      "program prints appears in the Shell (Output) below the editor. The empty box there is " +
-      "where the program asks you to type your answer.",
+      "Type Python code in the big editor. Press {save} to save, then F5 to run. What the " +
+      "program prints appears in Output below the editor. When the program asks a question, " +
+      "type your answer beside it and press Enter.",
   },
   {
     title: "Fix mistakes, without doom",
@@ -24,10 +25,10 @@ const TOPICS: { title: string; text: string }[] = [
   {
     title: "Watch a program run",
     text:
-      "Run menu > Debug current script, nice and slow makes the program wait at every line, so " +
-      "you can look around. The blue line shows where it waits. The DebugBar names the " +
+      "Run > Debug Slowly makes the program wait at every line, so " +
+      "you can look around. The blue line shows where it waits. The bar above the editor shows the " +
       "variables and their values. Step with F6 (next line), F7 (follow a call), F8 (finish the " +
-      "current function) and Ctrl+F12 (run to the end).",
+      "current function) and {continue} (run to the end).",
   },
   {
     title: "Write down everything",
@@ -39,9 +40,13 @@ const TOPICS: { title: string; text: string }[] = [
   {
     title: "Stop things",
     text:
-      "Ctrl+F2 (or the stop button, or Run > Interrupt) ends the running program and any " +
+      "{stop} (or the Stop button, or Run > Stop the Program) ends the running program and any " +
       "children it started. Run > Send end-of-file closes the program's input, which ends " +
       "programs that loop over input().",
+  },
+  {
+    title: "Move around with the keyboard",
+    text: "Use {editor} to return to your code and {shell} to open the Python Shell. Use Ctrl+Tab to switch files. Arrow keys move between tabs, menus, and view buttons. Open Settings with {settings} to change colors and text size.",
   },
   {
     title: "Extra libraries",
@@ -79,7 +84,15 @@ export function HelpDialog({
           {TOPICS.map((topic) => (
             <section key={topic.title}>
               <h3 className="text-sm font-semibold">{topic.title}</h3>
-              <p className="text-sm text-muted-foreground">{topic.text}</p>
+              <p className="text-sm text-muted-foreground">
+                {topic.text
+                  .replace("{save}", shortcutLabel("CmdOrCtrl+S"))
+                  .replace("{continue}", shortcutLabel("CmdOrCtrl+F12"))
+                  .replace("{stop}", shortcutLabel("CmdOrCtrl+F2"))
+                  .replace("{editor}", shortcutLabel(IS_MAC ? "CmdOrCtrl+Alt+1" : "Alt+E"))
+                  .replace("{shell}", shortcutLabel(IS_MAC ? "CmdOrCtrl+Alt+2" : "Alt+S"))
+                  .replace("{settings}", shortcutLabel("CmdOrCtrl+,"))}
+              </p>
             </section>
           ))}
         </div>

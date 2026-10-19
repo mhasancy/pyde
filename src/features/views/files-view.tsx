@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ArrowUpIcon, FileCodeIcon, FolderIcon } from "lucide-react";
 import { toast } from "sonner";
 import { backend, type FileEntry } from "@/lib/backend";
 import { errorText } from "@/lib/utils";
@@ -66,7 +67,7 @@ export function FilesView({
           disabled={!up}
           onClick={() => setDir(up)}
         >
-          ↑
+          <ArrowUpIcon aria-hidden="true" className="size-3.5" />
         </button>
         <span className="truncate text-xs text-muted-foreground" title={dir ?? ""}>
           {dir
@@ -90,7 +91,7 @@ export function FilesView({
             <li key={entry.name}>
               <button
                 type="button"
-                className="w-full truncate rounded px-2 py-1 text-left hover:bg-accent"
+                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
                 onClick={() => {
                   const path = joinPath(dir!, entry.name);
                   if (entry.isDir) setDir(path);
@@ -98,7 +99,18 @@ export function FilesView({
                   else toast(`${entry.name} is not a Python file.`);
                 }}
               >
-                {entry.isDir ? "📁" : "🐍"} <span className="font-mono text-sm">{entry.name}</span>
+                {entry.isDir ? (
+                  <FolderIcon
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted-foreground"
+                  />
+                ) : (
+                  <FileCodeIcon
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted-foreground"
+                  />
+                )}{" "}
+                <span className="truncate">{entry.name}</span>
               </button>
             </li>
           ))}

@@ -3,6 +3,7 @@ import { useRef, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { tabIndexForKey } from "./tab-navigation";
 
 export interface EditorTab {
   id: number;
@@ -24,12 +25,11 @@ export function EditorTabs({ tabs, activeId, onSelect, onClose }: EditorTabsProp
   // Left/Right move between tabs like in browsers, wrapping around. Only the selected tab and
   // its close button are stops in the tab order.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     const index = tabs.findIndex((tab) => tab.id === activeId);
-    if (index < 0) return;
+    const nextIndex = tabIndexForKey(event.key, index, tabs.length);
+    if (nextIndex === null || (event.target as HTMLElement).getAttribute("role") !== "tab") return;
     event.preventDefault();
-    const step = event.key === "ArrowRight" ? 1 : -1;
-    const next = tabs[(index + step + tabs.length) % tabs.length]!;
+    const next = tabs[nextIndex]!;
     onSelect(next.id);
     listRef.current?.querySelector<HTMLElement>(`[data-tab-id="${next.id}"]`)?.focus();
   };
@@ -48,7 +48,7 @@ export function EditorTabs({ tabs, activeId, onSelect, onClose }: EditorTabsProp
           <div
             key={tab.id}
             className={cn(
-              "flex h-7 max-w-64 min-w-0 shrink-0 items-center rounded-md pr-0.5 pl-1 text-[13px]",
+              "flex h-7 max-w-64 min-w-0 shrink-0 items-center rounded-md pr-0.5 pl-1 text-sm",
               selected
                 ? "bg-background shadow-xs ring-1 ring-foreground/10"
                 : "hover:bg-foreground/5",
@@ -58,6 +58,9 @@ export function EditorTabs({ tabs, activeId, onSelect, onClose }: EditorTabsProp
               type="button"
               role="tab"
               aria-selected={selected}
+              aria-controls={`editor-panel-${tab.id}`}
+              id={`editor-tab-${tab.id}`}
+              aria-label={`${tab.name}${tab.dirty ? ", unsaved changes" : ""}`}
               tabIndex={selected ? 0 : -1}
               data-tab-id={tab.id}
               onClick={(event) => {
@@ -71,7 +74,7 @@ export function EditorTabs({ tabs, activeId, onSelect, onClose }: EditorTabsProp
                 !selected && "text-muted-foreground",
               )}
             >
-              <FileCodeIcon className="size-3.5 shrink-0" />
+              <FileCodeIcon aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="truncate" title={tab.name}>
                 {tab.name}
               </span>

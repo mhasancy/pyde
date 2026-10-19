@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { backend } from "@/lib/backend";
 import { addRecent, loadRecents } from "@/lib/recents";
 import { errorText } from "@/lib/utils";
-import { nextDocumentId, nextUntitledName } from "./documents";
+import { nextDocumentId, nextUntitledName, restoreSavedDocuments } from "./documents";
 import { fileName, sameFilePath, withPyExtension } from "./paths";
 import { loadSession, saveSession, type StoredDocument } from "./session";
 
@@ -93,6 +93,18 @@ export function useDocument() {
   }, [docs, activeId]);
 
   const setText = useCallback((text: string) => update(active.id, { text }), [active.id, update]);
+  const discardChanges = useCallback(
+    (ids: readonly number[]) => {
+      const restored = restoreSavedDocuments(latestDocs.current, ids);
+      setState((current) => ({ ...current, docs: restoreSavedDocuments(current.docs, ids) }));
+      // Quit may finish before the debounced recovery write runs.
+      saveSession({
+        docs: restored,
+        activeIndex: restored.findIndex((doc) => doc.id === activeId),
+      });
+    },
+    [activeId],
+  );
 
   const remember = useCallback((path: string) => setRecents(addRecent(path)), []);
 
@@ -284,6 +296,7 @@ export function useDocument() {
     dirtyDocs,
     recents,
     setText,
+    discardChanges,
     newFile,
     openFile,
     openPath,

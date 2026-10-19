@@ -1,15 +1,26 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { Channel, invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open, save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import type { Backend, FileEntry, LintFact, LocalModelStatus, PythonInfo, RunEvent } from "./types";
+import type {
+  Backend,
+  FileEntry,
+  LintFact,
+  LocalModelStatus,
+  PreferenceChange,
+  PythonInfo,
+  RunEvent,
+} from "./types";
+import { setAppMenu } from "./desktop-menu";
+import { IS_MAC } from "../platform";
 
 const PYTHON_FILES = [{ name: "Python", extensions: ["py", "pyw"] }];
 
 /** Set once the learner has answered the close prompt, so the window may close for real. */
 let closing = false;
+let closePending = false;
 
 /** Backend implemented by the Tauri commands in src-tauri/src. */
 export const desktopBackend: Backend = {
@@ -73,27 +84,101 @@ export const desktopBackend: Backend = {
   confirm: (message, title) => ask(message, { title, kind: "warning" }),
   openExternal: (url) => openUrl(url),
   appVersion: () => getVersion(),
+  setAppMenu,
+  openSettings: () => invoke("open_settings"),
+  publishPreference: (change) => emit("pyde:preference-changed", change),
+  async onPreferenceChange(handler) {
+    const label = getCurrentWindow().label;
+    const off = await listen<PreferenceChange>("pyde:preference-changed", ({ payload }) => {
+      if (payload.key !== "request" || label === "main") handler(payload);
+    });
+    try {
+      if (label === "settings") await emit("pyde:preference-changed", { key: "request" });
+      return off;
+    } catch (error) {
+      off();
+      throw error;
+    }
+  },
+  quitApp: () => invoke("request_app_quit"),
+  async onWindowState(handler) {
+    const window = getCurrentWindow();
+    let revision = 0;
+    let active = true;
+    const refresh = async () => {
+      const current = ++revision;
+      const [focused, fullscreen] = await Promise.all([window.isFocused(), window.isFullscreen()]);
+      if (active && current === revision) handler({ focused, fullscreen });
+    };
+    const passiveRefresh = () => void refresh().catch(() => {});
+    const unlistenFocus = await window.onFocusChanged(passiveRefresh);
+    let unlistenResize: (() => void) | undefined;
+    try {
+      unlistenResize = await window.onResized(passiveRefresh);
+      await refresh();
+      return () => {
+        active = false;
+        unlistenFocus();
+        unlistenResize?.();
+      };
+    } catch (error) {
+      active = false;
+      unlistenFocus();
+      unlistenResize?.();
+      throw error;
+    }
+  },
 
   setWindowTitle: (title) => getCurrentWindow().setTitle(title),
 
-  onCloseRequested(handler) {
-    return getCurrentWindow().onCloseRequested(async (event) => {
-      if (closing) return; // Our own close call: let it through.
-      // Hold the close until the handler answers (it may wait for the learner), then close by hand.
-      event.preventDefault();
-      if (await handler().catch(() => true)) {
-        // destroy, not close: with a close-requested listener registered, close() just
-        // asks again and Tauri's own wrapper ends the flow with destroy() anyway.
-        closing = true;
-        await getCurrentWindow().destroy();
+  async onCloseRequested(handler) {
+    const window = getCurrentWindow();
+    const check = async (quit: boolean) => {
+      if (closePending || closing) return;
+      closePending = true;
+      try {
+        if (!(await handler().catch(() => false))) return;
+        if (quit || !IS_MAC) {
+          closing = true;
+          try {
+            await invoke("finish_app_quit");
+          } catch (error) {
+            closing = false;
+            throw error;
+          }
+        } else {
+          await invoke("hide_main_window");
+        }
+      } finally {
+        closePending = false;
       }
+    };
+    const unlistenClose = await window.onCloseRequested(async (event) => {
+      if (closing) return;
+      event.preventDefault();
+      await check(false);
     });
+    try {
+      const unlistenQuit = await listen("pyde:quit-requested", () => void check(true));
+      return () => {
+        unlistenClose();
+        unlistenQuit();
+      };
+    } catch (error) {
+      unlistenClose();
+      throw error;
+    }
   },
 
   minimizeWindow: () => getCurrentWindow().minimize(),
   showWindow: () => getCurrentWindow().show(),
   toggleMaximizeWindow: () => getCurrentWindow().toggleMaximize(),
+  toggleFullscreenWindow: async () => {
+    const window = getCurrentWindow();
+    await window.setFullscreen(!(await window.isFullscreen()));
+  },
   closeWindow: () => getCurrentWindow().close(),
+  setWindowTheme: (theme) => getCurrentWindow().setTheme(theme),
 
   localModelStatus: () => invoke<LocalModelStatus>("local_model_status"),
   localModelGenerate: (model, prompt) => invoke<string>("local_model_generate", { model, prompt }),
