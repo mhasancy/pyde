@@ -48,17 +48,11 @@ learner code ──► python/pyde_runner.py ──► ErrorReport (JSON facts)
 
 Ideas, roughly by how often beginners hit them. Move an item to `docs/TASKS.md` when you start it.
 
-- `'str' object does not support item assignment` (strings can't be changed in place)
-- `list.remove(x): x not in list` and `.index()` not found
-- `TypeError: 'str' object cannot be interpreted as an integer` (`range(input())`)
-- `TypeError: list indices must be integers or slices, not str` (often `for i in items: items[i]`)
-- `SyntaxError: invalid syntax` with `else if` (suggest `elif`)
-- `SyntaxError` for a missing `:` after `else`, and keywords used as names (`class = ...`)
+- `SyntaxError` for a missing `:` after `else`
 - `NameError` for a misspelled variable whose closest match is a _local_ (already covered) vs. one only
   defined inside another function (scope)
 - `AttributeError: 'list' object has no attribute 'split'` (method on the wrong type)
-- `ValueError: math domain error`, `OverflowError`
 - Fixtures for the `permission-error` and `memory` rules (rules exist, fixtures missing)
-- An `IsADirectoryError` rule (opening a folder instead of a file)
+- An `is-a-directory` fixture (needs Linux/macOS; Windows reports a folder as PermissionError)
 - A `syntax-generic` fixture that really falls through
 - `attribute-partially-initialized` fixture (a learner file that imports itself)

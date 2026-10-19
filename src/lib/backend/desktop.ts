@@ -3,7 +3,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open, save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import type { Backend, FileEntry, LocalModelStatus, PythonInfo, RunEvent } from "./types";
+import type { Backend, FileEntry, LintFact, LocalModelStatus, PythonInfo, RunEvent } from "./types";
 
 const PYTHON_FILES = [{ name: "Python", extensions: ["py", "pyw"] }];
 
@@ -28,6 +28,16 @@ export const desktopBackend: Backend = {
   stop: (runId) => invoke("stop_program", { runId }),
   debugCommand: (runId, action, line) =>
     invoke("debug_command", { runId, command: { action, line: line ?? null } }),
+  lint: (code, python) =>
+    invoke<LintFact[]>("python_tool_request", {
+      python: python ?? null,
+      request: { kind: "lint", code },
+    }),
+  moduleMembers: (module, python) =>
+    invoke<string[]>("python_tool_request", {
+      python: python ?? null,
+      request: { kind: "members", module },
+    }),
   runInTerminal: (script, python) => invoke("run_in_terminal", { script, python: python ?? null }),
   pipList: (python) => invoke("pip_list", { python: python ?? null }),
   pipChange: (action, pkg, python) =>
@@ -68,6 +78,7 @@ export const desktopBackend: Backend = {
   },
 
   minimizeWindow: () => getCurrentWindow().minimize(),
+  showWindow: () => getCurrentWindow().show(),
   toggleMaximizeWindow: () => getCurrentWindow().toggleMaximize(),
   closeWindow: () => getCurrentWindow().close(),
 

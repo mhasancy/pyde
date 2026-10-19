@@ -29,6 +29,14 @@ describe("appendOutput", () => {
     expect(buffer.total).toBe(6);
   });
 
+  it("rewrites the line on a lone carriage return, like a terminal", () => {
+    let buffer = appendOutput(EMPTY_OUTPUT, "stdout", "start\n10%");
+    buffer = appendOutput(buffer, "stdout", "\r50%");
+    buffer = appendOutput(buffer, "stdout", "\r100%\r\ndone\n");
+    expect(buffer.segments).toEqual([{ kind: "stdout", text: "start\n100%\ndone\n" }]);
+    expect(buffer.total).toBe("start\n100%\ndone\n".length);
+  });
+
   it("ignores empty text without allocating", () => {
     expect(appendOutput(EMPTY_OUTPUT, "stdout", "")).toBe(EMPTY_OUTPUT);
   });

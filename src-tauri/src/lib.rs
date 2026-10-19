@@ -23,6 +23,18 @@ pub fn run() {
         .manage(python::PythonCache::default())
         .setup(|app| {
             runner::sweep_temp_dirs();
+            if let Ok(dir) = tauri::Manager::path(app).resource_dir() {
+                python::set_bundled_dir(dir);
+            }
+            // The UI shows the window after its first paint; never leave it hidden if that fails.
+            if let Some(window) = tauri::Manager::get_webview_window(app, "main") {
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(4));
+                    if !window.is_visible().unwrap_or(true) {
+                        let _ = window.show();
+                    }
+                });
+            }
             if cfg!(debug_assertions) {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()
@@ -39,6 +51,7 @@ pub fn run() {
             runner::close_input,
             runner::stop_program,
             runner::debug_command,
+            runner::python_tool_request,
             terminal::run_in_terminal,
             terminal::open_system_terminal,
             terminal::pip_change,

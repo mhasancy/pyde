@@ -5,6 +5,7 @@ import {
   FLAVORS,
   isDark,
   parseThemeChoice,
+  resolveTheme,
   themeVariables,
 } from "./themes";
 
@@ -42,21 +43,42 @@ describe("themeVariables", () => {
 
 describe("parseThemeChoice", () => {
   it("accepts valid choices", () => {
-    expect(parseThemeChoice({ flavor: "latte", accent: "teal" })).toEqual({
-      flavor: "latte",
+    expect(parseThemeChoice({ mode: "dark", dark: "frappe", accent: "teal" })).toEqual({
+      mode: "dark",
+      dark: "frappe",
       accent: "teal",
+    });
+  });
+
+  it("reads the older one-flavor saves", () => {
+    expect(parseThemeChoice({ flavor: "latte", accent: "teal" })).toEqual({
+      mode: "light",
+      dark: "mocha",
+      accent: "teal",
+    });
+    expect(parseThemeChoice({ flavor: "frappe", accent: "blue" })).toEqual({
+      mode: "dark",
+      dark: "frappe",
+      accent: "blue",
     });
   });
 
   it("falls back to the default for unknown values", () => {
     expect(parseThemeChoice(null)).toEqual(DEFAULT_THEME);
-    expect(parseThemeChoice({ flavor: "solarized", accent: "teal" })).toEqual({
-      ...DEFAULT_THEME,
-      accent: "teal",
-    });
-    expect(parseThemeChoice({ flavor: "frappe", accent: 42 })).toEqual({
-      ...DEFAULT_THEME,
-      flavor: "frappe",
-    });
+    expect(parseThemeChoice({ mode: "sepia", dark: "latte", accent: 42 })).toEqual(DEFAULT_THEME);
+  });
+});
+
+describe("resolveTheme", () => {
+  it("is Latte in light mode and the dark flavor in dark mode", () => {
+    const choice = { mode: "light", dark: "macchiato", accent: "red" } as const;
+    expect(resolveTheme(choice, true)).toEqual({ flavor: "latte", accent: "red" });
+    expect(resolveTheme({ ...choice, mode: "dark" }, false).flavor).toBe("macchiato");
+  });
+
+  it("follows the computer in system mode", () => {
+    const choice = { mode: "system", dark: "mocha", accent: "red" } as const;
+    expect(resolveTheme(choice, true).flavor).toBe("mocha");
+    expect(resolveTheme(choice, false).flavor).toBe("latte");
   });
 });

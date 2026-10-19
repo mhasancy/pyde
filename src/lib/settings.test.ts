@@ -20,6 +20,13 @@ describe("parseSettings", () => {
       fontSize: 18,
       pythonPath: "/usr/bin/python3",
       localModel: "qwen",
+      tabSize: 4,
+      liveCheck: true,
     });
+    expect(parseSettings({ tabSize: 2, liveCheck: false })).toMatchObject({
+      tabSize: 2,
+      liveCheck: false,
+    });
+    expect(parseSettings({ tabSize: 3 }).tabSize).toBe(4);
   });
 });

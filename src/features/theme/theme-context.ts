@@ -1,9 +1,12 @@
 import { createContext, use } from "react";
-import type { ThemeChoice } from "./themes";
+import type { Theme, ThemeChoice } from "./themes";
 
 export interface ThemeContextValue {
-  theme: ThemeChoice;
-  setTheme: (choice: ThemeChoice) => void;
+  /** The colors on screen right now. */
+  theme: Theme;
+  /** What the learner picked (light / dark / system, dark flavor, accent). */
+  choice: ThemeChoice;
+  setChoice: (choice: ThemeChoice) => void;
 }
 
 export const ThemeContext = createContext<ThemeContextValue | null>(null);
