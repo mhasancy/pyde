@@ -4,6 +4,11 @@ PyDE keeps its beginner-focused editor and theme choices while adopting desktop 
 It should feel calm, readable, and predictable. Native macOS behavior takes priority over decorative
 imitations where the platform provides it.
 
+For v0.1.0, the desktop integration and design changes are merged, along with the later tab-history,
+script/Shell control and output-memory fixes. The [current verification summary](REVIEW_VERIFICATION.md)
+and [release notes](releases/v0.1.0.md) track the release state. The checks below are dated evidence;
+they do not replace the remaining real-Mac checks.
+
 ## Implemented
 
 - Native macOS application menus, traffic lights, system editing actions, Settings, window close,
@@ -44,7 +49,7 @@ Restricted-environment filesystem/socket failures were resolved by rerunning the
 with normal local access. Reduced motion/transparency and increased contrast were reviewed in source;
 OS accessibility toggles and native macOS materials still need the device checks below.
 
-Current Windows screenshots:
+Windows screenshots from the Golden Gate design verification (before the later workflow fixes):
 
 | Neutral dark                                                | Settings in neutral light                                     |
 | ----------------------------------------------------------- | ------------------------------------------------------------- |
@@ -53,6 +58,8 @@ Current Windows screenshots:
 | Mocha error explanation                                       | Save sheet                                                        |
 | ------------------------------------------------------------- | ----------------------------------------------------------------- |
 | ![Mocha error explanation](screenshots/golden-gate-mocha.jpg) | ![Save sheet with Cancel](screenshots/golden-gate-save-sheet.jpg) |
+
+The [screenshot guide](screenshots/README.md) links the current v0.1.0 captures and explains their scope.
 
 ### Earlier desktop integration checks
 

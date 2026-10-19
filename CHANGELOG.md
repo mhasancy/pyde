@@ -1,0 +1,45 @@
+# Changelog
+
+## [0.1.0] - 2026-10-20
+
+First early release for Windows, macOS and Linux. Python 3.13 is included in the installers.
+
+### Added
+
+- Python editor with file tabs, completion, live checks, search, recent files and session recovery.
+- Run with inline input, a separate Python Shell, process-tree Stop, and Run in terminal.
+- Plain-English help for more than 55 common mistakes, highlighted error lines and variable previews.
+- Step debugger, expression steps, a trace of up to 500 line records, and views for files, variables,
+  stack frames, notes, program arguments and numeric plots.
+- Package management through pip, interpreter selection, and an optional local Ollama tutor that
+  waits for an explicit model choice.
+- Light, dark and system appearance; macOS, PyLabs and Catppuccin palettes; readable accents;
+  interface scaling from 100% to 200%; reduced-motion support.
+- Native macOS menus, window controls, Settings and guarded Quit; Python file associations.
+
+### Fixed
+
+- Switching files preserves undo history, selection and scroll position. Discarded tabs release
+  their old editor state.
+- Script Run/Stop stays available while Shell is selected. Shell has its own Stop control.
+- Crashing after debugging reveals Assistant and its explanation.
+- Endless output drains without an unlimited queue. Output keeps the newest 400,000 characters
+  and 2,000 line breaks and explains when older text is hidden.
+- Variable previews avoid learner-defined methods and large-container traversal. Tracing stops
+  collecting after its record limit.
+- Safer saves, document ownership checks, bounded Python probes, local-only tutor requests,
+  cross-window preferences and Windows taskbar icon sizing.
+
+### Known limits
+
+- Installers are unsigned; Windows and macOS may block downloads.
+- Real macOS/Linux desktop checks, screen-reader testing and beginner trials remain outstanding.
+- Shell does not share variables with the last Run. Learner programs use the current user's
+  permissions and are not sandboxed.
+- Memory remains higher than Thonny in the measured Windows workload. Other hardware and broader
+  startup/output/typing comparisons have not been measured.
+
+See [release notes](docs/releases/v0.1.0.md), [verification](docs/REVIEW_VERIFICATION.md), and
+[the measured speed review](docs/SPEED_REVIEW.md).
+
+[0.1.0]: https://github.com/mhasancy/pyde/releases/tag/v0.1.0

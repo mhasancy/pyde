@@ -1,4 +1,42 @@
-# Review fixes and verification — October 19, 2026
+# PyDE verification
+
+## Current release checks — October 20, 2026
+
+The review, desktop design and speed/workflow fixes are merged through
+[PR #10](https://github.com/mhasancy/pyde/pull/10). All ten hosted checks passed there: frontend checks,
+Python 3.10/3.13 on Windows/macOS/Linux, and Rust formatting, Clippy and tests on all three systems.
+
+Release preparation repeated the local Windows gates: formatting/lint/types, 189 frontend tests,
+production UI build, 71 Python tests, Rust formatting, Clippy with warnings denied, and 54 Rust tests.
+The production JavaScript is approximately 370 KB gzipped. Release packaging and its final evidence
+are tracked in [the release guide](RELEASING.md) and [v0.1.0 notes](releases/v0.1.0.md).
+
+A local Windows NSIS installer with standalone CPython 3.13 built successfully (18.03 MiB).
+The isolated development window accepted `Ada` and `12`, printed the expected next-year result,
+and showed a highlighted ValueError and Assistant help for the sample answer `twelve`.
+The top Stop control also ended a live `while True: pass` loop and reported Stopped.
+Current Latte/Mocha captures are catalogued in [the screenshot guide](screenshots/README.md).
+
+Release workflow self-checks accepted a new release and a draft retry, and rejected branch runs,
+wrong tags, API failures and published releases. Checksum commands were exercised against sample
+installer files and verified without including source artwork. A follow-up review found no remaining
+release blockers. Hosted packaging results are recorded with the release after its workflow runs.
+
+The latest workflow fixes preserve each file's undo/selection/scroll state, keep script controls
+independent of Shell, reveal Assistant after debug errors, bound preview work, disable exhausted
+tracing, and limit retained output lines. Windows desktop checks and process-family measurements
+are recorded in [the speed review](SPEED_REVIEW.md), with raw samples alongside it.
+
+Real macOS/Linux desktop interactions, installed file associations on those systems, screen readers,
+and beginner trials remain unverified. Automated builds do not establish those behaviors.
+
+Dependency scans were repeated during release preparation. `pnpm audit --prod` reported no advisories
+in 122 production dependency entries. The full pnpm scan still reports the unpatched, development-only
+`braces@3.0.3` advisory listed below. `cargo audit` found no entries in its vulnerability list across
+475 packages, but still reports GLib unsoundness and the four unmaintained crates below. These warnings
+remain open; no dependency overrides were introduced for the release.
+
+## Historical review — October 19, 2026
 
 All twenty main-branch review findings have fixes on `agents/review-fixes`, including the eleven fixes already present before the main review. Three additional findings from the follow-up review were also fixed: cloud-model forwarding, metaclass preview side effects, and discarded warm-process reaping.
 
@@ -45,12 +83,12 @@ The earlier eleven-fix verification exercised the actual Tauri app with `pnpm ap
 
 This pass started the updated app with an isolated identifier and confirmed the starter program accepted `Ada` and printed `Hello, Ada!` before asking for age. Further desktop input was blocked by the Windows helper reporting a minimized window and detected input, including after refreshing and retrying. Stop, debugger rendering, error rendering, Latte, and Mocha were not rechecked in this pass. Document ownership, draft retention, debugger behavior, and output timing also have regression tests.
 
-## Earlier dependency scans (not rerun in this pass)
+## Historical dependency scans
 
 - `pnpm audit --prod --json`: no reported advisories (122 dependency entries).
 - `pnpm audit --json`: one high-severity development dependency advisory, [GHSA-vfj7-8cjw-p6xm](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm), affecting `braces@3.0.3` through shadcn/fast-glob. The registry reports no published patched version. This remains unresolved.
 - `cargo audit --json`: 475 packages, no entries in its vulnerability list. This does not mean a clean scan: it also reports GLib `0.18.5` unsoundness [RUSTSEC-2024-0429](https://rustsec.org/advisories/RUSTSEC-2024-0429.html), plus unmaintained `proc-macro-error`, `zbus_names`, `zvariant`, and `zvariant_derive`. These transitive dependency warnings remain unresolved. No unsupported dependency overrides were introduced.
 
-## Platform limits
+## Platform limits at the October 19 review
 
 Linux Python was exercised under Ubuntu WSL. That environment has neither Node nor Cargo installed, so the complete Linux build and desktop suite was not run locally. No local macOS environment is available. Hosted desktop checks passed on Linux, Windows, and macOS, including formatting, Clippy, and Rust tests. The pull request's hosted checks also provide the Python 3.10/3.13 matrix. Windows installers, macOS/Linux desktop windows, and release packaging remain unverified.

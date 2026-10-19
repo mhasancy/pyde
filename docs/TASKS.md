@@ -6,6 +6,17 @@ and add newly discovered tasks as they appear. See `AGENTS.md`.
 
 Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 
+## Documentation refresh and first release, October 20, 2026
+
+- [x] Audit completed work, current documentation, screenshots, versions, and hosted CI/release state (PR #10 merged with all ten checks passing; no existing tags or releases; package, Cargo and desktop app already use 0.1.0).
+- [x] Update the README and project documentation to match the completed features and verified limits (including learner help, historical review context, dependency scan results and performance limits).
+- [x] Refresh screenshots from the current app and document what they show (four Windows Latte/Mocha JPEGs: completed input and real ValueError help; earlier PNG/design captures retained and labelled as historical).
+- [x] Prepare matching app/package versions, a changelog, release notes, and a repeatable release workflow (0.1.0; version/tag assertions accept the release and reject a mismatched tag; checksum job added).
+- [x] Run all required frontend, Python, and Rust checks and verify the Windows release build (189 frontend, 71 Python, 54 Rust tests; format/lint/types/build and Clippy passed; bundled-Python NSIS installer built, 18.03 MiB).
+- [x] Fix release-review findings: keep checksums separate from source assets and reject branch runs or changes to published release assets (new/draft accepted; wrong tag, branch, API failure and published release rejected; checksums verified; follow-up review clear).
+- [ ] Review and commit the release preparation on a branch, open a pull request, and confirm hosted CI passes.
+- [ ] Build the release installers, check the published assets, and publish the verified release.
+
 ## Fix speed and beginner workflow findings, October 20, 2026
 
 - [x] Work on a dedicated fix branch and preserve the review evidence (`agents/speed-review-fixes`).
@@ -63,8 +74,9 @@ Follow-up work identified by the review:
 - [x] Optional local model help via Ollama (off until Ollama is installed and the learner presses Ask)
 - [x] Open / Save / Save As for `.py` files
 - [x] Tests: Vitest (frontend logic), unittest (Python runner), cargo test (Rust)
-- [~] CI workflow (web, Python matrix, Rust on Linux/Windows/macOS) and draft release workflow. The
-  release workflow hasn't been run yet; run it once from the Actions tab and check the installers.
+- [x] CI workflow: frontend checks, Python 3.10/3.13, and Rust on Linux/Windows/macOS (all ten jobs passed through PR #10).
+- [~] Draft release workflow: four installer targets, bundled Python, matching version/tag checks,
+  release notes and checksums. First hosted installer builds are tracked in the release task above.
 - [x] Docs: README, AGENTS.md (handoff rules), ARCHITECTURE, ERROR_EXPLAINER
 - [x] Docs refresh (Oct 2026): README features/shortcuts/layout, ARCHITECTURE (Shell, debugger, views,
       terminal, limitations)
