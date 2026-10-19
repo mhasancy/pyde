@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vite-plus/test";
 import fixtures from "./explain/fixtures.json";
 import { explainError, type ErrorReport } from "./explain";
-import { buildTutorPrompt, numberedCode } from "./local-model";
+import { buildTutorPrompt, numberedCode, selectedTutorModel } from "./local-model";
+
+describe("selectedTutorModel", () => {
+  it("does not select an installed model without the learner's choice", () => {
+    expect(selectedTutorModel("", ["small", "large"])).toBe("");
+    expect(selectedTutorModel("removed", ["small"])).toBe("");
+  });
+
+  it("uses the explicitly selected model when it is installed", () => {
+    expect(selectedTutorModel("large", ["small", "large"])).toBe("large");
+  });
+});
 
 describe("numberedCode", () => {
   it("numbers every line", () => {

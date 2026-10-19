@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { backend } from "@/lib/backend";
 import { addRecent, loadRecents } from "@/lib/recents";
 import { errorText } from "@/lib/utils";
 import { nextDocumentId, nextUntitledName } from "./documents";
-import { fileName, withPyExtension } from "./paths";
+import { fileName, sameFilePath, withPyExtension } from "./paths";
 import { loadSession, saveSession, type StoredDocument } from "./session";
 
 export interface PyDocument extends StoredDocument {
@@ -65,6 +65,10 @@ export function useDocument() {
   const [state, setState] = useState<DocumentsState>(initialDocuments);
   const [recents, setRecents] = useState<string[]>(loadRecents);
   const { docs, activeId } = state;
+  const latestDocs = useRef(docs);
+  useEffect(() => {
+    latestDocs.current = docs;
+  }, [docs]);
   const active = docs.find((doc) => doc.id === activeId) ?? docs[0]!;
   const dirty = active.text !== active.savedText;
   /** Every tab with changes that are not on disk yet. */
@@ -92,6 +96,18 @@ export function useDocument() {
 
   const remember = useCallback((path: string) => setRecents(addRecent(path)), []);
 
+  const canWritePath = useCallback((path: string, id: number) => {
+    if (
+      latestDocs.current.some((doc) => doc.id !== id && doc.path && sameFilePath(doc.path, path))
+    ) {
+      toast.error("This file is already open", {
+        description: "Close its tab or choose a different name before saving here.",
+      });
+      return false;
+    }
+    return true;
+  }, []);
+
   /** A new empty tab; the open ones stay open. */
   const newFile = useCallback(() => {
     setState((current) => {
@@ -107,7 +123,7 @@ export function useDocument() {
         const text = await backend.readTextFile(path);
         setState((current) => {
           // Already open: show that tab and keep any unsaved edits in it.
-          const open = current.docs.find((doc) => doc.path === path);
+          const open = current.docs.find((doc) => doc.path && sameFilePath(doc.path, path));
           if (open) return { ...current, activeId: open.id };
           const doc: PyDocument = {
             id: nextDocumentId(current.docs),
@@ -143,6 +159,7 @@ export function useDocument() {
           if (!picked) return null;
           path = withPyExtension(picked);
         }
+        if (!canWritePath(path, id)) return null;
         const text = doc.text;
         await backend.writeTextFile(path, text);
         update(id, { path, name: fileName(path), savedText: text });
@@ -154,7 +171,7 @@ export function useDocument() {
         return null;
       }
     },
-    [docs, remember, update],
+    [canWritePath, docs, remember, update],
   );
 
   /** Save the open tab (or ask for a path). Resolves to the saved path, or null. */
@@ -169,12 +186,13 @@ export function useDocument() {
       const picked = await backend.pickFileToSave(active.name);
       if (!picked) return;
       const path = withPyExtension(picked);
+      if (!canWritePath(path, active.id)) return;
       await backend.writeTextFile(path, active.text);
       remember(path);
     } catch (error) {
       toast.error("Could not save the copy", { description: errorText(error) });
     }
-  }, [active.name, active.text, remember]);
+  }, [active.id, active.name, active.text, canWritePath, remember]);
 
   /** Move a saved file on disk to a new path, keeping this tab on the moved file. */
   const renameDocument = useCallback(async () => {
@@ -186,13 +204,14 @@ export function useDocument() {
       const picked = await backend.pickFileToSave(doc.name);
       if (!picked) return;
       const newPath = withPyExtension(picked);
+      if (!canWritePath(newPath, doc.id)) return;
       await backend.renameFile(doc.path, newPath);
       update(doc.id, { path: newPath, name: fileName(newPath) });
       remember(newPath);
     } catch (error) {
       toast.error("Could not move the file", { description: errorText(error) });
     }
-  }, [active.id, docs, remember, saveDocument, update]);
+  }, [active.id, canWritePath, docs, remember, saveDocument, update]);
 
   /** Close one tab, asking first if it has unsaved changes. The last tab is replaced by a new one. */
   const closeDocument = useCallback(
@@ -211,7 +230,7 @@ export function useDocument() {
         if (index === -1) return current;
         const rest = current.docs.filter((candidate) => candidate.id !== id);
         if (rest.length === 0) {
-          const doc = blankDocument(rest);
+          const doc = blankDocument(current.docs);
           return { docs: [doc], activeId: doc.id };
         }
         const stillActive =
