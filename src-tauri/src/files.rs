@@ -70,6 +70,7 @@ pub async fn rename_file(old: String, new: String) -> Result<(), String> {
 
 /// One entry of the Files view: name plus whether it is a folder.
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FileEntry {
     pub name: String,
     pub is_dir: bool,
@@ -110,6 +111,18 @@ pub async fn list_files(dir: String) -> Result<Vec<FileEntry>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn serializes_folder_entries_for_the_frontend() {
+        assert_eq!(
+            serde_json::to_value(FileEntry {
+                name: "examples".into(),
+                is_dir: true
+            })
+            .unwrap(),
+            serde_json::json!({ "name": "examples", "isDir": true })
+        );
+    }
 
     fn temp_path(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("pyde-files-test-{}", std::process::id()));
