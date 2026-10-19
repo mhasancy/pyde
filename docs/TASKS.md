@@ -1,6 +1,6 @@
 # PyDE task list
 
-This is a living checklist. The rule for everyone working on this repo:
+This is a living checklist. The rule for everyone working on this repo :
 before starting work, add the tasks you are about to do here. Tick each one as soon as it is finished,
 and add newly discovered tasks as they appear. See `AGENTS.md`.
 
