@@ -5,6 +5,7 @@
 Captured on October 20, 2026 in an isolated Windows 11 PyDE development window, using real Python
 execution and the normal app controls. These show Windows theme rendering, not native macOS materials.
 The test profile is separate from the learner's saved files and settings.
+The screenshots use the test machine's Python 3.14.6; release installers include Python 3.13.
 
 | File                                   | Shows                                                            |
 | -------------------------------------- | ---------------------------------------------------------------- |
