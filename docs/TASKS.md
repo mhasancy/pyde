@@ -244,4 +244,5 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [~] Exercise the desktop workflows in Latte and Mocha; record platform limits (current Run/input passed in an isolated profile; remaining manual checks blocked by the desktop helper after recovery failed).
 - [x] Rerun relevant focused reviewers and address remaining findings.
 - [x] Reject Ollama cloud aliases before sending prompts, prevent metaclass preview side effects, and reap discarded warm processes.
-- [ ] Commit the completed fixes on the branch, open a pull request, and check CI.
+- [x] Commit the completed fixes on the branch and open pull request #4.
+- [x] Confirm the hosted Linux, Windows, and macOS checks pass (all 10 CI jobs passed).
