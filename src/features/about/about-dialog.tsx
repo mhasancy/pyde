@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { APP, AUTHOR } from "@/config/about";
 import { backend } from "@/lib/backend";
 
@@ -32,26 +33,20 @@ function LinkedinIcon(props: { className?: string }) {
 
 function LinkButton({ icon, label, href }: { icon: ReactNode; label: string; href: string }) {
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      className="h-8"
-      onClick={() => void backend.openExternal(href)}
-    >
-      {icon}
-      {label}
-    </Button>
-  );
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="space-y-2">
-      <h3 className="text-center text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        {title}
-      </h3>
-      <div className="flex flex-wrap justify-center gap-2">{children}</div>
-    </section>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="outline"
+          size="icon"
+          className="size-9"
+          aria-label={label}
+          onClick={() => void backend.openExternal(href)}
+        >
+          {icon}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -93,9 +88,9 @@ ${navigator.userAgent}`;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader className="items-center pr-0 text-center">
-          <Logo className="size-16" />
+      <DialogContent className="gap-3 sm:max-w-[26.5rem]">
+        <DialogHeader className="-mx-6 -mt-6 items-center gap-1 rounded-t-[inherit] bg-gradient-to-b from-primary/10 to-transparent px-6 pt-6 pb-2 pr-6 text-center">
+          <Logo className="size-14" />
           <DialogTitle className="text-xl">{APP.name}</DialogTitle>
           <p className="flex items-center gap-1 text-sm text-muted-foreground">
             Version {version || "…"}
@@ -106,39 +101,37 @@ ${navigator.userAgent}`;
 
         <Separator />
 
-        <Group title="Get help">
-          <LinkButton
-            icon={<MessageCircleIcon />}
-            label="WhatsApp"
-            href={`https://wa.me/${AUTHOR.whatsapp}`}
-          />
-          <LinkButton icon={<MailIcon />} label="Email" href={`mailto:${AUTHOR.email}`} />
-          <LinkButton
-            icon={<BugIcon />}
-            label="Report an issue"
-            href={`${APP.repository}/issues/new`}
-          />
-        </Group>
-        <div className="-mt-2 flex flex-col items-center text-sm text-muted-foreground">
-          {[AUTHOR.email, `+${AUTHOR.whatsapp}`].map((text) => (
-            <span key={text} data-selectable className="flex items-center gap-1">
-              {text}
-              <CopyButton text={text} what={text} />
-            </span>
-          ))}
-        </div>
-
-        <Separator />
-
-        <Group title="Project and author">
-          <LinkButton
-            icon={<GithubIcon className="size-4" />}
-            label="Source"
-            href={APP.repository}
-          />
-          <LinkButton icon={<GlobeIcon />} label="Website" href={AUTHOR.website} />
-          <LinkButton icon={<LinkedinIcon />} label="LinkedIn" href={AUTHOR.linkedin} />
-        </Group>
+        <section className="space-y-2">
+          <div className="flex items-center justify-center gap-2">
+            <LinkButton
+              icon={<MessageCircleIcon />}
+              label="WhatsApp"
+              href={`https://wa.me/${AUTHOR.whatsapp}`}
+            />
+            <LinkButton icon={<MailIcon />} label="Email" href={`mailto:${AUTHOR.email}`} />
+            <LinkButton
+              icon={<BugIcon />}
+              label="Report an issue"
+              href={`${APP.repository}/issues/new`}
+            />
+            <span aria-hidden className="mx-1 h-5 w-px bg-border" />
+            <LinkButton
+              icon={<GithubIcon className="size-4" />}
+              label="Source code"
+              href={APP.repository}
+            />
+            <LinkButton icon={<GlobeIcon />} label="Website" href={AUTHOR.website} />
+            <LinkButton icon={<LinkedinIcon />} label="LinkedIn" href={AUTHOR.linkedin} />
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-x-3 text-sm text-muted-foreground">
+            {[AUTHOR.email, `+${AUTHOR.whatsapp}`].map((text) => (
+              <span key={text} data-selectable className="flex items-center gap-0.5">
+                {text}
+                <CopyButton text={text} what={text} />
+              </span>
+            ))}
+          </div>
+        </section>
 
         <Separator />
 
