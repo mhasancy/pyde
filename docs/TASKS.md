@@ -12,7 +12,8 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Inspect the current interface and implement the team's concrete findings.
 - [~] Verify light/dark themes, keyboard access, scaling, and core learner workflows (browser scaling and editor escape passed; desktop Run/input passed; physical Escape stopped Computer Use before Stop/error/Cancel checks).
 - [x] Repeat the team review for the implemented fixes (visual, copy, and scoped usability signed off; remaining full-app acceptance checks recorded in `docs/DESIGN_COMPLETION.md`).
-- [ ] Run repository quality gates and open a pull request with review evidence.
+- [x] Run repository quality gates (240 frontend, 71 Python, 55 Rust tests; format/lint/types/build/Clippy passed) and open draft [PR #19](https://github.com/mhasancy/pyde/pull/19) with review evidence.
+- [ ] Complete the remaining runtime acceptance checks and take the pull request out of draft.
 
 ## Consistent Mac design across platforms, October 20, 2026
 
