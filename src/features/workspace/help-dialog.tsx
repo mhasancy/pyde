@@ -50,8 +50,8 @@ const GROUPS: { heading: string; topics: { title: string; text: string }[] }[] =
         text:
           "The Stop button at the top ends your script and any children it started. " +
           "Use Stop shell inside Shell to end the Shell. {stop} and the Run menu stop " +
-          "whichever tab is selected: Output or Shell. Send end-of-file closes that tab's input, " +
-          "which ends programs that loop over input().",
+          "whichever tab is selected: Output or Shell. Send end-of-file tells the selected program " +
+          "there is no more input. If it uses input(), it may show EOFError.",
       },
     ],
   },
@@ -60,7 +60,7 @@ const GROUPS: { heading: string; topics: { title: string; text: string }[] }[] =
     topics: [
       {
         title: "Move around with the keyboard",
-        text: "Use {editor} to return to your code and {shell} to open the Python Shell. Use Ctrl+Tab to switch files. Arrow keys move between tabs, menus, and view buttons. Open Settings with {settings} to change colors and text size.",
+        text: "Use {editor} to return to your code and {shell} to open the Python Shell. Press Escape, then Tab to move out of the editor. Use Ctrl+Tab to switch files. Arrow keys move between tabs, menus, and view buttons. Open Settings with {settings} to change colors and text size.",
       },
       {
         title: "Extra libraries",
@@ -109,7 +109,7 @@ export function HelpDialog({
         <DialogHeader>
           <DialogTitle>Help contents</DialogTitle>
           <DialogDescription>
-            Short answers about the everyday questions, local like everything else here.
+            Find out how to run programs, fix errors and change settings.
           </DialogDescription>
         </DialogHeader>
 
