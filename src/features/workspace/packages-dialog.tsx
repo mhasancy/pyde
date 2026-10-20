@@ -89,8 +89,8 @@ function PackagesContent({
       <DialogHeader>
         <DialogTitle>Manage packages</DialogTitle>
         <DialogDescription>
-          Packages are extra libraries your programs can use. The list shows what is installed on
-          this computer.
+          Packages are extra libraries your programs can use. The list shows packages installed for
+          the Python selected in Settings.
         </DialogDescription>
       </DialogHeader>
 

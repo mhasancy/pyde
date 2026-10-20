@@ -139,8 +139,8 @@ The save sheet has square attached top corners and rounded lower corners.
 ## Components
 
 - **Buttons:** a blue primary, lightly raised secondary, quiet ghost and distinct destructive variant.
-  Keep disabled states, focus rings and the small pressed response. Cancel starts focused in confirmations.
-- **Inputs and selects:** compact text, a subtle border and a visible focus ring. Select lists scroll
+  Keep disabled states, visible background focus and the small pressed response. Cancel starts focused in confirmations.
+- **Inputs and selects:** compact text, a subtle border and visible background focus. Select lists scroll
   within available space. Escape dismisses a picker before its containing window.
 - **Navigation:** file/output tabs and the view rail use restrained rounded selections. Settings uses
   a blue selected row. Arrow keys follow the actual horizontal or vertical orientation.
