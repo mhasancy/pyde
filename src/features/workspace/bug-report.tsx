@@ -4,9 +4,11 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Kbd } from "@/components/ui/kbd";
 import { Textarea } from "@/components/ui/textarea";
 import { APP } from "@/config/about";
 import { backend } from "@/lib/backend";
@@ -38,31 +40,45 @@ export function BugReportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent showCloseButton={false} className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Report a problem</DialogTitle>
           <DialogDescription>
-            Type what went wrong. On the page that opens, click in the box and press{" "}
-            <kbd>{shortcutLabel("CmdOrCtrl+V")}</kbd> to paste a screenshot, then press Submit.
+            Tell us what happened. It opens a pre-filled report on GitHub for you to review.
           </DialogDescription>
         </DialogHeader>
 
-        <Textarea
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          placeholder="What did you try to do? What went wrong instead?"
-          aria-label="What went wrong?"
-          className="min-h-28"
-        />
+        <div className="space-y-3">
+          <label htmlFor="bug-report-text" className="block text-sm font-medium">
+            What went wrong?
+          </label>
+          <Textarea
+            id="bug-report-text"
+            autoFocus
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && text.trim())
+                report();
+            }}
+            placeholder="What did you try to do? What happened instead?"
+            className="max-h-60 min-h-28 max-w-full resize-none overflow-y-auto [overflow-wrap:anywhere]"
+          />
+          <p className="text-xs text-muted-foreground">
+            To add a screenshot, click in the box on the GitHub page and press{" "}
+            <Kbd>{shortcutLabel("CmdOrCtrl+V")}</Kbd>, then press Submit. {APP.name} {version} is
+            included automatically.
+          </p>
+        </div>
 
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button onClick={report} disabled={!text.trim()}>
             Report on GitHub
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

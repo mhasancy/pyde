@@ -1,7 +1,6 @@
 import {
   CircleCheckIcon,
   CpuIcon,
-  LightbulbIcon,
   Loader2Icon,
   OctagonAlertIcon,
   RefreshCwIcon,
@@ -43,10 +42,6 @@ export function AssistantPanel(props: AssistantPanelProps) {
   const { state, explanation, pythonProblem } = props;
   return (
     <aside aria-label="Assistant" className="flex h-full min-h-0 flex-col">
-      <header className="flex h-9 shrink-0 items-center gap-2 border-b px-3">
-        <LightbulbIcon className="size-4 text-primary" />
-        <h2 className="text-sm font-medium">Assistant</h2>
-      </header>
       <div className="min-h-0 flex-1 space-y-4 overflow-auto p-4">
         {pythonProblem && (
           <Alert variant="destructive">

@@ -26,11 +26,11 @@ function Light({
       onClick={() =>
         void onClick().catch(() => toast.error("The window could not change. Try again."))
       }
-      className="flex size-5.5 items-center justify-center rounded-full outline-none focus-visible:bg-accent focus-visible:text-accent-foreground disabled:pointer-events-none"
+      className="flex size-6 items-center justify-center rounded-full outline-none focus-visible:bg-accent focus-visible:text-accent-foreground disabled:pointer-events-none"
     >
       <span
         data-light
-        className={`flex size-3 items-center justify-center rounded-full ring-1 ring-foreground/15 ring-inset ${disabled ? "bg-ctp-surface1" : className}`}
+        className={`flex size-3.5 items-center justify-center rounded-full ring-1 ring-foreground/15 ring-inset ${disabled ? "bg-ctp-surface1" : className}`}
       >
         <span
           aria-hidden="true"

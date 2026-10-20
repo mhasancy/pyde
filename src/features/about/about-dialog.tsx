@@ -89,7 +89,7 @@ ${navigator.userAgent}`;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-3 sm:max-w-[26.5rem]">
-        <DialogHeader className="items-center gap-1 pr-0 text-center">
+        <DialogHeader className="items-center gap-1 border-b-0 pb-0 pr-0 text-center">
           <Logo className="size-14" />
           <DialogTitle className="text-xl">{APP.name}</DialogTitle>
           <p className="flex items-center gap-1 text-sm text-muted-foreground">
@@ -135,11 +135,10 @@ ${navigator.userAgent}`;
 
         <Separator />
 
-        <div className="space-y-1 text-center text-sm text-muted-foreground">
+        <div className="space-y-3 text-center text-sm text-muted-foreground">
           <p>
             © {APP.copyrightYear} {AUTHOR.name}
           </p>
-          <p>Made in {AUTHOR.location}</p>
           <p className="flex items-center justify-center gap-1.5">
             Released under the
             <button

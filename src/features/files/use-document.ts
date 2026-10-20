@@ -39,14 +39,30 @@ function blankDocument(docs: readonly PyDocument[], id: number): PyDocument {
   };
 }
 
+/** Stands in for the open file while no tab is open; never shown or saved. */
+const NO_DOCUMENT: PyDocument = {
+  id: 0,
+  path: null,
+  name: "",
+  text: "",
+  savedText: "",
+};
+
 /** The tabs to open on start: the last session when there is one, otherwise a welcome file. */
 function initialDocuments(): DocumentsState {
   const session = loadSession();
   if (session) {
     // shortcut: the text comes back exactly as it was, so a file changed on disk by another
     // program is not re-read; read clean files again on start when that limit matters.
-    const docs: PyDocument[] = session.docs.map((doc, index) => ({ ...doc, id: index + 1 }));
-    return { docs, activeId: docs[session.activeIndex]!.id, nextId: docs.length + 1 };
+    const docs: PyDocument[] = session.docs.map((doc, index) => ({
+      ...doc,
+      id: index + 1,
+    }));
+    return {
+      docs,
+      activeId: docs[session.activeIndex]!.id,
+      nextId: docs.length + 1,
+    };
   }
   const starter: PyDocument = {
     id: 1,
@@ -71,7 +87,8 @@ export function useDocument() {
   useEffect(() => {
     latestDocs.current = docs;
   }, [docs]);
-  const active = docs.find((doc) => doc.id === activeId) ?? docs[0]!;
+  const empty = docs.length === 0;
+  const active = docs.find((doc) => doc.id === activeId) ?? docs[0] ?? NO_DOCUMENT;
   const dirty = active.text !== active.savedText;
   /** Every tab with changes that are not on disk yet. */
   const dirtyDocs = docs.filter((doc) => doc.text !== doc.savedText);
@@ -87,7 +104,12 @@ export function useDocument() {
   useEffect(() => {
     const timer = setTimeout(() => {
       saveSession({
-        docs: docs.map(({ path, name, text, savedText }) => ({ path, name, text, savedText })),
+        docs: docs.map(({ path, name, text, savedText }) => ({
+          path,
+          name,
+          text,
+          savedText,
+        })),
         activeIndex: docs.findIndex((doc) => doc.id === activeId),
       });
     }, 500);
@@ -135,7 +157,11 @@ export function useDocument() {
   const newFile = useCallback(() => {
     setState((current) => {
       const doc = blankDocument(current.docs, current.nextId);
-      return { docs: [...current.docs, doc], activeId: doc.id, nextId: current.nextId + 1 };
+      return {
+        docs: [...current.docs, doc],
+        activeId: doc.id,
+        nextId: current.nextId + 1,
+      };
     });
   }, []);
 
@@ -155,11 +181,17 @@ export function useDocument() {
             text,
             savedText: text,
           };
-          return { docs: [...current.docs, doc], activeId: doc.id, nextId: current.nextId + 1 };
+          return {
+            docs: [...current.docs, doc],
+            activeId: doc.id,
+            nextId: current.nextId + 1,
+          };
         });
         remember(path);
       } catch (error) {
-        toast.error("Could not open the file", { description: errorText(error) });
+        toast.error("Could not open the file", {
+          description: errorText(error),
+        });
       }
     },
     [remember],
@@ -210,7 +242,9 @@ export function useDocument() {
         if (!doc.path || askPath) remember(path);
         return path;
       } catch (error) {
-        toast.error("Could not save the file", { description: errorText(error) });
+        toast.error("Could not save the file", {
+          description: errorText(error),
+        });
         return null;
       }
     },
@@ -256,10 +290,14 @@ export function useDocument() {
     }
   }, [active.id, canWritePath, docs, remember, saveDocument, update]);
 
-  const closeGuard = useCloseGuard({ docs, save: saveDocument, discard: discardChanges });
+  const closeGuard = useCloseGuard({
+    docs,
+    save: saveDocument,
+    discard: discardChanges,
+  });
   const { ask } = closeGuard;
 
-  /** Close one tab, asking first if it has unsaved changes. The last tab is replaced by a new one. */
+  /** Close one tab, asking first if it has unsaved changes. Closing the last one leaves the editor empty. */
   const closeDocument = useCallback(
     async (id: number) => {
       const doc = latestDocs.current.find((candidate) => candidate.id === id);
@@ -276,12 +314,10 @@ export function useDocument() {
         // Also protect edits already queued in React when the save finished.
         if (index === -1 || current.docs[index]!.text !== doc.text) return current;
         const rest = current.docs.filter((candidate) => candidate.id !== id);
-        if (rest.length === 0) {
-          const doc = blankDocument(current.docs, current.nextId);
-          return { docs: [doc], activeId: doc.id, nextId: current.nextId + 1 };
-        }
         const stillActive =
-          current.activeId === id ? rest[Math.min(index, rest.length - 1)]!.id : current.activeId;
+          current.activeId !== id
+            ? current.activeId
+            : (rest[Math.min(index, rest.length - 1)]?.id ?? 0);
         return { ...current, docs: rest, activeId: stillActive };
       });
       return true;
@@ -308,6 +344,7 @@ export function useDocument() {
 
   return {
     docs,
+    empty,
     activeId,
     doc: active,
     dirty,

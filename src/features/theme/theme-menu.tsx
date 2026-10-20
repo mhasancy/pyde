@@ -38,7 +38,7 @@ export function ThemeMenu() {
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Theme">
+            <Button variant="ghost" size="icon-sm" aria-label="Theme">
               <PaletteIcon />
             </Button>
           </DropdownMenuTrigger>

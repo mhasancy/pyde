@@ -60,7 +60,7 @@ export function FilesView({
 
   return (
     <div aria-label="Files" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-1.5 border-b px-2 py-1.5">
+      <div className="flex h-8 shrink-0 items-center gap-1.5 border-b px-2">
         <Button
           variant="ghost"
           size="icon-xs"

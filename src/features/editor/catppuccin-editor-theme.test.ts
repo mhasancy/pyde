@@ -49,7 +49,8 @@ describe("Catppuccin editor guide", () => {
       const selectionRules = css.split("\n").filter((rule) => rule.includes("::selection"));
       expect(selectionRules.some((rule) => rule.includes(".cm-content::selection"))).toBe(true);
       expect(selectionRules.some((rule) => rule.includes(".cm-content ::selection"))).toBe(true);
-      expect(selectionRules.every((rule) => rule.includes("color: inherit"))).toBe(true);
+      // No `color` on ::selection: it would be inherited by every token and flatten syntax colors.
+      expect(selectionRules.some((rule) => /(^|[^-])color:/.test(rule))).toBe(false);
     });
 
     it(`uses guide line and search decorations in ${flavor}`, () => {
