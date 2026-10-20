@@ -32,7 +32,7 @@ export function RunnerPanels({
       onValueChange={(value) => onTabChange(value === "shell" ? "shell" : "output")}
       className="h-full min-h-0 gap-0"
     >
-      <header className="bg-chrome flex min-h-10 shrink-0 items-center gap-2 border-b px-3">
+      <header className="app-chrome flex min-h-10 shrink-0 items-center gap-2 border-b px-3">
         <TerminalIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         <TabsList aria-label="Program output and Python shell" className="h-7">
           <TabsTrigger value="output">Output</TabsTrigger>
