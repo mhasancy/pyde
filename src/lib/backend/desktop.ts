@@ -2,7 +2,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ask, open, save } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type {
   Backend,
@@ -81,7 +81,6 @@ export const desktopBackend: Backend = {
     }
   },
 
-  confirm: (message, title) => ask(message, { title, kind: "warning" }),
   openExternal: (url) => openUrl(url),
   appVersion: () => getVersion(),
   setAppMenu,

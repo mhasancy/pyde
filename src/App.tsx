@@ -16,7 +16,6 @@ import { GoToLineDialog } from "@/features/editor/go-to-line";
 import { showLine } from "@/features/editor/edit-commands";
 import { EditorTabs } from "@/features/editor/editor-tabs";
 import { UnsavedDialog } from "@/features/files/unsaved-dialog";
-import { useCloseGuard } from "@/features/files/use-close-guard";
 import { useDocument } from "@/features/files/use-document";
 import { RunnerPanels } from "@/features/runner/runner-panels";
 import { useRunner } from "@/features/runner/use-runner";
@@ -54,11 +53,7 @@ import { APP } from "@/config/about";
 export default function App() {
   const { theme } = useTheme();
   const file = useDocument();
-  const closeGuard = useCloseGuard({
-    dirtyDocs: file.dirtyDocs,
-    save: file.saveDocument,
-    discard: file.discardChanges,
-  });
+  const closeGuard = file.closeGuard;
   // Every run's final values feed the plotter; crashes feed it too (the runner
   // gathers them whatever way the program ended, unless it was stopped).
   const pauseShown = useRef(false);
@@ -665,6 +660,7 @@ export default function App() {
       <UnsavedDialog
         names={closeGuard.asking?.map((doc) => doc.name) ?? null}
         onAnswer={closeGuard.answer}
+        onClosed={() => viewRef.current?.focus()}
       />
     </div>
   );

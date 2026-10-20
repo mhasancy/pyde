@@ -25,7 +25,7 @@ export function ViewsDock({
         orientation="vertical"
         loop
         aria-label="View buttons"
-        className="flex w-9 shrink-0 flex-col gap-0.5 border-r py-1"
+        className="flex w-10 shrink-0 flex-col items-center gap-1 border-r py-2"
       >
         {openDefs.map((def) => (
           <Toolbar.Button
@@ -36,7 +36,7 @@ export function ViewsDock({
             aria-pressed={def.id === active}
             onClick={() => onActivate(def.id)}
             className={cn(
-              "flex size-8 items-center justify-center rounded-full outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
+              "flex size-8 items-center justify-center rounded-lg outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
               def.id === active && "bg-control text-primary shadow-(--shadow-control)",
             )}
           >
