@@ -27,6 +27,15 @@ document.documentElement.dataset.platform = IS_MAC
 document.documentElement.dataset.backend = backend.kind;
 document.documentElement.style.fontSize = `${(loadSettings().uiScale / 100) * 16}px`;
 
+// Hide the webview's browser menu (Back/Refresh/Save as/Print); keep it in text fields for copy/paste.
+if (backend.kind === "desktop") {
+  document.addEventListener("contextmenu", (e) => {
+    if (!(e.target as Element).closest("input, textarea, [contenteditable], .cm-editor")) {
+      e.preventDefault();
+    }
+  });
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider>

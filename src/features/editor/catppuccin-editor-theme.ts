@@ -46,14 +46,14 @@ export function catppuccinEditorTheme({ flavor }: Theme): Extension {
 
   const view = EditorView.theme(
     {
-      "&": { color: c("text"), backgroundColor: c("base"), height: "100%" },
+      // isolate: CodeMirror panels/tooltips use z-index 300+ and must not paint over app menus (z-50).
+      "&": { color: c("text"), backgroundColor: c("base"), height: "100%", isolation: "isolate" },
       ".cm-content": { caretColor: c("rosewater") },
       ".cm-cursor, .cm-dropCursor": { borderLeftColor: c("rosewater") },
       "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground":
         { backgroundColor: `${c("overlay2")}40` },
       ".cm-content::selection, .cm-content ::selection": {
         backgroundColor: `${c("overlay2")}40`,
-        color: "inherit",
       },
       ".cm-activeLine": { backgroundColor: `${c("text")}1a` },
       ".cm-gutters": {
@@ -128,6 +128,43 @@ export function catppuccinEditorTheme({ flavor }: Theme): Extension {
         fontSize: "var(--text-sm)",
       },
       ".cm-search": { fontSize: "var(--text-sm)", padding: "0.5rem" },
+      // Checkbox options: same size as the buttons, themed tick, roomy click target.
+      ".cm-search label": {
+        fontSize: "var(--text-sm)",
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "0.3rem",
+        margin: "0 0.35rem",
+        cursor: "pointer",
+      },
+      // Fully custom box: the native one repaints in Chromium's default blue before the accent.
+      ".cm-search input[type=checkbox]": {
+        appearance: "none",
+        margin: 0,
+        width: "0.95rem",
+        height: "0.95rem",
+        flexShrink: 0,
+        border: "1px solid var(--control-border)",
+        borderRadius: "0.25rem",
+        backgroundColor: "var(--background)",
+        backgroundRepeat: "no-repeat",
+        backgroundPosition: "center",
+        backgroundSize: "100%",
+        cursor: "pointer",
+      },
+      ".cm-search input[type=checkbox]:checked": {
+        backgroundColor: "var(--primary)",
+        borderColor: "var(--primary)",
+        backgroundImage:
+          "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5'/%3E%3C/svg%3E\")",
+      },
+      ".cm-search input[type=checkbox]:focus-visible": {
+        outline: "2px solid var(--primary)",
+        outlineOffset: "1px",
+      },
+      ".cm-search .cm-textfield": { margin: "0.15rem 0.35rem 0.15rem 0" },
+      ".cm-search .cm-button": { margin: "0.15rem 0.2rem" },
+      ".cm-search .cm-textfield:focus": { borderColor: "var(--primary)" },
       ".cm-button": {
         backgroundImage: "none",
         backgroundColor: "var(--control)",
@@ -146,6 +183,26 @@ export function catppuccinEditorTheme({ flavor }: Theme): Extension {
         borderRadius: "0.5rem",
         padding: "0.25rem 0.5rem",
         fontSize: "var(--text-sm)",
+      },
+      // CodeMirror's find-panel "×" is a bare glyph; give it a real hit area.
+      ".cm-panel.cm-search [name=close]": {
+        top: "0.4rem",
+        right: "0.5rem",
+        width: "1.75rem",
+        height: "1.75rem",
+        padding: 0,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        fontSize: "1.1rem",
+        lineHeight: 1,
+        borderRadius: "var(--radius-md)",
+        color: "var(--muted-foreground)",
+        cursor: "pointer",
+      },
+      ".cm-panel.cm-search [name=close]:hover": {
+        backgroundColor: "var(--accent)",
+        color: "var(--accent-foreground)",
       },
       ".cm-button:focus-visible, .cm-textfield:focus-visible": {
         outline: "none",

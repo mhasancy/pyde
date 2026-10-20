@@ -32,11 +32,24 @@ export function RunnerPanels({
       onValueChange={(value) => onTabChange(value === "shell" ? "shell" : "output")}
       className="h-full min-h-0 gap-0"
     >
-      <header className="app-chrome flex min-h-10 shrink-0 items-center gap-2 border-b px-3">
+      <header className="app-chrome flex h-8 shrink-0 items-center gap-2 border-b px-3">
         <TerminalIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-        <TabsList aria-label="Program output and Python shell" className="h-7">
-          <TabsTrigger value="output">Output</TabsTrigger>
-          <TabsTrigger value="shell">Shell</TabsTrigger>
+        <TabsList
+          aria-label="Program output and Python shell"
+          className="group-data-horizontal/tabs:h-6 gap-1 bg-transparent p-0 shadow-none"
+        >
+          <TabsTrigger
+            value="output"
+            className="h-full flex-none px-2.5 text-[13px] data-[state=inactive]:hover:bg-foreground/5 data-[state=active]:bg-control data-[state=active]:text-foreground"
+          >
+            Output
+          </TabsTrigger>
+          <TabsTrigger
+            value="shell"
+            className="h-full flex-none px-2.5 text-[13px] data-[state=inactive]:hover:bg-foreground/5 data-[state=active]:bg-control data-[state=active]:text-foreground"
+          >
+            Shell
+          </TabsTrigger>
         </TabsList>
         {tab === "shell" && shell.busy && (
           <Button variant="ghost" size="sm" onClick={() => void shell.stop()}>

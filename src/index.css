@@ -200,7 +200,6 @@ body {
 
 ::selection {
   background: color-mix(in srgb, var(--primary) 25%, transparent);
-  color: var(--foreground);
 }
 
 input,
@@ -241,9 +240,14 @@ article,
   .cm-button,
   .cm-textfield
 ) {
-  transition-property: color, background-color, border-color, box-shadow, opacity;
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
   transition-duration: var(--motion-fast);
   transition-timing-function: var(--ease-desktop);
+}
+
+/* Native checkboxes repaint through the transition and flash the default blue. */
+input:is([type="checkbox"], [type="radio"]) {
+  transition: none !important; /* the :is() rule above outranks a plain selector */
 }
 
 [data-slot="button"] {
@@ -408,6 +412,47 @@ button:not([role="tab"]):not([data-slot="menubar-trigger"]):not([data-slot="sele
   transition: background-color var(--motion-fast) var(--ease-desktop);
 }
 
+/* Docked panels slide in from the edge they dock to, and back out on close. */
+.motion-panel {
+  --panel-shift: translateX(16px);
+}
+
+[data-panel-edge="bottom"] {
+  --panel-shift: translateY(16px);
+}
+
+.motion-panel[data-state="open"] {
+  animation-name: panel-in;
+  animation-timing-function: var(--ease-desktop);
+}
+
+.motion-panel[data-state="closed"] {
+  animation-name: panel-out;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: var(--panel-shift);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes panel-out {
+  to {
+    opacity: 0;
+    transform: var(--panel-shift);
+  }
+}
+
+/* Menu rows: feedback on press, and the shortcut/check marks ease with the highlight. */
+:is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]):active {
+  transform: scale(0.985);
+}
+
 @keyframes surface-in {
   from {
     opacity: 0;
@@ -558,9 +603,7 @@ button:not([role="tab"]):not([data-slot="menubar-trigger"]):not([data-slot="sele
 
 .accent-choices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, 1.5rem);
-  width: 15.5rem;
-  max-width: 100%;
+  grid-template-columns: repeat(5, 1.75rem);
   gap: 0.5rem;
   padding-block: 0.25rem;
 }

@@ -1,5 +1,6 @@
 import { useExitPresence } from "@/lib/use-exit-presence";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { AboutDialog } from "@/features/about/about-dialog";
 import { AssistantPanel } from "@/features/assistant/assistant-panel";
@@ -48,6 +49,7 @@ import { useDefaultLayout } from "react-resizable-panels";
 import { layoutStorage, loadWorkspace, saveWorkspace } from "@/features/workspace/workspace";
 import { IS_MAC } from "@/lib/platform";
 import { toast } from "sonner";
+import { checkForUpdates } from "@/features/workspace/update-check";
 import { errorText } from "@/lib/utils";
 import { APP } from "@/config/about";
 
@@ -129,6 +131,10 @@ export default function App() {
   useEffect(() => {
     saveWorkspace({ outputOpen, openViews, activeView });
   }, [outputOpen, openViews, activeView]);
+
+  useEffect(() => {
+    if (backend.kind === "desktop") void checkForUpdates(true);
+  }, []);
 
   useEffect(() => {
     if (backend.kind !== "desktop") return;
@@ -331,10 +337,14 @@ export default function App() {
         file.newFile();
       } else if (mod && (key === "=" || key === "+")) {
         event.preventDefault();
-        updateSettings({ fontSize: Math.min(FONT_SIZES.max, settings.fontSize + 1) });
+        updateSettings({
+          fontSize: Math.min(FONT_SIZES.max, settings.fontSize + 1),
+        });
       } else if (mod && key === "-") {
         event.preventDefault();
-        updateSettings({ fontSize: Math.max(FONT_SIZES.min, settings.fontSize - 1) });
+        updateSettings({
+          fontSize: Math.max(FONT_SIZES.min, settings.fontSize - 1),
+        });
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -386,7 +396,10 @@ export default function App() {
       <MenuBar
         file={file}
         viewRef={viewRef}
-        panels={{ output: outputOpen, assistant: openViews.includes("assistant") }}
+        panels={{
+          output: outputOpen,
+          assistant: openViews.includes("assistant"),
+        }}
         onPanelsChange={({ output }) => setOutputOpen(output)}
         openViews={openViews}
         onToggleView={toggleView}
@@ -395,10 +408,14 @@ export default function App() {
         onFocusShell={focusShell}
         onMinimize={() => void backend.minimizeWindow()}
         onIncreaseFont={() =>
-          updateSettings({ fontSize: Math.min(FONT_SIZES.max, settings.fontSize + 1) })
+          updateSettings({
+            fontSize: Math.min(FONT_SIZES.max, settings.fontSize + 1),
+          })
         }
         onDecreaseFont={() =>
-          updateSettings({ fontSize: Math.max(FONT_SIZES.min, settings.fontSize - 1) })
+          updateSettings({
+            fontSize: Math.max(FONT_SIZES.min, settings.fontSize - 1),
+          })
         }
         onGotoLine={() => setGotoOpen(true)}
         onClearShell={() => activeRunner.clear()}
@@ -425,6 +442,7 @@ export default function App() {
           void backend.openExternal(`${APP.repository}/releases`).catch(() => undefined)
         }
         onReportProblems={() => setBugOpen(true)}
+        onCheckUpdates={() => void checkForUpdates()}
         onAbout={() => setAboutOpen(true)}
         toolbar={
           <Toolbar
@@ -466,27 +484,41 @@ export default function App() {
                   aria-labelledby={`editor-tab-${file.activeId}`}
                   className="min-h-0 flex-1"
                 >
-                  <CodeEditor
-                    documentId={file.doc.id}
-                    documentIds={file.docs.map((doc) => doc.id)}
-                    initialValue={file.doc.text}
-                    theme={theme}
-                    fontSize={settings.fontSize}
-                    tabSize={settings.tabSize}
-                    checkCode={checkCode}
-                    moduleMembers={moduleMembers}
-                    errorLine={errorLine}
-                    debugLine={
-                      showingRun && runner.pause && runner.pause.kind === "paused"
-                        ? runner.pause.line
-                        : null
-                    }
-                    onChange={file.setText}
-                    onCursorChange={setCursor}
-                    onViewSet={(view) => {
-                      viewRef.current = view;
-                    }}
-                  />
+                  {file.empty ? (
+                    <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
+                      <p className="text-sm">No files are open</p>
+                      <div className="flex gap-2">
+                        <Button size="sm" onClick={file.newFile}>
+                          New file
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => void file.openFile()}>
+                          Open file…
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <CodeEditor
+                      documentId={file.doc.id}
+                      documentIds={file.docs.map((doc) => doc.id)}
+                      initialValue={file.doc.text}
+                      theme={theme}
+                      fontSize={settings.fontSize}
+                      tabSize={settings.tabSize}
+                      checkCode={checkCode}
+                      moduleMembers={moduleMembers}
+                      errorLine={errorLine}
+                      debugLine={
+                        showingRun && runner.pause && runner.pause.kind === "paused"
+                          ? runner.pause.line
+                          : null
+                      }
+                      onChange={file.setText}
+                      onCursorChange={setCursor}
+                      onViewSet={(view) => {
+                        viewRef.current = view;
+                      }}
+                    />
+                  )}
                 </div>
               </div>
             </ResizablePanel>
@@ -496,6 +528,7 @@ export default function App() {
                 <ResizablePanel id="output" defaultSize="28%" minSize="90px">
                   <div
                     className="motion-panel h-full"
+                    data-panel-edge="bottom"
                     data-state={outputOpen ? "open" : "closed"}
                     inert={!outputOpen}
                   >
@@ -647,6 +680,7 @@ export default function App() {
         open={visualizeOpen}
         onOpenChange={setVisualizeOpen}
         onShowBirdseye={() => void run("trace")}
+        onShowStack={() => activateView("stack")}
       />
       <PackagesDialog
         open={packagesOpen}

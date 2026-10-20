@@ -29,7 +29,7 @@ export function SettingsWindow() {
       <header
         data-titlebar
         data-tauri-drag-region="deep"
-        className="app-chrome flex min-h-11 shrink-0 items-center gap-3 border-b px-4"
+        className="app-chrome flex min-h-9 shrink-0 items-center gap-3 border-b px-3"
       >
         <WindowControls utility />
         <h1 data-tauri-drag-region="deep" className="flex-1 text-center text-sm font-semibold">

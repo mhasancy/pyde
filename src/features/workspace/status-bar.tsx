@@ -35,7 +35,7 @@ export function StatusBar({
 }: StatusBarProps) {
   const state = STATE_LABEL[runState];
   return (
-    <footer className="app-chrome flex min-h-7 shrink-0 items-center gap-3 border-t px-3 text-xs text-muted-foreground">
+    <footer className="app-chrome flex h-7 shrink-0 items-center gap-3 border-t px-3 text-xs text-muted-foreground">
       <span className="flex shrink-0 items-center gap-1.5" aria-live="polite">
         <span className={cn("size-2 rounded-full", state.dot)} />
         <span key={runState} className="status-change">

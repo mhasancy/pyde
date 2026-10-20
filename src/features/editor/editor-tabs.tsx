@@ -25,10 +25,16 @@ export function EditorTabs({ tabs, activeId, onSelect, onClose }: EditorTabsProp
   if (display.incoming !== tabs) {
     setDisplay({
       incoming: tabs,
-      tabs: [
-        ...display.tabs.map((previous) => tabs.find((tab) => tab.id === previous.id) ?? previous),
-        ...tabs.filter((tab) => !display.tabs.some((previous) => previous.id === tab.id)),
-      ],
+      // Nothing left open: drop the tabs at once, a fade-out would flash them unselected.
+      tabs:
+        tabs.length === 0
+          ? []
+          : [
+              ...display.tabs.map(
+                (previous) => tabs.find((tab) => tab.id === previous.id) ?? previous,
+              ),
+              ...tabs.filter((tab) => !display.tabs.some((previous) => previous.id === tab.id)),
+            ],
     });
   }
 
@@ -50,7 +56,7 @@ export function EditorTabs({ tabs, activeId, onSelect, onClose }: EditorTabsProp
       role="tablist"
       aria-label="Open files"
       onKeyDown={onKeyDown}
-      className="app-chrome flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b px-2"
+      className="app-chrome flex h-8 shrink-0 items-center gap-1 overflow-x-auto border-b px-2"
     >
       {display.tabs.map((tab) => {
         const selected = tab.id === activeId;
@@ -72,7 +78,7 @@ export function EditorTabs({ tabs, activeId, onSelect, onClose }: EditorTabsProp
           >
             <div
               className={cn(
-                "flex h-7 max-w-64 min-w-0 items-center overflow-hidden rounded-lg pr-0.5 pl-1 text-sm",
+                "flex h-6 max-w-64 min-w-0 items-center overflow-hidden rounded-lg pr-0.5 pl-1 text-sm",
                 selected ? "bg-control shadow-(--shadow-control)" : "hover:bg-foreground/5",
               )}
             >
@@ -114,6 +120,7 @@ export function EditorTabs({ tabs, activeId, onSelect, onClose }: EditorTabsProp
                     <Button
                       variant="ghost"
                       size="icon-xs"
+                      className="size-5"
                       aria-label={`Close ${tab.name}`}
                       onClick={() => onClose(tab.id)}
                     >

@@ -99,12 +99,8 @@ export const FLAVORS: readonly Flavor[] = [
   "pylabs-dark",
 ];
 
-/** Catppuccin's own accents. */
+/** Catppuccin's own accents, ordered by hue so the picker reads as a spectrum. */
 const CTP_ACCENTS: readonly AccentName[] = [
-  "rosewater",
-  "flamingo",
-  "pink",
-  "mauve",
   "red",
   "maroon",
   "peach",
@@ -115,6 +111,10 @@ const CTP_ACCENTS: readonly AccentName[] = [
   "sapphire",
   "blue",
   "lavender",
+  "mauve",
+  "pink",
+  "flamingo",
+  "rosewater",
 ];
 
 /** "pylabs" is the PyLabs brand teal (py-labs `--primary`); the rest are Catppuccin's. */
@@ -134,7 +134,7 @@ export const MODES: readonly ThemeMode[] = ["light", "dark", "system"];
 export const MODE_LABELS: Record<ThemeMode, string> = {
   light: "Light",
   dark: "Dark",
-  system: "Same as my computer",
+  system: "System",
 };
 
 /** Flavors to pick from for light and for dark mode. */

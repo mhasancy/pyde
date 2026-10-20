@@ -30,11 +30,18 @@
       "dangerousDisableAssetCspModification": ["style-src"]
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDYyRDQ3NjMwNzUxODVFQTEKUldTaFhoaDFNSGJVWXQ2YldoL1VqSXdVaTNzRU9Sbk93MXNRNkhNdzBZT2VBbzAvV3RYeGhGT2wK",
+      "endpoints": ["https://github.com/mhasancy/pyde/releases/latest/download/latest.json"]
+    }
+  },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": "all",
-    "publisher": "Md. Mahadi Hasan",
-    "copyright": "© 2026 Md. Mahadi Hasan",
+    "publisher": "Mahadi Hasan",
+    "copyright": "© 2026 Mahadi Hasan",
     "license": "MIT",
     "licenseFile": "../LICENSE",
     "category": "DeveloperTool",

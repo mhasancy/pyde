@@ -1,7 +1,7 @@
-import { GlobeIcon, MailIcon, MapPinIcon, ScaleIcon } from "lucide-react";
+import { BugIcon, CopyIcon, GlobeIcon, MailIcon, MessageCircleIcon, ScaleIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "@/components/logo";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -10,6 +10,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
+import { toast } from "sonner";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { APP, AUTHOR } from "@/config/about";
 import { backend } from "@/lib/backend";
 
@@ -21,16 +23,50 @@ function GithubIcon(props: { className?: string }) {
   );
 }
 
-function LinkRow({ icon, label, href }: { icon: ReactNode; label: string; href: string }) {
+function LinkedinIcon(props: { className?: string }) {
   return (
-    <button
-      type="button"
-      onClick={() => void backend.openExternal(href)}
-      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+    <svg viewBox="0 0 24 24" aria-hidden fill="currentColor" className="size-4" {...props}>
+      <path d="M20.45 20.45h-3.56v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0Z" />
+    </svg>
+  );
+}
+
+function LinkButton({ icon, label, href }: { icon: ReactNode; label: string; href: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="outline"
+          size="icon"
+          className="size-9"
+          aria-label={label}
+          onClick={() => void backend.openExternal(href)}
+        >
+          {icon}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function CopyButton({ text, what }: { text: string; what: string }) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="size-6"
+      aria-label={`Copy ${what}`}
+      title={`Copy ${what}`}
+      onClick={() =>
+        void navigator.clipboard.writeText(text).then(
+          () => toast.success("Copied"),
+          () => toast.error("Could not copy"),
+        )
+      }
     >
-      {icon}
-      <span className="truncate">{label}</span>
-    </button>
+      <CopyIcon className="size-3.5" />
+    </Button>
   );
 }
 
@@ -46,62 +82,75 @@ export function AboutDialog({
     if (open && !version) void backend.appVersion().then(setVersion, () => setVersion("unknown"));
   }, [open, version]);
 
+  // Paste-ready details for bug reports.
+  const details = `${APP.name} ${version || "unknown"}
+${navigator.userAgent}`;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader className="items-center pr-0 text-center">
+      <DialogContent className="gap-3 sm:max-w-[26.5rem]">
+        <DialogHeader className="items-center gap-1 border-b-0 pb-0 pr-0 text-center">
           <Logo className="size-14" />
           <DialogTitle className="text-xl">{APP.name}</DialogTitle>
+          <p className="flex items-center gap-1 text-sm text-muted-foreground">
+            Version {version || "…"}
+            <CopyButton text={details} what="Version info" />
+          </p>
           <DialogDescription>{APP.tagline}</DialogDescription>
-          {version && <Badge variant="secondary">Version {version}</Badge>}
         </DialogHeader>
 
         <Separator />
 
         <section className="space-y-2">
-          <div className="flex items-center gap-3">
-            <div className="flex size-11 items-center justify-center rounded-full bg-primary/15 font-semibold text-primary">
-              {AUTHOR.name
-                .split(/\s+/)
-                .filter((part) => /^[A-Z]/.test(part))
-                .slice(-2)
-                .map((part) => part[0])
-                .join("")}
-            </div>
-            <div className="min-w-0">
-              <p className="font-medium">{AUTHOR.name}</p>
-            </div>
-          </div>
-          <div className="grid gap-0.5">
-            <div className="flex items-center gap-2 px-2 py-1.5 text-sm text-muted-foreground">
-              <MapPinIcon className="size-4" />
-              {AUTHOR.location}
-            </div>
-            <LinkRow
+          <div className="flex items-center justify-center gap-2">
+            <LinkButton
+              icon={<MessageCircleIcon />}
+              label="WhatsApp"
+              href={`https://wa.me/${AUTHOR.whatsapp}`}
+            />
+            <LinkButton icon={<MailIcon />} label="Email" href={`mailto:${AUTHOR.email}`} />
+            <LinkButton
+              icon={<BugIcon />}
+              label="Report an issue"
+              href={`${APP.repository}/issues/new`}
+            />
+            <span aria-hidden className="mx-1 h-5 w-px bg-border" />
+            <LinkButton
               icon={<GithubIcon className="size-4" />}
-              label={AUTHOR.github.replace(/^https?:\/\//, "")}
-              href={AUTHOR.github}
+              label="Source code"
+              href={APP.repository}
             />
-            <LinkRow
-              icon={<GlobeIcon className="size-4" />}
-              label={AUTHOR.website.replace(/^https?:\/\//, "")}
-              href={AUTHOR.website}
-            />
-            {AUTHOR.email && (
-              <LinkRow
-                icon={<MailIcon className="size-4" />}
-                label={AUTHOR.email}
-                href={`mailto:${AUTHOR.email}`}
-              />
-            )}
+            <LinkButton icon={<GlobeIcon />} label="Website" href={AUTHOR.website} />
+            <LinkButton icon={<LinkedinIcon />} label="LinkedIn" href={AUTHOR.linkedin} />
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-x-3 text-sm text-muted-foreground">
+            {[AUTHOR.email, `+${AUTHOR.whatsapp}`].map((text) => (
+              <span key={text} data-selectable className="flex items-center gap-0.5">
+                {text}
+                <CopyButton text={text} what={text} />
+              </span>
+            ))}
           </div>
         </section>
 
         <Separator />
 
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <ScaleIcon className="size-4" /> {APP.license} License
-        </p>
+        <div className="space-y-3 text-center text-sm text-muted-foreground">
+          <p>
+            © {APP.copyrightYear} {AUTHOR.name}
+          </p>
+          <p className="flex items-center justify-center gap-1.5">
+            Released under the
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 rounded-md border bg-muted px-1.5 py-0.5 font-medium text-foreground hover:bg-accent"
+              onClick={() => void backend.openExternal(`${APP.repository}/blob/main/LICENSE`)}
+            >
+              <ScaleIcon className="size-3" aria-hidden />
+              {APP.license} License
+            </button>
+          </p>
+        </div>
       </DialogContent>
     </Dialog>
   );

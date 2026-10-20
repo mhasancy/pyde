@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.0] - 2026-10-20
+
+### Added
+
+- Help → Check for Updates… and a silent startup check. Signed releases install in place and restart
+  (first release built with the updater; v0.1.0 installs must be updated manually once).
+- Smoother motion: docked panels slide in and out, menu rows animate press feedback, dialogs ease.
+- New About dialog with help and project groups, contact links with copy buttons and a license badge.
+- A welcome state with New file / Open file when no files are open.
+
+### Changed
+
+- Theme menu shows only the active palette, orders accents by hue and supports arrow keys; Settings
+  appearance matches it.
+- Editor colors follow the Catppuccin guide more closely; dialogs share one layout.
+
 ## [0.1.0] - 2026-10-20
 
 First early release for Windows, macOS and Linux. Python 3.13 is included in the installers.

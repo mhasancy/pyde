@@ -3,6 +3,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -16,37 +17,46 @@ export function VisualizeDialog({
   open,
   onOpenChange,
   onShowBirdseye,
+  onShowStack,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onShowBirdseye: () => void;
+  onShowStack: () => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent showCloseButton={false} className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Visualize the program</DialogTitle>
           <DialogDescription>
-            That tool would send your code to a website. PyDE never sends your code anywhere, so
-            here is what works on this computer instead.
+            Your code never leaves this computer, so here is the offline way to do it:
           </DialogDescription>
         </DialogHeader>
 
-        <ul className="list-disc space-y-1 pl-5 text-sm">
+        <ul className="list-disc divide-y pl-5 text-sm text-foreground [&>li]:py-3">
           <li>
-            <b>Bird&rsquo;s eye trace</b> (Run menu &gt; step with view of values) runs your program
-            and remembers the value of every name on every line. It is this dialog&rsquo;s offline
-            twin.
+            <b>Bird&rsquo;s eye trace</b> runs your program here and shows each variable&rsquo;s
+            value on every line (Run menu).
           </li>
           <li>
-            <b>Stack</b> and <b>Variables</b> (Views dock) show the calls and the values while a
-            debug run waits at a line.
+            <b>Stack</b> and <b>Variables</b> show the same while a debug run is paused (Views
+            dock).
           </li>
         </ul>
 
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Close
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              onShowStack();
+              onOpenChange(false);
+            }}
+          >
+            Open Stack view
           </Button>
           <Button
             onClick={() => {
@@ -56,7 +66,7 @@ export function VisualizeDialog({
           >
             Trace my program
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
