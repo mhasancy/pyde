@@ -101,8 +101,9 @@ ${navigator.userAgent}`;
           <p>
             © {APP.copyrightYear} {AUTHOR.name}
           </p>
+          <p>Made in {AUTHOR.location}</p>
           <p>
-            Made in {AUTHOR.location} · Released under the{" "}
+            Released under the{" "}
             <button
               type="button"
               className="underline underline-offset-2 hover:text-foreground"
