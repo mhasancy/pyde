@@ -387,6 +387,8 @@ Follow-up work identified by the review:
 
 ## Catppuccin editor style guide, October 20, 2026
 
+- [x] Match the editor's line-number strip to the shared toolbar surface in light and dark mode (neutral light/dark and Latte/Mocha computed colors and previews verified; frontend checks, 217 tests and build passed); include the follow-up in PR #14.
+
 - [x] Compare the current syntax and editor decorations with the official code editor guide.
 - [x] Apply the shared mapping in light and dark modes and add regression coverage (18 tests across all eight palettes plus real Python syntax; preserve syntax hues while meeting editor contrast).
 - [x] Run required checks and verify the app in Latte and Mocha (217 frontend, 71 Python, 55 Rust tests; check/build/fmt/Clippy passed; isolated Chrome screenshots and computed syntax/search colors passed in Latte/Mocha; Windows desktop Run/input passed, further native interaction was unreliable, so native dark/Stop/error workflows were not rechecked).
