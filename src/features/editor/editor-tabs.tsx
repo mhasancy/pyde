@@ -48,7 +48,7 @@ export function EditorTabs({ tabs, activeId, onSelect, onClose }: EditorTabsProp
           <div
             key={tab.id}
             className={cn(
-              "flex h-7 max-w-64 min-w-0 shrink-0 items-center rounded-full pr-0.5 pl-1 text-sm",
+              "flex h-7 max-w-64 min-w-0 shrink-0 items-center rounded-lg pr-0.5 pl-1 text-sm",
               selected ? "bg-control shadow-(--shadow-control)" : "hover:bg-foreground/5",
             )}
           >
@@ -68,7 +68,7 @@ export function EditorTabs({ tabs, activeId, onSelect, onClose }: EditorTabsProp
                 if (event.detail > 0) event.currentTarget.blur();
               }}
               className={cn(
-                "flex h-full min-w-0 items-center gap-2 py-1 pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                "flex h-full min-w-0 items-center gap-2 rounded-md py-1 pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                 !selected && "text-muted-foreground",
               )}
             >

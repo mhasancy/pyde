@@ -1,5 +1,23 @@
 # PyDE screenshots
 
+## Consistent design implementation
+
+October 20, 2026, Windows 11 development build with an isolated profile. These follow the v0.1.0
+release and show app-owned UI with the Windows material configuration, not macOS Liquid Glass.
+All captures came from the native app using demonstration code and the normal controls.
+
+| File                                                                             | Shows                                                                                                             |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| [consistent-mac-dark.png](consistent-mac-dark.png)                               | Neutral dark workspace after both starter input prompts; captured before the final Windows chrome tint adjustment |
+| [consistent-mac-settings-light.png](consistent-mac-settings-light.png)           | Compact grouped Settings in neutral light at 100%                                                                 |
+| [consistent-mac-settings-200.png](consistent-mac-settings-200.png)               | Latte Settings at 200% in the normal-width window                                                                 |
+| [consistent-mac-settings-narrow-200.png](consistent-mac-settings-narrow-200.png) | Final minimum-width Settings at 200%, all 15 accent choices wrapped and Done visible                              |
+| [consistent-mac-error-light.png](consistent-mac-error-light.png)                 | Real division-by-zero output and explanation in neutral light                                                     |
+| [consistent-mac-save-sheet.png](consistent-mac-save-sheet.png)                   | Shared unsaved-file sheet with Cancel focused                                                                     |
+| [consistent-mac-package-confirm.png](consistent-mac-package-confirm.png)         | Nested package removal confirmation; cancelled without removing the package                                       |
+
+Screenshots are endpoint evidence. They do not measure frame pacing, native Mac typography or trackpad physics.
+
 ## Current v0.1.0 captures
 
 Captured on October 20, 2026 in an isolated Windows 11 PyDE development window, using real Python

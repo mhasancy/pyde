@@ -71,7 +71,7 @@ pub async fn open_settings(app: AppHandle) -> Result<(), String> {
         WebviewUrl::App("index.html?window=settings".into()),
     )
     .title("PyDE Settings")
-    .inner_size(620.0, 680.0)
+    .inner_size(780.0, 620.0)
     .min_inner_size(420.0, 400.0)
     .minimizable(false)
     .maximizable(false)
@@ -88,15 +88,12 @@ pub async fn open_settings(app: AppHandle) -> Result<(), String> {
     {
         builder = builder.data_directory(directory);
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     {
         builder = builder
             .transparent(true)
-            .background_color(tauri::window::Color(0, 0, 0, 0))
-            .title_bar_style(tauri::TitleBarStyle::Overlay)
-            .hidden_title(true)
-            .traffic_light_position(tauri::LogicalPosition::new(16.0, 22.0));
-        // Share the configured native material, including the fallback for older Macs.
+            .background_color(tauri::window::Color(0, 0, 0, 0));
+        // Settings and the editor must use the same platform material.
         if let Some(effects) = app
             .config()
             .app
@@ -107,6 +104,17 @@ pub async fn open_settings(app: AppHandle) -> Result<(), String> {
         {
             builder = builder.effects(effects);
         }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder
+            .title_bar_style(tauri::TitleBarStyle::Overlay)
+            .hidden_title(true)
+            .traffic_light_position(tauri::LogicalPosition::new(16.0, 22.0));
+    }
+    #[cfg(target_os = "windows")]
+    {
+        builder = builder.no_redirection_bitmap(true);
     }
     let window = builder
         .build()
@@ -169,6 +177,23 @@ pub fn request_close_check(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::fitted_dimension;
+
+    #[test]
+    fn windows_material_uses_a_transparent_webview_without_a_startup_flash() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.windows.conf.json"))
+                .expect("Windows config");
+        let window: tauri::utils::config::WindowConfig =
+            serde_json::from_value(config["app"]["windows"][0].clone()).expect("main window");
+        assert!(window.transparent);
+        assert!(window.no_redirection_bitmap);
+        assert!(!window.visible);
+        let effects = window.window_effects.as_ref().expect("native material");
+        assert_eq!(
+            serde_json::to_value(&effects.effects).expect("effect names"),
+            serde_json::json!(["mica"])
+        );
+    }
 
     #[test]
     fn macos_material_has_an_older_system_fallback() {

@@ -99,7 +99,14 @@ describe("themeVariables", () => {
         expect(
           contrastRatio(vars["--primary"]!, vars["--primary-foreground"]!),
         ).toBeGreaterThanOrEqual(4.5);
-        for (const surface of ["--background", "--card", "--muted", "--control"]) {
+        for (const surface of [
+          "--background",
+          "--card",
+          "--muted",
+          "--control",
+          "--settings-background",
+          "--settings-group",
+        ]) {
           expect(contrastRatio(vars["--foreground"]!, vars[surface]!)).toBeGreaterThanOrEqual(4.5);
           for (const text of [
             "--primary",

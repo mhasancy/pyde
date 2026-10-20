@@ -268,6 +268,12 @@ export function themeVariables({ flavor, accent }: Theme): Record<string, string
     "--primary": a,
     "--primary-foreground": onColor,
     "--chrome": c("mantle"),
+    "--settings-background": isDark(flavor) ? c("base") : c("mantle"),
+    "--settings-group": isDark(flavor) ? c("mantle") : c("base"),
+    "--scrollbar": isDark(flavor) ? "rgb(255 255 255 / 0.3)" : "rgb(0 0 0 / 0.3)",
+    "--surface-rim": isDark(flavor)
+      ? "inset 0 1px 0 rgb(255 255 255 / 0.14)"
+      : "inset 0 1px 0 rgb(255 255 255 / 0.85)",
     "--control": isDark(flavor) ? c("surface1") : "#ffffff",
     "--control-border": isDark(flavor) ? "rgb(255 255 255 / 0.12)" : "rgb(0 0 0 / 0.12)",
     "--overlay": "rgb(0 0 0 / 0.12)",
