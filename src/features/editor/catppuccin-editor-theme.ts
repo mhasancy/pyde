@@ -49,8 +49,12 @@ export function catppuccinEditorTheme({ flavor }: Theme): Extension {
       "&": { color: c("text"), backgroundColor: c("base"), height: "100%" },
       ".cm-content": { caretColor: c("rosewater") },
       ".cm-cursor, .cm-dropCursor": { borderLeftColor: c("rosewater") },
-      "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection":
+      "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground":
         { backgroundColor: `${c("overlay2")}40` },
+      ".cm-content::selection, .cm-content ::selection": {
+        backgroundColor: `${c("overlay2")}40`,
+        color: "inherit",
+      },
       ".cm-activeLine": { backgroundColor: `${c("text")}1a` },
       ".cm-gutters": {
         backgroundColor: "var(--chrome)",

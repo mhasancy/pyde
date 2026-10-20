@@ -45,6 +45,13 @@ describe("Catppuccin editor guide", () => {
       }
     });
 
+    it(`preserves syntax colors when code is selected in ${flavor}`, () => {
+      const selectionRules = css.split("\n").filter((rule) => rule.includes("::selection"));
+      expect(selectionRules.some((rule) => rule.includes(".cm-content::selection"))).toBe(true);
+      expect(selectionRules.some((rule) => rule.includes(".cm-content ::selection"))).toBe(true);
+      expect(selectionRules.every((rule) => rule.includes("color: inherit"))).toBe(true);
+    });
+
     it(`uses guide line and search decorations in ${flavor}`, () => {
       expect(css).toContain(".cm-gutters {background-color: var(--chrome)");
       expect(css).toContain("border-inline-end: 1px solid var(--border)");
