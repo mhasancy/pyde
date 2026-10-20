@@ -1,3 +1,4 @@
+import { useExitPresence } from "@/lib/use-exit-presence";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { AboutDialog } from "@/features/about/about-dialog";
@@ -111,15 +112,17 @@ export default function App() {
         setPreferencesOpen(true);
       });
   }, [setPreferencesOpen]);
+  const shownOutput = useExitPresence(outputOpen ? true : null);
+  const shownView = useExitPresence(activeView);
   const horizontalLayout = useDefaultLayout({
     id: "pyde.horizontal-layout",
-    panelIds: activeView === null ? ["editor-area"] : ["editor-area", "views"],
+    panelIds: shownView === null ? ["editor-area"] : ["editor-area", "views"],
     storage: layoutStorage,
     onlySaveAfterUserInteractions: true,
   });
   const verticalLayout = useDefaultLayout({
     id: "pyde.vertical-layout",
-    panelIds: outputOpen ? ["editor", "output"] : ["editor"],
+    panelIds: shownOutput ? ["editor", "output"] : ["editor"],
     storage: layoutStorage,
     onlySaveAfterUserInteractions: true,
   });
@@ -487,119 +490,131 @@ export default function App() {
                 </div>
               </div>
             </ResizablePanel>
-            {outputOpen && (
+            {shownOutput && (
               <>
                 <ResizableHandle />
                 <ResizablePanel id="output" defaultSize="28%" minSize="90px">
-                  <RunnerPanels
-                    runner={runner}
-                    shell={shell}
-                    tab={bottomTab}
-                    onTabChange={setBottomTab}
-                    onRestartShell={startShell}
-                    inputRef={inputRef}
-                    shellInputRef={shellInputRef}
-                    fontSize={settings.fontSize}
-                  />
+                  <div
+                    className="motion-panel h-full"
+                    data-state={outputOpen ? "open" : "closed"}
+                    inert={!outputOpen}
+                  >
+                    <RunnerPanels
+                      runner={runner}
+                      shell={shell}
+                      tab={bottomTab}
+                      onTabChange={setBottomTab}
+                      onRestartShell={startShell}
+                      inputRef={inputRef}
+                      shellInputRef={shellInputRef}
+                      fontSize={settings.fontSize}
+                    />
+                  </div>
                 </ResizablePanel>
               </>
             )}
           </ResizablePanelGroup>
         </ResizablePanel>
-        {activeView !== null && (
+        {shownView !== null && (
           <>
             <ResizableHandle />
             <ResizablePanel id="views" defaultSize="24%" minSize="200px">
-              <ViewsDock open={openViews} active={activeView} onActivate={activateView}>
-                {activeView === "assistant" && (
-                  <AssistantPanel
-                    state={runner.state}
-                    report={report}
-                    explanation={explanation}
-                    code={ranCode}
-                    pythonProblem={pythonProblem}
-                    localModel={settings.localModel}
-                    onLocalModelChange={(localModel) => updateSettings({ localModel })}
-                  />
-                )}
-                {activeView === "files" && (
-                  <FilesView
-                    key={file.doc.path ?? "untitled"}
-                    startDir={parentOf(file.doc.path)}
-                    onOpen={(path) => void file.openPath(path)}
-                  />
-                )}
-                {activeView === "outline" && <OutlineView text={file.doc.text} onJump={jump} />}
-                {activeView === "tree" && <TreeView text={file.doc.text} onJump={jump} />}
-                {activeView === "todo" && <TodoView text={file.doc.text} onJump={jump} />}
-                {activeView === "notes" && (
-                  <NoteView programPath={file.doc.path} drafts={notes} setDrafts={setNotes} />
-                )}
-                {activeView === "exception" && (
-                  <ExceptionView report={report} onJump={reportJump} />
-                )}
-                {activeView === "stack" && (
-                  <StackView
-                    frames={
-                      runner.pause && runner.pause.kind === "paused"
-                        ? runner.pause.frames
-                        : (report?.frames ?? null)
-                    }
-                    onJump={runner.pause ? runJump : reportJump}
-                  />
-                )}
-                {activeView === "variables" && (
-                  <ValuesView
-                    title="Variables"
-                    values={
-                      runner.pause && runner.pause.kind === "paused"
-                        ? runner.pause.locals
-                        : (runner.outcome?.variables ?? null)
-                    }
-                    onSelect={(value) => {
-                      setInspected(value);
-                      activateView("inspector");
-                    }}
-                  />
-                )}
-                {activeView === "heap" && (
-                  <ValuesView
-                    title="Heap"
-                    values={
-                      runner.pause && runner.pause.kind === "paused"
-                        ? runner.pause.locals
-                        : (runner.outcome?.variables ?? null)
-                    }
-                    detail
-                    onSelect={(value) => {
-                      setInspected(value);
-                      activateView("inspector");
-                    }}
-                  />
-                )}
-                {activeView === "birdseye" && (
-                  <BirdseyeView
-                    lines={runner.outcome?.trace ?? null}
-                    source={ranCode}
-                    skipped={runner.outcome?.traceSkipped ?? false}
-                    onJump={runJump}
-                  />
-                )}
-                {activeView === "inspector" && (
-                  <InspectorView value={inspected} onClear={() => setInspected(null)} />
-                )}
-                {activeView === "args" && (
-                  <ArgsView
-                    value={argsLine}
-                    onChange={(line) => {
-                      setArgsLine(line);
-                      saveArgs(line);
-                    }}
-                    onRun={() => void run("plain")}
-                  />
-                )}
-                {activeView === "plotter" && <PlotView history={history} />}
-              </ViewsDock>
+              <div
+                className="motion-panel h-full"
+                data-state={activeView === null ? "closed" : "open"}
+                inert={activeView === null}
+              >
+                <ViewsDock open={openViews} active={shownView} onActivate={activateView}>
+                  {shownView === "assistant" && (
+                    <AssistantPanel
+                      state={runner.state}
+                      report={report}
+                      explanation={explanation}
+                      code={ranCode}
+                      pythonProblem={pythonProblem}
+                      localModel={settings.localModel}
+                      onLocalModelChange={(localModel) => updateSettings({ localModel })}
+                    />
+                  )}
+                  {shownView === "files" && (
+                    <FilesView
+                      key={file.doc.path ?? "untitled"}
+                      startDir={parentOf(file.doc.path)}
+                      onOpen={(path) => void file.openPath(path)}
+                    />
+                  )}
+                  {shownView === "outline" && <OutlineView text={file.doc.text} onJump={jump} />}
+                  {shownView === "tree" && <TreeView text={file.doc.text} onJump={jump} />}
+                  {shownView === "todo" && <TodoView text={file.doc.text} onJump={jump} />}
+                  {shownView === "notes" && (
+                    <NoteView programPath={file.doc.path} drafts={notes} setDrafts={setNotes} />
+                  )}
+                  {shownView === "exception" && (
+                    <ExceptionView report={report} onJump={reportJump} />
+                  )}
+                  {shownView === "stack" && (
+                    <StackView
+                      frames={
+                        runner.pause && runner.pause.kind === "paused"
+                          ? runner.pause.frames
+                          : (report?.frames ?? null)
+                      }
+                      onJump={runner.pause ? runJump : reportJump}
+                    />
+                  )}
+                  {shownView === "variables" && (
+                    <ValuesView
+                      title="Variables"
+                      values={
+                        runner.pause && runner.pause.kind === "paused"
+                          ? runner.pause.locals
+                          : (runner.outcome?.variables ?? null)
+                      }
+                      onSelect={(value) => {
+                        setInspected(value);
+                        activateView("inspector");
+                      }}
+                    />
+                  )}
+                  {shownView === "heap" && (
+                    <ValuesView
+                      title="Heap"
+                      values={
+                        runner.pause && runner.pause.kind === "paused"
+                          ? runner.pause.locals
+                          : (runner.outcome?.variables ?? null)
+                      }
+                      detail
+                      onSelect={(value) => {
+                        setInspected(value);
+                        activateView("inspector");
+                      }}
+                    />
+                  )}
+                  {shownView === "birdseye" && (
+                    <BirdseyeView
+                      lines={runner.outcome?.trace ?? null}
+                      source={ranCode}
+                      skipped={runner.outcome?.traceSkipped ?? false}
+                      onJump={runJump}
+                    />
+                  )}
+                  {shownView === "inspector" && (
+                    <InspectorView value={inspected} onClear={() => setInspected(null)} />
+                  )}
+                  {shownView === "args" && (
+                    <ArgsView
+                      value={argsLine}
+                      onChange={(line) => {
+                        setArgsLine(line);
+                        saveArgs(line);
+                      }}
+                      onRun={() => void run("plain")}
+                    />
+                  )}
+                  {shownView === "plotter" && <PlotView history={history} />}
+                </ViewsDock>
+              </div>
             </ResizablePanel>
           </>
         )}
@@ -618,7 +633,6 @@ export default function App() {
       <BugReportDialog open={bugOpen} onOpenChange={setBugOpen} />
       <GoToLineDialog open={gotoOpen} onOpenChange={setGotoOpen} viewRef={viewRef} />
       <InterpreterDialog
-        key={`interpreter-${interpreterOpen}`}
         open={interpreterOpen}
         onOpenChange={setInterpreterOpen}
         pythonPath={settings.pythonPath}
@@ -635,7 +649,6 @@ export default function App() {
         onShowBirdseye={() => void run("trace")}
       />
       <PackagesDialog
-        key={`packages-${packagesOpen}`}
         open={packagesOpen}
         onOpenChange={setPackagesOpen}
         pythonPath={settings.pythonPath}

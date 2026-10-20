@@ -39,7 +39,14 @@ function elements(tree: ReactNode): ReactElement<Record<string, unknown>>[] {
 }
 function render() {
   mocks.cursor = 0;
-  return elements(PackagesDialog({ open: true, onOpenChange: vi.fn(), pythonPath: "python" }));
+  const shell = elements(
+    PackagesDialog({ open: true, onOpenChange: vi.fn(), pythonPath: "python" }),
+  );
+  const form = shell.find(
+    (item) => typeof item.type === "function" && item.type.name === "PackagesContent",
+  )!;
+  const renderForm = form.type as (props: Record<string, unknown>) => ReactNode;
+  return [...shell, ...elements(renderForm(form.props))];
 }
 function buttons(label: string) {
   return render().filter((item) => item.type === Button && item.props.children === label);
