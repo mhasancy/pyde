@@ -2,7 +2,7 @@
 name = "pyde"
 version = "0.1.0"
 description = "PyDE — a fast, friendly Python IDE for beginners and students"
-authors = ["Md. Mahadi Hasan"]
+authors = ["Mahadi Hasan"]
 license = "MIT"
 repository = "https://github.com/mhasancy/pyde"
 edition = "2024"

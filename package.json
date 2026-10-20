@@ -4,7 +4,7 @@
   "private": true,
   "description": "PyDE — a fast, friendly Python IDE for beginners and students.",
   "license": "MIT",
-  "author": "Md. Mahadi Hasan (https://github.com/mhasancy)",
+  "author": "Mahadi Hasan (https://github.com/mhasancy)",
   "repository": "github:mhasancy/pyde",
   "type": "module",
   "scripts": {
