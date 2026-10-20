@@ -7,6 +7,7 @@ export const APP = {
   tagline: "A fast, friendly Python IDE for beginners and students.",
   repository: "https://github.com/mhasancy/pyde",
   license: "MIT",
+  copyrightYear: 2026,
 } as const;
 
 export const AUTHOR = {

@@ -1,7 +1,7 @@
-import { GlobeIcon, MailIcon, MapPinIcon, ScaleIcon } from "lucide-react";
+import { BugIcon, CopyIcon, GlobeIcon, MailIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "@/components/logo";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
+import { toast } from "sonner";
 import { APP, AUTHOR } from "@/config/about";
 import { backend } from "@/lib/backend";
 
@@ -21,16 +22,12 @@ function GithubIcon(props: { className?: string }) {
   );
 }
 
-function LinkRow({ icon, label, href }: { icon: ReactNode; label: string; href: string }) {
+function LinkButton({ icon, label, href }: { icon: ReactNode; label: string; href: string }) {
   return (
-    <button
-      type="button"
-      onClick={() => void backend.openExternal(href)}
-      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-    >
+    <Button variant="outline" size="sm" onClick={() => void backend.openExternal(href)}>
       {icon}
-      <span className="truncate">{label}</span>
-    </button>
+      {label}
+    </Button>
   );
 }
 
@@ -46,62 +43,67 @@ export function AboutDialog({
     if (open && !version) void backend.appVersion().then(setVersion, () => setVersion("unknown"));
   }, [open, version]);
 
+  // Paste-ready details for bug reports.
+  const details = `${APP.name} ${version || "unknown"}
+${navigator.userAgent}`;
+  const copy = () =>
+    navigator.clipboard.writeText(details).then(
+      () => toast.success("Version details copied"),
+      () => toast.error("Could not copy"),
+    );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader className="items-center pr-0 text-center">
-          <Logo className="size-14" />
+          <Logo className="size-16" />
           <DialogTitle className="text-xl">{APP.name}</DialogTitle>
+          <p className="text-sm text-muted-foreground">Version {version || "…"}</p>
           <DialogDescription>{APP.tagline}</DialogDescription>
-          {version && <Badge variant="secondary">Version {version}</Badge>}
         </DialogHeader>
 
-        <Separator />
-
-        <section className="space-y-2">
-          <div className="flex items-center gap-3">
-            <div className="flex size-11 items-center justify-center rounded-full bg-primary/15 font-semibold text-primary">
-              {AUTHOR.name
-                .split(/\s+/)
-                .filter((part) => /^[A-Z]/.test(part))
-                .slice(-2)
-                .map((part) => part[0])
-                .join("")}
-            </div>
-            <div className="min-w-0">
-              <p className="font-medium">{AUTHOR.name}</p>
-            </div>
-          </div>
-          <div className="grid gap-0.5">
-            <div className="flex items-center gap-2 px-2 py-1.5 text-sm text-muted-foreground">
-              <MapPinIcon className="size-4" />
-              {AUTHOR.location}
-            </div>
-            <LinkRow
-              icon={<GithubIcon className="size-4" />}
-              label={AUTHOR.github.replace(/^https?:\/\//, "")}
-              href={AUTHOR.github}
-            />
-            <LinkRow
-              icon={<GlobeIcon className="size-4" />}
-              label={AUTHOR.website.replace(/^https?:\/\//, "")}
-              href={AUTHOR.website}
-            />
-            {AUTHOR.email && (
-              <LinkRow
-                icon={<MailIcon className="size-4" />}
-                label={AUTHOR.email}
-                href={`mailto:${AUTHOR.email}`}
-              />
-            )}
-          </div>
-        </section>
+        <div className="flex flex-wrap justify-center gap-2">
+          <LinkButton
+            icon={<GithubIcon className="size-4" />}
+            label="Source"
+            href={APP.repository}
+          />
+          <LinkButton
+            icon={<GlobeIcon className="size-4" />}
+            label="Website"
+            href={AUTHOR.website}
+          />
+          <LinkButton
+            icon={<BugIcon />}
+            label="Report an issue"
+            href={`${APP.repository}/issues/new`}
+          />
+          {AUTHOR.email && (
+            <LinkButton icon={<MailIcon />} label="Contact" href={`mailto:${AUTHOR.email}`} />
+          )}
+        </div>
 
         <Separator />
 
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <ScaleIcon className="size-4" /> {APP.license} License
-        </p>
+        <div className="space-y-1 text-center text-xs text-muted-foreground">
+          <p>
+            © {APP.copyrightYear} {AUTHOR.name}
+          </p>
+          <p>
+            Made in {AUTHOR.location} · Released under the{" "}
+            <button
+              type="button"
+              className="underline underline-offset-2 hover:text-foreground"
+              onClick={() => void backend.openExternal(`${APP.repository}/blob/main/LICENSE`)}
+            >
+              {APP.license} License
+            </button>
+          </p>
+        </div>
+
+        <Button variant="ghost" size="sm" className="mx-auto" onClick={() => void copy()}>
+          <CopyIcon /> Copy version info
+        </Button>
       </DialogContent>
     </Dialog>
   );
