@@ -15,6 +15,7 @@ export function SettingsWindow() {
   }, [settings.pythonPath]);
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       if (event.key === "Escape" || ((event.metaKey || event.ctrlKey) && event.key === "w")) {
         event.preventDefault();
         void backend.closeWindow();
@@ -36,17 +37,12 @@ export function SettingsWindow() {
         </h1>
         <span className="w-16" aria-hidden="true" />
       </header>
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 text-sm">
-        <p className="text-muted-foreground">
-          Changes take effect right away and stay for next time.
-        </p>
-        <PreferencesContent
-          settings={settings}
-          onChange={updateSettings}
-          detectedPython={python}
-          onClose={() => void backend.closeWindow()}
-        />
-      </div>
+      <PreferencesContent
+        settings={settings}
+        onChange={updateSettings}
+        detectedPython={python}
+        onClose={() => void backend.closeWindow()}
+      />
     </main>
   );
 }

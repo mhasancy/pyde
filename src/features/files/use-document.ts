@@ -6,6 +6,7 @@ import { errorText } from "@/lib/utils";
 import { nextUntitledName, restoreSavedDocuments } from "./documents";
 import { fileName, sameFilePath, withPyExtension } from "./paths";
 import { loadSession, saveSession, type StoredDocument } from "./session";
+import { useCloseGuard } from "./use-close-guard";
 
 export interface PyDocument extends StoredDocument {
   /** Changes whenever the file is loaded into the editor; each open tab has its own id. */
@@ -192,7 +193,7 @@ export function useDocument() {
   /** Save one document by id. Asks for a path when it has none, or when `askPath` is set. */
   const saveDocument = useCallback(
     async (id: number, askPath = false): Promise<string | null> => {
-      const doc = docs.find((candidate) => candidate.id === id);
+      const doc = latestDocs.current.find((candidate) => candidate.id === id);
       if (!doc) return null;
       try {
         let path = doc.path;
@@ -213,7 +214,7 @@ export function useDocument() {
         return null;
       }
     },
-    [canWritePath, docs, remember, update],
+    [canWritePath, remember, update],
   );
 
   /** Save the open tab (or ask for a path). Resolves to the saved path, or null. */
@@ -255,21 +256,25 @@ export function useDocument() {
     }
   }, [active.id, canWritePath, docs, remember, saveDocument, update]);
 
+  const closeGuard = useCloseGuard({ docs, save: saveDocument, discard: discardChanges });
+  const { ask } = closeGuard;
+
   /** Close one tab, asking first if it has unsaved changes. The last tab is replaced by a new one. */
   const closeDocument = useCallback(
     async (id: number) => {
-      const doc = docs.find((candidate) => candidate.id === id);
-      if (!doc) return;
+      const doc = latestDocs.current.find((candidate) => candidate.id === id);
+      if (!doc) return true;
       if (doc.text !== doc.savedText) {
-        const discard = await backend.confirm(
-          `"${doc.name}" has unsaved changes. Discard them?`,
-          "Unsaved changes",
-        );
-        if (!discard) return;
+        const answer = await ask([doc]);
+        if (answer === "cancel") return false;
+        if (answer === "save" && (await saveDocument(id)) === null) return false;
       }
+      if (latestDocs.current.find((candidate) => candidate.id === id)?.text !== doc.text)
+        return false;
       setState((current) => {
         const index = current.docs.findIndex((candidate) => candidate.id === id);
-        if (index === -1) return current;
+        // Also protect edits already queued in React when the save finished.
+        if (index === -1 || current.docs[index]!.text !== doc.text) return current;
         const rest = current.docs.filter((candidate) => candidate.id !== id);
         if (rest.length === 0) {
           const doc = blankDocument(current.docs, current.nextId);
@@ -279,8 +284,9 @@ export function useDocument() {
           current.activeId === id ? rest[Math.min(index, rest.length - 1)]!.id : current.activeId;
         return { ...current, docs: rest, activeId: stillActive };
       });
+      return true;
     },
-    [docs],
+    [ask, saveDocument],
   );
 
   const selectDocument = useCallback((id: number) => {
@@ -290,7 +296,9 @@ export function useDocument() {
   /** Close every tab in order, asking per tab with unsaved changes. */
   const closeAllDocuments = useCallback(async () => {
     const ids = docs.map((doc) => doc.id);
-    for (const id of ids) await closeDocument(id);
+    for (const id of ids) {
+      if (!(await closeDocument(id))) break;
+    }
   }, [closeDocument, docs]);
 
   /** Write every tab that has changes, one dialog per untitled tab. */
@@ -318,6 +326,7 @@ export function useDocument() {
     renameDocument,
     closeDocument,
     closeAllDocuments,
+    closeGuard,
     selectDocument,
   };
 }

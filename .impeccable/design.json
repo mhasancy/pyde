@@ -1,0 +1,319 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-20T05:26:00Z",
+  "title": "Design System: PyDE",
+  "extensions": {
+    "colorMeta": {
+      "primary-light": {
+        "role": "primary",
+        "displayName": "primary light",
+        "canonical": "#0361c7",
+        "tonalRamp": [
+          "oklch(from #0361c7 0.15 c h)",
+          "oklch(from #0361c7 0.25 c h)",
+          "oklch(from #0361c7 0.35 c h)",
+          "oklch(from #0361c7 0.45 c h)",
+          "oklch(from #0361c7 0.55 c h)",
+          "oklch(from #0361c7 0.65 c h)",
+          "oklch(from #0361c7 0.8 c h)",
+          "oklch(from #0361c7 0.95 c h)"
+        ]
+      },
+      "primary-dark": {
+        "role": "primary",
+        "displayName": "primary dark",
+        "canonical": "#6db2fe",
+        "tonalRamp": [
+          "oklch(from #6db2fe 0.15 c h)",
+          "oklch(from #6db2fe 0.25 c h)",
+          "oklch(from #6db2fe 0.35 c h)",
+          "oklch(from #6db2fe 0.45 c h)",
+          "oklch(from #6db2fe 0.55 c h)",
+          "oklch(from #6db2fe 0.65 c h)",
+          "oklch(from #6db2fe 0.8 c h)",
+          "oklch(from #6db2fe 0.95 c h)"
+        ]
+      },
+      "content-light": {
+        "role": "neutral",
+        "displayName": "content light",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(from #ffffff 0.15 c h)",
+          "oklch(from #ffffff 0.25 c h)",
+          "oklch(from #ffffff 0.35 c h)",
+          "oklch(from #ffffff 0.45 c h)",
+          "oklch(from #ffffff 0.55 c h)",
+          "oklch(from #ffffff 0.65 c h)",
+          "oklch(from #ffffff 0.8 c h)",
+          "oklch(from #ffffff 0.95 c h)"
+        ]
+      },
+      "content-dark": {
+        "role": "neutral",
+        "displayName": "content dark",
+        "canonical": "#1e1e1e",
+        "tonalRamp": [
+          "oklch(from #1e1e1e 0.15 c h)",
+          "oklch(from #1e1e1e 0.25 c h)",
+          "oklch(from #1e1e1e 0.35 c h)",
+          "oklch(from #1e1e1e 0.45 c h)",
+          "oklch(from #1e1e1e 0.55 c h)",
+          "oklch(from #1e1e1e 0.65 c h)",
+          "oklch(from #1e1e1e 0.8 c h)",
+          "oklch(from #1e1e1e 0.95 c h)"
+        ]
+      },
+      "chrome-light": {
+        "role": "neutral",
+        "displayName": "chrome light",
+        "canonical": "#f5f5f7",
+        "tonalRamp": [
+          "oklch(from #f5f5f7 0.15 c h)",
+          "oklch(from #f5f5f7 0.25 c h)",
+          "oklch(from #f5f5f7 0.35 c h)",
+          "oklch(from #f5f5f7 0.45 c h)",
+          "oklch(from #f5f5f7 0.55 c h)",
+          "oklch(from #f5f5f7 0.65 c h)",
+          "oklch(from #f5f5f7 0.8 c h)",
+          "oklch(from #f5f5f7 0.95 c h)"
+        ]
+      },
+      "chrome-dark": {
+        "role": "neutral",
+        "displayName": "chrome dark",
+        "canonical": "#2b2b2b",
+        "tonalRamp": [
+          "oklch(from #2b2b2b 0.15 c h)",
+          "oklch(from #2b2b2b 0.25 c h)",
+          "oklch(from #2b2b2b 0.35 c h)",
+          "oklch(from #2b2b2b 0.45 c h)",
+          "oklch(from #2b2b2b 0.55 c h)",
+          "oklch(from #2b2b2b 0.65 c h)",
+          "oklch(from #2b2b2b 0.8 c h)",
+          "oklch(from #2b2b2b 0.95 c h)"
+        ]
+      },
+      "text-light": {
+        "role": "neutral",
+        "displayName": "text light",
+        "canonical": "#1d1d1f",
+        "tonalRamp": [
+          "oklch(from #1d1d1f 0.15 c h)",
+          "oklch(from #1d1d1f 0.25 c h)",
+          "oklch(from #1d1d1f 0.35 c h)",
+          "oklch(from #1d1d1f 0.45 c h)",
+          "oklch(from #1d1d1f 0.55 c h)",
+          "oklch(from #1d1d1f 0.65 c h)",
+          "oklch(from #1d1d1f 0.8 c h)",
+          "oklch(from #1d1d1f 0.95 c h)"
+        ]
+      },
+      "text-dark": {
+        "role": "neutral",
+        "displayName": "text dark",
+        "canonical": "#f5f5f7",
+        "tonalRamp": [
+          "oklch(from #f5f5f7 0.15 c h)",
+          "oklch(from #f5f5f7 0.25 c h)",
+          "oklch(from #f5f5f7 0.35 c h)",
+          "oklch(from #f5f5f7 0.45 c h)",
+          "oklch(from #f5f5f7 0.55 c h)",
+          "oklch(from #f5f5f7 0.65 c h)",
+          "oklch(from #f5f5f7 0.8 c h)",
+          "oklch(from #f5f5f7 0.95 c h)"
+        ]
+      },
+      "border-light": {
+        "role": "neutral",
+        "displayName": "border light",
+        "canonical": "#e5e5ea",
+        "tonalRamp": [
+          "oklch(from #e5e5ea 0.15 c h)",
+          "oklch(from #e5e5ea 0.25 c h)",
+          "oklch(from #e5e5ea 0.35 c h)",
+          "oklch(from #e5e5ea 0.45 c h)",
+          "oklch(from #e5e5ea 0.55 c h)",
+          "oklch(from #e5e5ea 0.65 c h)",
+          "oklch(from #e5e5ea 0.8 c h)",
+          "oklch(from #e5e5ea 0.95 c h)"
+        ]
+      },
+      "border-dark": {
+        "role": "neutral",
+        "displayName": "border dark",
+        "canonical": "#353535",
+        "tonalRamp": [
+          "oklch(from #353535 0.15 c h)",
+          "oklch(from #353535 0.25 c h)",
+          "oklch(from #353535 0.35 c h)",
+          "oklch(from #353535 0.45 c h)",
+          "oklch(from #353535 0.55 c h)",
+          "oklch(from #353535 0.65 c h)",
+          "oklch(from #353535 0.8 c h)",
+          "oklch(from #353535 0.95 c h)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "body": {
+        "displayName": "UI body",
+        "purpose": "Compact controls and readable labels."
+      },
+      "code-fallback": {
+        "displayName": "Code outside macOS",
+        "purpose": "Bundled JetBrains Mono; Mac uses its platform monospace face."
+      }
+    },
+    "shadows": [
+      {
+        "name": "control",
+        "value": "var(--shadow-control)",
+        "purpose": "Shallow controls; theme-specific inset rim and 1px drop shadow."
+      },
+      {
+        "name": "popover",
+        "value": "var(--shadow-popover)",
+        "purpose": "Floating menus and completion lists; 0 8px 32px shadow with theme-specific opacity."
+      },
+      {
+        "name": "dialog",
+        "value": "var(--shadow-dialog)",
+        "purpose": "Dialog elevation; 0 24px 80px shadow with theme-specific opacity."
+      },
+      {
+        "name": "surface-rim",
+        "value": "var(--surface-rim)",
+        "purpose": "A theme-specific light inner rim on floating surfaces."
+      }
+    ],
+    "motion": [
+      {
+        "name": "fast",
+        "value": "100ms",
+        "purpose": "Control state changes."
+      },
+      {
+        "name": "normal",
+        "value": "160ms",
+        "purpose": "Popover entry and pane fades."
+      },
+      {
+        "name": "dialog",
+        "value": "220ms",
+        "purpose": "Dialog/sheet entry and notification transitions."
+      },
+      {
+        "name": "exit",
+        "value": "100ms",
+        "purpose": "Surface exit fade."
+      },
+      {
+        "name": "ease-desktop",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Popover/dialog easing."
+      },
+      {
+        "name": "reduced",
+        "value": "0ms / 80ms / 60ms",
+        "purpose": "No pressed movement; 80ms entry fades and 60ms exits when reduced motion is requested."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "Settings icon rail (container)",
+        "value": "38rem"
+      },
+      {
+        "name": "Settings stacked rows (container)",
+        "value": "28rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary action",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main action in a surface.",
+      "html": "<button class=\"ds-primary\">Run</button>",
+      "css": ".ds-primary{font-family:var(--font-sans,-apple-system,BlinkMacSystemFont,\"Inter Variable\",system-ui,sans-serif);font-size:0.8125rem;line-height:1.125rem;display:inline-flex;align-items:center;justify-content:center;height:2rem;padding:0 0.625rem;border:1px solid transparent;border-radius:9999px;font-weight:500;cursor:default;transition:background-color 100ms ease-out,box-shadow 100ms ease-out,transform 100ms ease-out;background:var(--primary,#0361c7);color:var(--primary-foreground,#fff);box-shadow:var(--shadow-control,0 1px 2px rgb(0 0 0 / .12))}.ds-primary:hover{background:color-mix(in srgb,var(--primary,#0361c7) 90%,transparent)}.ds-primary:focus-visible{outline:2px solid color-mix(in srgb,var(--ring,#0361c7) 50%,transparent);outline-offset:2px;}.ds-primary:active{transform:scale(.97);box-shadow:none}"
+    },
+    {
+      "name": "Secondary action",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "A visible alternative such as Cancel.",
+      "html": "<button class=\"ds-secondary\">Cancel</button>",
+      "css": ".ds-secondary{font-family:var(--font-sans,-apple-system,BlinkMacSystemFont,\"Inter Variable\",system-ui,sans-serif);font-size:0.8125rem;line-height:1.125rem;display:inline-flex;align-items:center;justify-content:center;height:2rem;padding:0 0.625rem;border:1px solid transparent;border-radius:9999px;font-weight:500;cursor:default;transition:background-color 100ms ease-out,box-shadow 100ms ease-out,transform 100ms ease-out;background:var(--control,#fff);color:var(--foreground,#1d1d1f);border-color:var(--control-border,rgb(0 0 0 / .12));box-shadow:var(--shadow-control,0 1px 2px rgb(0 0 0 / .12))}.ds-secondary:hover{background:var(--muted,#e5e5ea)}.ds-secondary:focus-visible{outline:2px solid color-mix(in srgb,var(--ring,#0361c7) 50%,transparent);outline-offset:2px;}.ds-secondary:active{transform:scale(.97);box-shadow:none}"
+    },
+    {
+      "name": "Quiet action",
+      "kind": "button",
+      "description": "A low-emphasis action in a group.",
+      "html": "<button class=\"ds-ghost\">Reload list</button>",
+      "css": ".ds-ghost{font-family:var(--font-sans,-apple-system,BlinkMacSystemFont,\"Inter Variable\",system-ui,sans-serif);font-size:0.8125rem;line-height:1.125rem;display:inline-flex;align-items:center;justify-content:center;height:2rem;padding:0 0.625rem;border:1px solid transparent;border-radius:9999px;font-weight:500;cursor:default;transition:background-color 100ms ease-out,box-shadow 100ms ease-out,transform 100ms ease-out;background:transparent;color:var(--foreground,#1d1d1f)}.ds-ghost:hover{background:var(--muted,#e5e5ea)}.ds-ghost:focus-visible{outline:2px solid color-mix(in srgb,var(--ring,#0361c7) 50%,transparent);outline-offset:2px;}.ds-ghost:active{transform:scale(.97)}"
+    },
+    {
+      "name": "Text field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Compact text entry with a visible focus ring.",
+      "html": "<input class=\"ds-input\" aria-label=\"Find in the list\" placeholder=\"Find in the list\" />",
+      "css": ".ds-input{font-family:var(--font-sans,-apple-system,BlinkMacSystemFont,\"Inter Variable\",system-ui,sans-serif);font-size:0.8125rem;line-height:1.125rem;height:2rem;padding:.25rem .625rem;border:1px solid var(--control-border,rgb(0 0 0 / .12));border-radius:.625rem;background:var(--background,#fff);color:var(--foreground,#1d1d1f);transition:border-color 100ms ease-out}.ds-input::placeholder{color:var(--muted-foreground,#636366)}.ds-input:focus-visible{outline:2px solid color-mix(in srgb,var(--ring,#0361c7) 50%,transparent);outline-offset:2px;border-color:var(--ring,#0361c7)}"
+    },
+    {
+      "name": "Settings navigation",
+      "kind": "nav",
+      "description": "A distinct vertical section sidebar.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Settings sections\"><button aria-current=\"page\">Appearance</button><button>Editor</button></nav>",
+      "css": ".ds-nav{display:grid;gap:.125rem;width:10.5rem;padding:.75rem .5rem;background:var(--chrome,#f5f5f7)}.ds-nav button{font-family:var(--font-sans,-apple-system,BlinkMacSystemFont,\"Inter Variable\",system-ui,sans-serif);font-size:0.8125rem;line-height:1.125rem;min-height:2rem;text-align:left;padding:.375rem .5rem;border:1px solid transparent;border-radius:.5rem;background:transparent;color:var(--foreground,#1d1d1f);transition:background-color 100ms ease-out}.ds-nav button:hover{background:var(--muted,#e5e5ea)}.ds-nav button[aria-current]{background:var(--primary,#0361c7);color:var(--primary-foreground,#fff);font-weight:600}.ds-nav button:focus-visible{outline:2px solid color-mix(in srgb,var(--ring,#0361c7) 50%,transparent);outline-offset:2px;}"
+    },
+    {
+      "name": "Grouped preferences",
+      "kind": "card",
+      "refersTo": "settings-group",
+      "description": "Related preference rows share one quiet surface.",
+      "html": "<section class=\"ds-group\" aria-label=\"Appearance\"><div><span>Interface size</span><span>100%</span></div><div><span>Light colors</span><span>macOS</span></div></section>",
+      "css": ".ds-group{font-family:var(--font-sans,-apple-system,BlinkMacSystemFont,\"Inter Variable\",system-ui,sans-serif);font-size:0.8125rem;line-height:1.125rem;background:var(--settings-group,#fff);color:var(--foreground,#1d1d1f);border:1px solid var(--border,#e5e5ea);border-radius:.875rem;overflow:hidden}.ds-group>div{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.75rem}.ds-group>div+div{border-top:1px solid var(--border,#e5e5ea)}"
+    },
+    {
+      "name": "Save sheet",
+      "kind": "custom",
+      "description": "A contextual sheet attaches below the title bar and keeps its message during exit.",
+      "html": "<section class=\"ds-sheet\" aria-label=\"Save your changes\"><strong>Save your changes?</strong><p>&quot;lesson.py&quot; has changes you haven’t saved yet.</p></section>",
+      "css": ".ds-sheet{font-family:var(--font-sans,-apple-system,BlinkMacSystemFont,\"Inter Variable\",system-ui,sans-serif);font-size:0.8125rem;line-height:1.125rem;max-width:24rem;padding:1.5rem;text-align:center;border-radius:0 0 1.5rem 1.5rem;background:color-mix(in srgb,var(--popover,#f5f5f7) 96%,transparent);color:var(--foreground,#1d1d1f);backdrop-filter:blur(24px) saturate(1.2);box-shadow:var(--shadow-dialog,0 24px 80px rgb(0 0 0 / .22))}.ds-sheet strong{font-size:1rem;font-weight:600}.ds-sheet p{color:var(--muted-foreground,#636366)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "A Mac-style learning workspace",
+    "overview": "Keep the code and its result easy to read. Compact controls, quiet neutral surfaces and a clear blue selection carry the Mac character through the editor, menus, Settings and confirmations on every desktop. Preserve beginner-friendly wording, visible keyboard focus and saved preferences.",
+    "keyCharacteristics": [
+      "Opaque code and output, layered chrome and floating controls.",
+      "Compact navigation, grouped preferences and restrained motion.",
+      "A complete neutral appearance preset with optional palette choices."
+    ],
+    "rules": [
+      {
+        "name": "The Readable Content Rule",
+        "body": "Use semantic theme tokens in components. Preserve the tested 4.5:1 text contrast across all 120 palette/accent combinations; do not copy raw swatch colors into labels.",
+        "section": "colors"
+      },
+      {
+        "name": "The Content First Rule",
+        "body": "Reduced transparency makes surfaces opaque; increased contrast strengthens field borders. Reduced motion removes movement and uses brief fades. Host window transitions stay native.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use existing shared components and semantic tokens throughout secondary views.",
+      "Do verify neutral light/dark and Latte/Mocha, keyboard access and 200% scaling.",
+      "Do keep controls and text legible when native material effects are unavailable."
+    ],
+    "donts": [
+      "Don't silently replace saved appearance choices.",
+      "Don't bundle Apple fonts or claim Windows Mica is Apple Liquid Glass.",
+      "Don't claim exact native motion, accessibility or scrolling fidelity from screenshots alone."
+    ]
+  }
+}

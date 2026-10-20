@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   cursor: 0,
   write: vi.fn().mockResolvedValue(undefined),
   pick: vi.fn(),
-  confirm: vi.fn().mockResolvedValue(true),
+  answer: vi.fn().mockResolvedValue("discard"),
   error: vi.fn(),
   read: vi.fn().mockResolvedValue("print('Opened for editing')"),
   openFiles: vi.fn().mockResolvedValue(() => {}),
@@ -41,10 +41,12 @@ vi.mock("@/lib/backend", () => ({
   backend: {
     writeTextFile: mocks.write,
     pickFileToSave: mocks.pick,
-    confirm: mocks.confirm,
     readTextFile: mocks.read,
     onOpenFiles: mocks.openFiles,
   },
+}));
+vi.mock("./use-close-guard", () => ({
+  useCloseGuard: () => ({ asking: null, answer: vi.fn(), ask: mocks.answer }),
 }));
 vi.mock("./session", () => ({ loadSession: () => null, saveSession: () => undefined }));
 vi.mock("@/lib/recents", () => ({ loadRecents: () => [], addRecent: () => [] }));
@@ -60,9 +62,70 @@ function render() {
 beforeEach(() => {
   mocks.values = [];
   vi.clearAllMocks();
+  mocks.answer.mockResolvedValue("discard");
 });
 
 describe("document transitions", () => {
+  it("keeps unsaved work and later tabs open when Close All is cancelled", async () => {
+    render().setText("keep this");
+    const first = render().activeId;
+    render().newFile();
+    render().setText("keep this too");
+    mocks.answer.mockResolvedValueOnce("cancel");
+    await render().closeAllDocuments();
+    expect(render().docs).toHaveLength(2);
+    expect(render().docs.find((doc) => doc.id === first)?.text).toBe("keep this");
+    expect(mocks.answer).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the tab when Save As is cancelled or writing fails", async () => {
+    render().setText("unsaved work");
+    const id = render().activeId;
+    mocks.answer.mockResolvedValue("save");
+    mocks.pick.mockResolvedValueOnce(null);
+    expect(await render().closeDocument(id)).toBe(false);
+    mocks.pick.mockResolvedValueOnce("C:\\Work\\lesson.py");
+    mocks.write.mockRejectedValueOnce(new Error("Could not save"));
+    expect(await render().closeDocument(id)).toBe(false);
+    expect(render().doc.text).toBe("unsaved work");
+    expect(render().activeId).toBe(id);
+  });
+
+  it("saves before closing, or closes without writing when Don't save is chosen", async () => {
+    render().setText("print('saved')");
+    const id = render().activeId;
+    mocks.answer.mockResolvedValueOnce("save");
+    mocks.pick.mockResolvedValueOnce("C:\\Work\\lesson.py");
+    expect(await render().closeDocument(id)).toBe(true);
+    expect(mocks.write).toHaveBeenCalledWith("C:\\Work\\lesson.py", "print('saved')");
+    expect(render().activeId).not.toBe(id);
+    render().setText("discard this");
+    const nextId = render().activeId;
+    expect(await render().closeDocument(nextId)).toBe(true);
+    expect(mocks.write).toHaveBeenCalledOnce();
+    expect(render().activeId).not.toBe(nextId);
+  });
+
+  it("keeps newer edits in the tab when a close/save is still writing", async () => {
+    await render().openPath("C:\\Work\\lesson.py");
+    render().setText("print('first edit')");
+    const id = render().activeId;
+    let finishWrite!: () => void;
+    mocks.write.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (finishWrite = resolve)),
+    );
+    mocks.answer.mockResolvedValueOnce("save");
+    const closing = render().closeDocument(id);
+    await vi.waitFor(() => expect(mocks.write).toHaveBeenCalledOnce());
+    render().setText("print('newer edit')");
+    render();
+    finishWrite();
+    expect(await closing).toBe(false);
+    expect(render().activeId).toBe(id);
+    expect(render().doc.text).toBe("print('newer edit')");
+    expect(render().doc.savedText).toBe("print('first edit')");
+    expect(render().dirty).toBe(true);
+  });
   it("replaces editor identities when discarding active and cached edits", () => {
     render().setText("discard this");
     const first = render().doc;

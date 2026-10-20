@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
 import {
@@ -11,26 +12,37 @@ import {
 import type { UnsavedAnswer } from "./use-close-guard";
 
 /**
- * "Save your changes?" for the window close button. Hidden while `names` is null. Closing it any
- * other way (Esc) counts as Cancel, so the window stays open.
+ * The same save sheet protects tab and window closes. Escape counts as Cancel.
  */
 export function UnsavedDialog({
   names,
   onAnswer,
+  onClosed,
 }: {
   names: readonly string[] | null;
   onAnswer: (answer: UnsavedAnswer) => void;
+  onClosed: () => void;
 }) {
+  // Keep the question unchanged while the closing animation finishes.
+  const [shownNames, setShownNames] = useState(names);
+  if (names !== null && names !== shownNames) setShownNames(names);
   return (
     <Dialog open={names !== null} onOpenChange={(open) => !open && onAnswer("cancel")}>
-      <DialogContent showCloseButton={false} presentation="sheet">
+      <DialogContent
+        showCloseButton={false}
+        presentation="sheet"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          onClosed();
+        }}
+      >
         <Logo aria-hidden className="mx-auto size-12" />
         <DialogHeader className="items-center pr-0 text-center">
           <DialogTitle>Save your changes?</DialogTitle>
           <DialogDescription>
-            {names?.length === 1
-              ? `"${names[0]}" has changes you haven't saved yet.`
-              : `${names?.length} files have changes you haven't saved yet.`}
+            {shownNames?.length === 1
+              ? `"${shownNames[0]}" has changes you haven't saved yet.`
+              : `${shownNames?.length ?? 0} files have changes you haven't saved yet.`}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
