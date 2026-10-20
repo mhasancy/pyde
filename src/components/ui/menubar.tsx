@@ -37,7 +37,7 @@ function MenubarTrigger({
     <MenubarPrimitive.Trigger
       data-slot="menubar-trigger"
       className={cn(
-        "flex items-center rounded-sm px-1.5 py-[2px] text-sm font-medium outline-hidden select-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 aria-expanded:bg-primary aria-expanded:text-primary-foreground",
+        "flex items-center rounded-sm px-1.5 py-[2px] text-sm font-medium select-none hover:bg-muted outline-none focus-visible:bg-accent focus-visible:text-accent-foreground aria-expanded:bg-primary aria-expanded:text-primary-foreground",
         className,
       )}
       {...props}
@@ -50,6 +50,7 @@ function MenubarContent({
   align = "start",
   alignOffset = -4,
   sideOffset = 8,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof MenubarPrimitive.Content>) {
   return (
@@ -59,6 +60,16 @@ function MenubarContent({
         align={align}
         alignOffset={alignOffset}
         sideOffset={sideOffset}
+        onInteractOutside={(event) => {
+          onInteractOutside?.(event);
+          // The outgoing menu stays mounted during its exit; the next menu is not an outside click.
+          if (
+            event.target instanceof Element &&
+            event.target.closest("[data-radix-menubar-content]")
+          ) {
+            event.preventDefault();
+          }
+        }}
         className={cn(
           "z-50 max-h-(--radix-menubar-content-available-height) min-w-36 origin-(--radix-menubar-content-transform-origin) overflow-x-hidden overflow-y-auto p-1.5 text-popover-foreground",
           className,

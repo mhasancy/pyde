@@ -36,7 +36,7 @@ export function ViewsDock({
             aria-pressed={def.id === active}
             onClick={() => onActivate(def.id)}
             className={cn(
-              "flex size-8 items-center justify-center rounded-lg outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
+              "flex size-8 items-center justify-center rounded-lg outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:text-accent-foreground",
               def.id === active && "bg-control text-primary shadow-(--shadow-control)",
             )}
           >

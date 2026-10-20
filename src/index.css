@@ -98,10 +98,10 @@
  */
 :root {
   --app-font-mono: "JetBrains Mono Variable", ui-monospace, Consolas, monospace;
-  --motion-fast: 100ms;
-  --motion-normal: 160ms;
+  --motion-fast: 120ms;
+  --motion-normal: 180ms;
   --motion-dialog: 220ms;
-  --motion-exit: 100ms;
+  --motion-exit: 140ms;
   --ease-desktop: cubic-bezier(0.16, 1, 0.3, 1);
   --titlebar-height: 2.75rem;
   --radius: 0.625rem;
@@ -225,23 +225,50 @@ article,
   overscroll-behavior: contain;
 }
 
-[data-slot="button"],
-[data-slot="input"],
-[data-slot="textarea"],
-[data-slot="select-trigger"],
-[data-slot="tabs-trigger"],
-[data-slot="menubar-trigger"],
-.settings-row button {
+:is(
+  button,
+  a,
+  input,
+  textarea,
+  [role="tab"],
+  [role="checkbox"],
+  [role="menuitem"],
+  [role="menuitemcheckbox"],
+  [role="menuitemradio"],
+  [role="option"],
+  [data-editor-tab],
+  [data-window-lights] [data-light],
+  .cm-button,
+  .cm-textfield
+) {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
   transition-duration: var(--motion-fast);
-  transition-timing-function: ease-out;
+  transition-timing-function: var(--ease-desktop);
 }
 
 [data-slot="button"] {
   transition-property: color, background-color, box-shadow, transform;
 }
 
+:is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"])
+  :is(span, svg) {
+  transition: color var(--motion-fast) var(--ease-desktop);
+}
+
 [data-slot="button"]:active:not(:disabled) {
   transform: scale(0.97);
+}
+
+button:not([role="tab"]):not([data-slot="menubar-trigger"]):not([data-slot="select-trigger"]):not(
+    [data-slot="button"]
+  ) {
+  transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+}
+
+button:not([role="tab"]):not([data-slot="menubar-trigger"]):not([data-slot="select-trigger"]):not(
+    [data-slot="button"]
+  ):active:not(:disabled) {
+  scale: 0.97;
 }
 
 :is(
@@ -274,7 +301,7 @@ article,
 }
 
 [data-slot="select-content"][data-align-trigger="true"] {
-  animation: none;
+  animation-name: surface-in;
 }
 
 [data-slot="dialog-overlay"] {
@@ -300,14 +327,64 @@ article,
   [data-slot="dialog-overlay"]
 ) {
   animation: surface-out var(--motion-exit) ease-in;
+  pointer-events: none;
 }
 
-[data-slot="tooltip-content"][data-state="instant-open"] {
-  animation: none;
+[data-slot="dialog-content"][data-state="closed"] {
+  animation-name: dialog-out;
 }
 
-.panel-reveal {
+[data-slot="dialog-content"][data-presentation="sheet"][data-state="closed"] {
+  animation-name: sheet-out;
+}
+
+:is(
+  [data-slot="menubar-content"],
+  [data-slot="menubar-sub-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-slot="tooltip-content"]
+)[data-state="closed"] {
+  animation-name: popover-out;
+}
+
+[data-slot="select-content"][data-align-trigger="true"][data-state="closed"] {
+  animation-name: surface-out;
+}
+
+.motion-panel[data-state="open"],
+.panel-reveal,
+[data-slot="tabs-content"][data-state="active"],
+.output-segment,
+.status-change {
   animation: surface-in var(--motion-normal) ease-out;
+}
+
+[data-editor-tab] {
+  animation: popover-in var(--motion-normal) var(--ease-desktop);
+}
+
+[data-editor-tab][data-state="closed"] {
+  animation: tab-out var(--motion-exit) ease-out;
+  pointer-events: none;
+}
+
+@keyframes tab-out {
+  to {
+    grid-template-columns: 0fr;
+    opacity: 0;
+  }
+}
+
+#root > div,
+#root > main {
+  animation: surface-in var(--motion-dialog) ease-out;
+}
+
+.motion-panel[data-state="closed"] {
+  animation: surface-out var(--motion-exit) ease-out;
+  pointer-events: none;
 }
 
 @keyframes surface-in {
@@ -333,6 +410,27 @@ article,
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+@keyframes popover-out {
+  to {
+    opacity: 0;
+    transform: var(--popover-enter);
+  }
+}
+
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: var(--dialog-enter);
+  }
+}
+
+@keyframes sheet-out {
+  to {
+    opacity: 0;
+    transform: var(--sheet-enter);
   }
 }
 
@@ -529,7 +627,14 @@ article,
     animation: none;
   }
 
-  [data-slot="button"]:active {
+  [data-editor-tab][data-state="closed"] {
+    animation-name: surface-out;
+  }
+
+  [data-slot="button"]:active,
+  button:active,
+  button:hover {
     transform: none;
+    scale: none;
   }
 }

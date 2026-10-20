@@ -92,7 +92,7 @@ export function FilesView({
             <li key={entry.name}>
               <button
                 type="button"
-                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-accent outline-none focus-visible:bg-accent focus-visible:text-accent-foreground"
                 onClick={() => {
                   const path = joinPath(dir!, entry.name);
                   if (entry.isDir) setDir(path);

@@ -38,7 +38,9 @@ export function StatusBar({
     <footer className="app-chrome flex min-h-7 shrink-0 items-center gap-3 border-t px-3 text-xs text-muted-foreground">
       <span className="flex shrink-0 items-center gap-1.5" aria-live="polite">
         <span className={cn("size-2 rounded-full", state.dot)} />
-        {state.label}
+        <span key={runState} className="status-change">
+          {state.label}
+        </span>
       </span>
       <span className="shrink-0">{python ? `Python ${python}` : "Python not found"}</span>
       {path && (
