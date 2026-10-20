@@ -54,7 +54,8 @@ Verified in an isolated Windows development profile:
   all accent choices remain reachable and Done stays visible. The minimum-width capture is 413×622
   including the visible frame, from a window configured with a 420 logical-pixel minimum.
 - Escape dismisses an open Settings picker without closing Settings.
-- Enter cancels the save sheet; typing then resumes in the editor. Escape cancels package removal
+- Enter cancels the save sheet; typing then resumes in the editor. Escape cancels a window close
+  and keeps unsaved work open. Escape cancels package removal
   and focuses the original Uninstall button while keeping Manage packages open. No package was removed.
 
 Final local checks passed: formatting/lint/types, production UI build, 199 frontend tests, 71 Python
@@ -62,6 +63,10 @@ tests, Rust formatting, Clippy with warnings denied and 55 Rust tests. The Pytho
 needed normal local filesystem/process access; the restricted sandbox could not run their temp-file checks.
 The independent finish review scored the four reported findings resolved (Settings Escape, narrow scaling,
 edits during saves, confirmation focus). Its verdict covers those fixes.
+
+All ten hosted CI jobs passed for implementation commit `62527f0` on
+[PR #13](https://github.com/mhasancy/pyde/pull/13): UI checks/tests/build, the Python 3.10/3.13 runner
+matrix and desktop checks on Windows, macOS and Linux. See the [completed run](https://github.com/mhasancy/pyde/actions/runs/39375035957).
 
 See [the capture guide](screenshots/README.md#consistent-design-implementation) for dated Windows evidence
 and [DESIGN.md](../DESIGN.md) for the implemented system. Mac/Linux runtime, OS accessibility settings,
