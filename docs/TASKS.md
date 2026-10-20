@@ -390,4 +390,4 @@ Follow-up work identified by the review:
 - [x] Compare the current syntax and editor decorations with the official code editor guide.
 - [x] Apply the shared mapping in light and dark modes and add regression coverage (18 tests across all eight palettes plus real Python syntax; preserve syntax hues while meeting editor contrast).
 - [x] Run required checks and verify the app in Latte and Mocha (217 frontend, 71 Python, 55 Rust tests; check/build/fmt/Clippy passed; isolated Chrome screenshots and computed syntax/search colors passed in Latte/Mocha; Windows desktop Run/input passed, further native interaction was unreliable, so native dark/Stop/error workflows were not rechecked).
-- [~] Review and commit on `agents/catppuccin-editor-guide`; open a pull request and confirm CI (visual checks passed; one detector advisory concerns an unchanged completion-row radius).
+- [x] Review and commit on `agents/catppuccin-editor-guide`; open [PR #14](https://github.com/mhasancy/pyde/pull/14) and confirm all ten Windows/macOS/Linux CI jobs pass (visual checks passed; one detector advisory concerns an unchanged completion-row radius).
