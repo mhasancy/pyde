@@ -98,6 +98,8 @@ ${navigator.userAgent}`;
           <DialogDescription>{APP.tagline}</DialogDescription>
         </DialogHeader>
 
+        <Separator />
+
         <Group title="Get help">
           <LinkButton
             icon={<MessageCircleIcon />}
@@ -114,6 +116,8 @@ ${navigator.userAgent}`;
         <p data-selectable className="-mt-2 text-center text-sm text-muted-foreground">
           {AUTHOR.email} · +{AUTHOR.whatsapp}
         </p>
+
+        <Separator />
 
         <Group title="Project and author">
           <LinkButton
