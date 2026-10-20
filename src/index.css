@@ -387,6 +387,27 @@ button:not([role="tab"]):not([data-slot="menubar-trigger"]):not([data-slot="sele
   pointer-events: none;
 }
 
+/* Any remaining hover/focus-styled element (list rows, links, handles) eases instead of snapping. */
+:is([class*="hover:"], [class*="focus-visible:"], [role="separator"], [role="switch"], summary) {
+  transition-property:
+    color, background-color, border-color, box-shadow, opacity, text-decoration-color;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-desktop);
+}
+
+/* Rows that appear in the views dock and assistant fade in; keyed rows re-run it on change. */
+:is(.panel-reveal, [data-slot="tabs-content"]) :is(li, article, details > :not(summary)) {
+  animation: surface-in var(--motion-normal) ease-out backwards;
+}
+
+[data-slot="scroll-area-viewport"] {
+  scroll-behavior: smooth;
+}
+
+[data-slot="scroll-area-thumb"] {
+  transition: background-color var(--motion-fast) var(--ease-desktop);
+}
+
 @keyframes surface-in {
   from {
     opacity: 0;
