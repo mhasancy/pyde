@@ -32,10 +32,26 @@ function LinkedinIcon(props: { className?: string }) {
 
 function LinkButton({ icon, label, href }: { icon: ReactNode; label: string; href: string }) {
   return (
-    <Button variant="outline" size="sm" onClick={() => void backend.openExternal(href)}>
+    <Button
+      variant="outline"
+      size="sm"
+      className="h-8"
+      onClick={() => void backend.openExternal(href)}
+    >
       {icon}
       {label}
     </Button>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <h3 className="text-center text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        {title}
+      </h3>
+      <div className="flex flex-wrap justify-center gap-2">{children}</div>
+    </section>
   );
 }
 
@@ -66,38 +82,52 @@ ${navigator.userAgent}`;
         <DialogHeader className="items-center pr-0 text-center">
           <Logo className="size-16" />
           <DialogTitle className="text-xl">{APP.name}</DialogTitle>
-          <p className="text-sm text-muted-foreground">Version {version || "…"}</p>
+          <p className="flex items-center gap-1 text-sm text-muted-foreground">
+            Version {version || "…"}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-6"
+              aria-label="Copy version info"
+              title="Copy version info for a bug report"
+              onClick={() => void copy()}
+            >
+              <CopyIcon className="size-3.5" />
+            </Button>
+          </p>
           <DialogDescription>{APP.tagline}</DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-wrap justify-center gap-2">
-          <LinkButton
-            icon={<GithubIcon className="size-4" />}
-            label="Source"
-            href={APP.repository}
-          />
-          <LinkButton
-            icon={<GlobeIcon className="size-4" />}
-            label="Website"
-            href={AUTHOR.website}
-          />
-          <LinkButton
-            icon={<BugIcon />}
-            label="Report an issue"
-            href={`${APP.repository}/issues/new`}
-          />
+        <Group title="Get help">
           <LinkButton
             icon={<MessageCircleIcon />}
             label="WhatsApp"
             href={`https://wa.me/${AUTHOR.whatsapp}`}
           />
           <LinkButton icon={<MailIcon />} label="Email" href={`mailto:${AUTHOR.email}`} />
+          <LinkButton
+            icon={<BugIcon />}
+            label="Report an issue"
+            href={`${APP.repository}/issues/new`}
+          />
+        </Group>
+        <p data-selectable className="-mt-2 text-center text-sm text-muted-foreground">
+          {AUTHOR.email} · +{AUTHOR.whatsapp}
+        </p>
+
+        <Group title="Project and author">
+          <LinkButton
+            icon={<GithubIcon className="size-4" />}
+            label="Source"
+            href={APP.repository}
+          />
+          <LinkButton icon={<GlobeIcon />} label="Website" href={AUTHOR.website} />
           <LinkButton icon={<LinkedinIcon />} label="LinkedIn" href={AUTHOR.linkedin} />
-        </div>
+        </Group>
 
         <Separator />
 
-        <div className="space-y-1 text-center text-xs text-muted-foreground">
+        <div className="space-y-1 text-center text-sm text-muted-foreground">
           <p>
             © {APP.copyrightYear} {AUTHOR.name}
           </p>
@@ -114,10 +144,6 @@ ${navigator.userAgent}`;
             </button>
           </p>
         </div>
-
-        <Button variant="ghost" size="sm" className="mx-auto" onClick={() => void copy()}>
-          <CopyIcon /> Copy version info
-        </Button>
       </DialogContent>
     </Dialog>
   );
