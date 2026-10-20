@@ -13,7 +13,7 @@ export function DebugBar({
 }) {
   if (pause.kind === "error") {
     return (
-      <div className="flex h-9 shrink-0 items-center border-b bg-card px-3" role="status">
+      <div className="flex h-8 shrink-0 items-center border-b bg-card px-3" role="status">
         <span className="truncate text-sm text-muted-foreground">
           The Debugger did not join the program: {pause.message}
         </span>
@@ -26,7 +26,7 @@ export function DebugBar({
   const steps = pause.steps ?? [];
   return (
     <div className="shrink-0 border-b bg-card">
-      <div className="flex h-9 items-center gap-2 overflow-hidden px-2">
+      <div className="flex h-8 items-center gap-2 overflow-hidden px-3">
         <span className="shrink-0 text-sm" role="status">
           Waiting at line {pause.line}
           <span className="text-muted-foreground">{inside}</span>

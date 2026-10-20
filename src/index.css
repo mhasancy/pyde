@@ -200,7 +200,6 @@ body {
 
 ::selection {
   background: color-mix(in srgb, var(--primary) 25%, transparent);
-  color: var(--foreground);
 }
 
 input,
@@ -244,6 +243,11 @@ article,
   transition-property: color, background-color, border-color, box-shadow, opacity, transform;
   transition-duration: var(--motion-fast);
   transition-timing-function: var(--ease-desktop);
+}
+
+/* Native checkboxes repaint through the transition and flash the default blue. */
+input:is([type="checkbox"], [type="radio"]) {
+  transition: none !important; /* the :is() rule above outranks a plain selector */
 }
 
 [data-slot="button"] {

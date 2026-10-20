@@ -161,6 +161,8 @@ export interface Backend {
   listFiles(dir: string): Promise<FileEntry[]>;
   /** Native "Open" dialog. Resolves null when cancelled. */
   pickFileToOpen(): Promise<string | null>;
+  /** Native dialog for any file (a Python executable). Resolves null when cancelled. */
+  pickExecutable(): Promise<string | null>;
   /** Native "Save as" dialog. Resolves null when cancelled. */
   pickFileToSave(suggestedName: string): Promise<string | null>;
   /** Files opened with PyDE from the operating system, including those received before startup. */

@@ -67,6 +67,11 @@ export const desktopBackend: Backend = {
     return typeof picked === "string" ? picked : null;
   },
 
+  async pickExecutable() {
+    const picked = await open({ multiple: false, directory: false });
+    return typeof picked === "string" ? picked : null;
+  },
+
   pickFileToSave: (suggestedName) => save({ defaultPath: suggestedName, filters: PYTHON_FILES }),
 
   async onOpenFiles(handler) {
