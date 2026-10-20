@@ -32,6 +32,7 @@ import {
   MenubarSubContent,
 } from "@/components/ui/menubar";
 import { backend, type AppMenu, type AppMenuItem } from "@/lib/backend";
+import { fileName } from "@/features/files/paths";
 import { IS_MAC, shortcutLabel } from "@/lib/platform";
 import { WindowControls } from "./window-controls";
 import { printSource } from "./print";
@@ -94,6 +95,7 @@ export function MenuBar({
   onPreferences,
   onVersionHistory,
   onReportProblems,
+  onCheckUpdates,
   onAbout,
   toolbar,
 }: {
@@ -141,6 +143,7 @@ export function MenuBar({
   // --- Help ---
   onVersionHistory: () => void;
   onReportProblems: () => void;
+  onCheckUpdates: () => void;
   onAbout: () => void;
   /** Run/Stop and the theme button, drawn at the title bar's right end. */
   toolbar: ReactNode;
@@ -174,7 +177,7 @@ export function MenuBar({
           text: "Recent Files",
           enabled: file.recents.length > 0,
           items: file.recents.map((path, i) =>
-            command(`recent-${i}`, path, () => void file.openPath(path)),
+            command(`recent-${i}`, fileName(path), () => void file.openPath(path)),
           ),
         },
         null,
@@ -345,6 +348,7 @@ export function MenuBar({
         command("help", "PyDE Help", onOpenHelp),
         null,
         command("versions", "Version History", onVersionHistory),
+        command("updates", "Check for Updates…", onCheckUpdates),
         command("report", "Report a Problem…", onReportProblems),
         command("about", "About PyDE", onAbout),
       ],
@@ -385,7 +389,7 @@ export function MenuBar({
     <header
       data-titlebar
       data-tauri-drag-region="deep"
-      className="app-chrome relative flex min-h-11 shrink-0 items-center gap-3 border-b px-4"
+      className="app-chrome relative flex min-h-9 shrink-0 items-center gap-3 border-b px-3"
     >
       <WindowControls />
       {!nativeReady && (
@@ -426,7 +430,7 @@ function MenuItems({
       return (
         <MenubarSub key={item.id}>
           <MenubarSubTrigger disabled={item.enabled === false}>{item.text}</MenubarSubTrigger>
-          <MenubarSubContent className="max-w-md">
+          <MenubarSubContent className="max-w-xs">
             <MenuItems items={item.items} actions={actions} />
           </MenubarSubContent>
         </MenubarSub>

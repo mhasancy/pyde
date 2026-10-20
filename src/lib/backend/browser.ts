@@ -49,6 +49,7 @@ export const browserBackend: Backend = {
   renameFile: () => Promise.reject(new Error(DESKTOP_ONLY)),
   listFiles: () => Promise.reject(new Error(DESKTOP_ONLY)),
   pickFileToOpen: () => Promise.reject(new Error(DESKTOP_ONLY)),
+  pickExecutable: () => Promise.reject(new Error(DESKTOP_ONLY)),
   pickFileToSave: () => Promise.reject(new Error(DESKTOP_ONLY)),
   onOpenFiles: () => Promise.resolve(() => {}),
   openExternal: (url) => {

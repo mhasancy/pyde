@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
 import { backend, type PackageInfo } from "@/lib/backend";
 import { errorText } from "@/lib/utils";
 
@@ -72,6 +73,14 @@ function PackagesContent({
 
   const reload = load;
 
+  const install = () => {
+    if (!wantedOk) return;
+    unloadBackToWork();
+    void backend
+      .pipChange("install", wanted.trim(), pythonPath || null)
+      .then(() => undefined, failed);
+  };
+
   const needle = search.trim().toLowerCase();
   const shown = (packages ?? []).filter((pkg) => pkg.name.toLowerCase().includes(needle));
 
@@ -85,17 +94,20 @@ function PackagesContent({
         </DialogDescription>
       </DialogHeader>
 
-      <label className="text-xs text-muted-foreground" htmlFor="package-search">
-        Find in the list
-      </label>
-      <Input
-        id="package-search"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        placeholder="start typing to narrow the list down…"
-      />
+      <div className="space-y-1">
+        <label className="block text-xs text-muted-foreground" htmlFor="package-search">
+          Find in the list
+          {packages ? ` (${shown.length} of ${packages.length})` : ""}
+        </label>
+        <Input
+          id="package-search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="start typing to narrow the list down…"
+        />
+      </div>
 
-      <div className="max-h-60 min-h-32 overflow-y-auto rounded border p-1" role="list">
+      <div className="h-60 overflow-y-auto rounded border p-1" role="list">
         {problem === null && packages === null ? (
           <p className="p-2 text-sm text-muted-foreground">
             Asking pip which packages are here… This can take a few seconds.
@@ -116,12 +128,16 @@ function PackagesContent({
                 role="listitem"
                 className="flex items-center justify-between gap-2 rounded px-2 py-1 hover:bg-accent"
               >
-                <code className="text-sm">{pkg.name}</code>
-                <span className="text-xs text-muted-foreground">{pkg.version}</span>
+                <code className="min-w-0 flex-1 truncate text-sm" title={pkg.name}>
+                  {pkg.name}
+                </code>
+                <span className="w-16 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+                  {pkg.version}
+                </span>
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-6 px-2 text-xs"
+                  className="h-6 px-2 text-xs text-muted-foreground hover:text-destructive"
                   onClick={(event) => {
                     removeButton.current = event.currentTarget;
                     setRemoving(pkg);
@@ -136,48 +152,49 @@ function PackagesContent({
         )}
       </div>
 
-      <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1 space-y-1">
-          <label className="text-xs text-muted-foreground" htmlFor="package-name">
-            Install a new package
-          </label>
-          <Input
-            id="package-name"
-            value={wanted}
-            onChange={(event) => setWanted(event.target.value)}
-            placeholder="e.g. pygame"
-            spellCheck={false}
-          />
+      <div className="space-y-2">
+        <div className="flex items-end gap-2">
+          <div className="min-w-0 flex-1 space-y-1">
+            <label className="block text-xs text-muted-foreground" htmlFor="package-name">
+              Install a new package
+            </label>
+            <Input
+              id="package-name"
+              value={wanted}
+              onChange={(event) => setWanted(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") install();
+              }}
+              placeholder="e.g. pygame"
+              spellCheck={false}
+            />
+          </div>
+          <Button
+            disabled={!wantedOk}
+            title={
+              wanted.trim() === "" || wantedOk
+                ? undefined
+                : "Use letters, numbers, dots, dashes or underscores only."
+            }
+            onClick={install}
+          >
+            Install
+          </Button>
         </div>
-        <Button
-          disabled={!wantedOk}
-          title={
-            wanted.trim() === "" || wantedOk
-              ? undefined
-              : "Use letters, numbers, dots, dashes or underscores only."
-          }
-          onClick={() => {
-            unloadBackToWork();
-            void backend
-              .pipChange("install", wanted.trim(), pythonPath || null)
-              .then(() => undefined, failed);
-          }}
-        >
-          Install
-        </Button>
+        {note && (
+          <p className="text-sm text-muted-foreground" role="status">
+            {note}
+          </p>
+        )}
       </div>
 
-      {note && (
-        <p className="text-sm text-muted-foreground" role="status">
-          {note}
-        </p>
-      )}
+      <Separator />
 
       <div className="flex justify-between">
         <Button variant="ghost" onClick={reload}>
           Reload list
         </Button>
-        <Button variant="ghost" onClick={() => onOpenChange(false)}>
+        <Button variant="secondary" onClick={() => onOpenChange(false)}>
           Done
         </Button>
       </div>

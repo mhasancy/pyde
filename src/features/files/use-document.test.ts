@@ -48,8 +48,14 @@ vi.mock("@/lib/backend", () => ({
 vi.mock("./use-close-guard", () => ({
   useCloseGuard: () => ({ asking: null, answer: vi.fn(), ask: mocks.answer }),
 }));
-vi.mock("./session", () => ({ loadSession: () => null, saveSession: () => undefined }));
-vi.mock("@/lib/recents", () => ({ loadRecents: () => [], addRecent: () => [] }));
+vi.mock("./session", () => ({
+  loadSession: () => null,
+  saveSession: () => undefined,
+}));
+vi.mock("@/lib/recents", () => ({
+  loadRecents: () => [],
+  addRecent: () => [],
+}));
 
 import { useDocument } from "./use-document";
 
@@ -98,12 +104,13 @@ describe("document transitions", () => {
     mocks.pick.mockResolvedValueOnce("C:\\Work\\lesson.py");
     expect(await render().closeDocument(id)).toBe(true);
     expect(mocks.write).toHaveBeenCalledWith("C:\\Work\\lesson.py", "print('saved')");
-    expect(render().activeId).not.toBe(id);
+    expect(render().empty).toBe(true);
+    render().newFile();
     render().setText("discard this");
     const nextId = render().activeId;
     expect(await render().closeDocument(nextId)).toBe(true);
     expect(mocks.write).toHaveBeenCalledOnce();
-    expect(render().activeId).not.toBe(nextId);
+    expect(render().empty).toBe(true);
   });
 
   it("keeps newer edits in the tab when a close/save is still writing", async () => {
@@ -178,12 +185,14 @@ describe("document transitions", () => {
     });
   });
 
-  it("replaces the final tab with a different editor identity and empty text", async () => {
+  it("leaves no tabs after closing the final one, and New file works again", async () => {
     const file = render();
     await file.closeDocument(file.activeId);
-    const next = render();
-    expect(next.doc.id).not.toBe(file.doc.id);
-    expect(next.doc.text).toBe("");
+    expect(render().empty).toBe(true);
+    expect(render().docs).toHaveLength(0);
+    render().newFile();
+    expect(render().empty).toBe(false);
+    expect(render().docs).toHaveLength(1);
   });
 
   it("refuses Save As onto a path owned by another open tab", async () => {

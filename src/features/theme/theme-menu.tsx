@@ -22,6 +22,7 @@ import {
   accentLabel,
   accentHex,
   colorHex,
+  isDark,
   flavorLabel,
   type Accent,
   type Flavor,
@@ -37,7 +38,7 @@ export function ThemeMenu() {
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Theme">
+            <Button variant="ghost" size="icon-sm" aria-label="Theme">
               <PaletteIcon />
             </Button>
           </DropdownMenuTrigger>
@@ -63,35 +64,52 @@ export function ThemeMenu() {
         <DropdownMenuSeparator />
         {(
           [
-            ["light", "Light colors", LIGHT_FLAVORS],
-            ["dark", "Dark colors", DARK_FLAVORS],
+            ["light", "Light theme", LIGHT_FLAVORS],
+            ["dark", "Dark theme", DARK_FLAVORS],
           ] as const
-        ).map(([key, label, list]) => (
-          <Fragment key={key}>
-            <DropdownMenuLabel>{label}</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={choice[key]}
-              onValueChange={(flavor) => setChoice({ ...choice, [key]: flavor as Flavor })}
-            >
-              {list.map((flavor) => (
-                <DropdownMenuRadioItem key={flavor} value={flavor}>
-                  <span
-                    aria-hidden
-                    className="size-3.5 rounded-full border border-border"
-                    style={{ background: colorHex(flavor, "base") }}
-                  />
-                  {flavorLabel(flavor)}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-          </Fragment>
-        ))}
-        <DropdownMenuLabel>Accent</DropdownMenuLabel>
+        )
+          // Only the palette the app is showing now; System follows the OS.
+          .filter(([key]) => key === (isDark(theme.flavor) ? "dark" : "light"))
+          .map(([key, label, list]) => (
+            <Fragment key={key}>
+              <DropdownMenuLabel>{label}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={choice[key]}
+                onValueChange={(flavor) => setChoice({ ...choice, [key]: flavor as Flavor })}
+              >
+                {list.map((flavor) => (
+                  <DropdownMenuRadioItem key={flavor} value={flavor}>
+                    <span
+                      aria-hidden
+                      className="size-4 rounded-full border border-foreground/25"
+                      style={{ background: colorHex(flavor, "base") }}
+                    />
+                    {flavorLabel(flavor)}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+            </Fragment>
+          ))}
+        <DropdownMenuLabel>Accent · {accentLabel(theme.accent)}</DropdownMenuLabel>
         <div
           role="radiogroup"
           aria-label="Accent color"
-          className="grid grid-cols-5 gap-1.5 px-2 pb-2"
+          className="grid grid-cols-5 justify-items-center gap-2 px-2 pb-2"
+          // Arrow keys move through the swatches; only the selected one is a Tab stop.
+          onKeyDown={(event) => {
+            const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+            if (!step) return;
+            event.preventDefault();
+            event.stopPropagation();
+            const next =
+              ACCENTS[(ACCENTS.indexOf(theme.accent) + step + ACCENTS.length) % ACCENTS.length];
+            if (!next) return;
+            setChoice({ ...choice, accent: next });
+            event.currentTarget
+              .querySelectorAll<HTMLElement>('[role="radio"]')
+              [ACCENTS.indexOf(next)]?.focus();
+          }}
         >
           {ACCENTS.map((accent: Accent) => {
             const selected = theme.accent === accent;
@@ -103,9 +121,10 @@ export function ThemeMenu() {
                     role="radio"
                     aria-checked={selected}
                     aria-label={accentLabel(accent)}
+                    tabIndex={selected ? 0 : -1}
                     onClick={() => setChoice({ ...choice, accent })}
                     className={cn(
-                      "flex size-6 items-center justify-center rounded-full outline-none transition-transform",
+                      "flex size-7 items-center justify-center rounded-full outline-none transition-transform",
                       "hover:scale-110 outline-none focus-visible:bg-accent focus-visible:text-accent-foreground",
                       selected && "ring-2 ring-foreground/60 ring-offset-2 ring-offset-popover",
                     )}
