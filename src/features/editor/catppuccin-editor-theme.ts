@@ -144,8 +144,9 @@ export function catppuccinEditorTheme({ flavor }: Theme): Extension {
         fontSize: "var(--text-sm)",
       },
       ".cm-button:focus-visible, .cm-textfield:focus-visible": {
-        outline: "2px solid var(--ring)",
-        outlineOffset: "2px",
+        outline: "none",
+        backgroundColor: "var(--accent)",
+        color: "var(--accent-foreground)",
       },
       ".cm-panels.cm-panels-top": { borderBottom: `1px solid ${c("surface0")}` },
       ".cm-panels.cm-panels-bottom": { borderTop: `1px solid ${c("surface0")}` },

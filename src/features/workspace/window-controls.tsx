@@ -26,7 +26,7 @@ function Light({
       onClick={() =>
         void onClick().catch(() => toast.error("The window could not change. Try again."))
       }
-      className="flex size-5.5 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
+      className="flex size-5.5 items-center justify-center rounded-full outline-none focus-visible:bg-accent focus-visible:text-accent-foreground disabled:pointer-events-none"
     >
       <span
         data-light
