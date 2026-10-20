@@ -124,9 +124,10 @@ the green control and F11 toggle full screen. New windows fit the display's work
 
 The macOS window configuration requests native regular Liquid Glass, with interactive behavior on macOS 27
 and a sidebar material fallback on older systems. Settings copies the main window's material configuration.
-Desktop macOS chrome exposes this material through a transparent webview; the editor and output remain
-opaque. Windows requests Mica through its platform configuration and a transparent webview, with a 96%
-chrome tint for readability when a backdrop is unavailable. Linux uses opaque themed window surfaces.
+The desktop webview supports native materials on macOS and Windows; Windows requests Mica through its
+platform configuration. Shared toolbar surfaces are opaque so the editor gutter, file tabs, Output bar
+and status bar match exactly across themes. The editor and output are also opaque. Linux uses opaque
+themed window surfaces. The gutter separator uses the same border token as the panel bars.
 Mica is a Windows material, not an implementation of Apple Liquid Glass. No Apple fonts or additional
 material library are bundled. Host file dialogs and window-manager transitions remain platform-owned.
 
