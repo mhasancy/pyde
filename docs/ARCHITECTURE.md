@@ -107,7 +107,18 @@ Text accents, muted labels, syntax colors, and Run/Stop labels meet a 4.5:1 cont
 120 flavor/accent combinations. Palette swatches keep their original colors. Interface size (100–200%)
 scales the app chrome through the root font size; the editor and output share a separate text-size setting.
 Controls, menus, dialogs, notifications and CodeMirror completion/search UI share surface and type tokens.
-Motion uses shared timing tokens; reduced motion replaces movement with a short fade. Reduced transparency
+Motion uses shared timing tokens: 120 ms for control feedback, 180 ms for popovers and content,
+220 ms for dialogs, and 140 ms for exits. Menus, submenus, selects, tooltips, dialogs and save sheets
+animate both ways. Closing panels remain mounted and inert until their exit finishes; reopening cancels
+the pending removal. Closed file tabs remain inert while fading and collapsing, then leave the strip;
+keyboard navigation uses only the open documents. Dialog forms live inside Radix's content lifetime so their state resets after the
+exit, rather than remounting the dialog at the start of closing. Outgoing menubar content ignores focus
+moving into another menu, which otherwise dismisses the next menu during keyboard navigation.
+Output and Shell fade newly mounted text segments and follow output with interruptible smooth scrolling;
+merged text updates do not restart animations, and printing/typing never waits for motion. Run/Stop shares
+one button so state changes transition without replacing the control. Reduced motion removes movement,
+uses short fades, and follows output immediately. Native window and system menu animations remain OS-owned.
+Reduced transparency
 uses opaque surfaces, and increased contrast strengthens field borders.
 
 Settings uses a vertical section sidebar and compact grouped rows. Its container switches to an icon-only

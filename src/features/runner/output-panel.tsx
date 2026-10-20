@@ -47,10 +47,22 @@ export function OutputPanel({
   const back = useRef(0);
   const running = state === "running" || state === "starting";
 
+  const stopFollowing = (el: HTMLDivElement) => {
+    stickToBottom.current = false;
+    el.scrollTo({ top: el.scrollTop, behavior: "instant" });
+  };
+
   // Follow new output unless the learner scrolled up to read something.
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
+    if (el && stickToBottom.current) {
+      el.scrollTo({
+        top: el.scrollHeight,
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      });
+    }
   }, [output, line]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -75,12 +87,26 @@ export function OutputPanel({
     <section aria-label="Program output" className="flex h-full min-h-0 flex-col bg-background">
       <div
         ref={scroller}
+        onWheel={(event) => {
+          if (event.deltaY < 0) stopFollowing(event.currentTarget);
+        }}
+        onPointerDown={(event) => stopFollowing(event.currentTarget)}
+        onKeyDown={(event) => {
+          if (event.target === inputRef.current) return;
+          if (["PageUp", "Home", "ArrowUp"].includes(event.key)) stopFollowing(event.currentTarget);
+        }}
         onScroll={(event) => {
           const el = event.currentTarget;
-          stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+          if (!stickToBottom.current) {
+            stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+          }
         }}
         // Clicking anywhere in the output is how the learner gets back to typing.
-        onClick={() => inputRef.current?.focus()}
+        onClick={(event) => {
+          const el = event.currentTarget;
+          stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+          inputRef.current?.focus();
+        }}
         className="min-h-0 flex-1 cursor-text overflow-auto px-3 py-2"
         role="log"
         aria-live="polite"
@@ -103,7 +129,7 @@ export function OutputPanel({
             className="font-mono leading-relaxed break-words whitespace-pre-wrap"
           >
             {output.map((segment, index) => (
-              <span key={index} className={SEGMENT_CLASS[segment.kind]}>
+              <span key={index} className={`output-segment ${SEGMENT_CLASS[segment.kind]}`}>
                 {segment.text}
               </span>
             ))}

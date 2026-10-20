@@ -197,7 +197,7 @@ export function PreferencesContent({
                       title={accentLabel(accent)}
                       onClick={() => setChoice({ ...choice, accent })}
                       className={cn(
-                        "flex size-6 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "flex size-6 items-center justify-center rounded-full outline-none focus-visible:bg-accent focus-visible:text-accent-foreground",
                         choice.accent === accent &&
                           "ring-2 ring-foreground/60 ring-offset-2 ring-offset-popover",
                       )}
@@ -257,7 +257,7 @@ export function PreferencesContent({
                   id="live-check"
                   checked={settings.liveCheck}
                   onCheckedChange={(checked) => onChange({ liveCheck: checked === true })}
-                  className="flex size-4 shrink-0 items-center justify-center rounded-[5px] border border-control-border bg-control text-primary-foreground shadow-(--shadow-control) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[state=checked]:border-primary data-[state=checked]:bg-primary"
+                  className="flex size-4 shrink-0 items-center justify-center rounded-[5px] border border-control-border bg-control text-primary-foreground shadow-(--shadow-control) outline-none focus-visible:bg-accent focus-visible:text-accent-foreground data-[state=checked]:border-primary data-[state=checked]:bg-primary"
                 >
                   <Checkbox.Indicator>
                     <CheckIcon aria-hidden className="size-3" />
@@ -377,7 +377,7 @@ function Choices<T extends string | number>({
           aria-pressed={value === option.value}
           onClick={() => onPick(option.value)}
           className={cn(
-            "flex min-h-6 flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-0.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+            "flex min-h-6 flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-0.5 text-sm outline-none transition-colors focus-visible:bg-accent focus-visible:text-accent-foreground",
             value === option.value
               ? "bg-control text-foreground shadow-(--shadow-control)"
               : "text-muted-foreground hover:bg-accent hover:text-foreground",
