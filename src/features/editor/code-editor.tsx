@@ -1,4 +1,4 @@
-import { python, pythonLanguage } from "@codemirror/lang-python";
+import { pythonLanguage } from "@codemirror/lang-python";
 import type { CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import { linter, type Diagnostic } from "@codemirror/lint";
 import { indentUnit } from "@codemirror/language";
@@ -15,6 +15,7 @@ import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
 import type { Theme } from "@/features/theme/themes";
 import { catppuccinEditorTheme } from "./catppuccin-editor-theme";
+import { editorPython } from "./python-language";
 import { showParameterInfo } from "./edit-commands";
 import { indentTab } from "./tab";
 
@@ -169,7 +170,7 @@ export function CodeEditor({
         doc: initialValue,
         extensions: [
           basicSetup,
-          python(),
+          editorPython,
           pythonLanguage.data.of({ autocomplete: memberCompletion(tools) }),
           indentCompartment.current.of(indentSettings(settings.current.tabSize)),
           lintCompartment.current.of(liveCheck(tools, tools.current.checkCode !== null)),
