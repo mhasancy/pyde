@@ -103,13 +103,13 @@ ${navigator.userAgent}`;
           </p>
           <p>Made in {AUTHOR.location}</p>
           <p className="flex items-center justify-center gap-1.5">
-            <ScaleIcon className="size-3.5" aria-hidden />
-            Released under the{" "}
+            Released under the
             <button
               type="button"
-              className="underline underline-offset-2 hover:text-foreground"
+              className="inline-flex items-center gap-1 rounded-md border bg-muted px-1.5 py-0.5 font-medium text-foreground hover:bg-accent"
               onClick={() => void backend.openExternal(`${APP.repository}/blob/main/LICENSE`)}
             >
+              <ScaleIcon className="size-3" aria-hidden />
               {APP.license} License
             </button>
           </p>
