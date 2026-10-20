@@ -22,6 +22,7 @@ import {
   accentLabel,
   accentHex,
   colorHex,
+  isDark,
   flavorLabel,
   type Accent,
   type Flavor,
@@ -66,27 +67,30 @@ export function ThemeMenu() {
             ["light", "Light colors", LIGHT_FLAVORS],
             ["dark", "Dark colors", DARK_FLAVORS],
           ] as const
-        ).map(([key, label, list]) => (
-          <Fragment key={key}>
-            <DropdownMenuLabel>{label}</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={choice[key]}
-              onValueChange={(flavor) => setChoice({ ...choice, [key]: flavor as Flavor })}
-            >
-              {list.map((flavor) => (
-                <DropdownMenuRadioItem key={flavor} value={flavor}>
-                  <span
-                    aria-hidden
-                    className="size-3.5 rounded-full border border-border"
-                    style={{ background: colorHex(flavor, "base") }}
-                  />
-                  {flavorLabel(flavor)}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-          </Fragment>
-        ))}
+        )
+          // Only the palette the app is showing now; System follows the OS.
+          .filter(([key]) => key === (isDark(theme.flavor) ? "dark" : "light"))
+          .map(([key, label, list]) => (
+            <Fragment key={key}>
+              <DropdownMenuLabel>{label}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={choice[key]}
+                onValueChange={(flavor) => setChoice({ ...choice, [key]: flavor as Flavor })}
+              >
+                {list.map((flavor) => (
+                  <DropdownMenuRadioItem key={flavor} value={flavor}>
+                    <span
+                      aria-hidden
+                      className="size-3.5 rounded-full border border-border"
+                      style={{ background: colorHex(flavor, "base") }}
+                    />
+                    {flavorLabel(flavor)}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+            </Fragment>
+          ))}
         <DropdownMenuLabel>Accent</DropdownMenuLabel>
         <div
           role="radiogroup"
