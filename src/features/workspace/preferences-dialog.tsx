@@ -22,6 +22,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTheme } from "@/features/theme/theme-context";
 import {
   ACCENTS,
+  isDark,
   DARK_FLAVORS,
   DEFAULT_THEME,
   LIGHT_FLAVORS,
@@ -67,7 +68,7 @@ export function PreferencesContent({
   detectedPython,
   onClose,
 }: PreferencesProps & { onClose: () => void }) {
-  const { choice, setChoice } = useTheme();
+  const { theme, choice, setChoice } = useTheme();
   const [models, setModels] = useState<LocalModelStatus | null>(null);
   const [path, setPath] = useState(settings.pythonPath);
   const [pathCheck, setPathCheck] = useState<string | null>(null);
@@ -162,31 +163,29 @@ export function PreferencesContent({
                   onPick={(uiScale) => onChange({ uiScale })}
                 />
               </Field>
-              <Field label="Light colors">
-                <Selection
-                  label="Light colors"
-                  options={LIGHT_FLAVORS.map((flavor) => ({
-                    value: flavor,
-                    label: flavorLabel(flavor),
-                    swatch: colorHex(flavor, "base"),
-                  }))}
-                  value={choice.light}
-                  onPick={(light) => setChoice({ ...choice, light })}
-                />
-              </Field>
-              <Field label="Dark colors">
-                <Selection
-                  label="Dark colors"
-                  options={DARK_FLAVORS.map((flavor) => ({
-                    value: flavor,
-                    label: flavorLabel(flavor),
-                    swatch: colorHex(flavor, "base"),
-                  }))}
-                  value={choice.dark}
-                  onPick={(dark) => setChoice({ ...choice, dark })}
-                />
-              </Field>
-              <Field label="Accent color">
+              {/* Only the palette on screen; System follows the OS. */}
+              {(
+                [
+                  ["light", "Light theme", LIGHT_FLAVORS],
+                  ["dark", "Dark theme", DARK_FLAVORS],
+                ] as const
+              )
+                .filter(([key]) => key === (isDark(theme.flavor) ? "dark" : "light"))
+                .map(([key, label, list]) => (
+                  <Field key={key} label={label}>
+                    <Selection
+                      label={label}
+                      options={list.map((flavor) => ({
+                        value: flavor,
+                        label: flavorLabel(flavor),
+                        swatch: colorHex(flavor, "base"),
+                      }))}
+                      value={choice[key]}
+                      onPick={(flavor) => setChoice({ ...choice, [key]: flavor })}
+                    />
+                  </Field>
+                ))}
+              <Field label="Accent color" description={accentLabel(theme.accent)}>
                 <div className="accent-choices">
                   {ACCENTS.map((accent) => (
                     <button
@@ -197,7 +196,7 @@ export function PreferencesContent({
                       title={accentLabel(accent)}
                       onClick={() => setChoice({ ...choice, accent })}
                       className={cn(
-                        "flex size-6 items-center justify-center rounded-full outline-none focus-visible:bg-accent focus-visible:text-accent-foreground",
+                        "flex size-7 items-center justify-center rounded-full outline-none focus-visible:bg-accent focus-visible:text-accent-foreground",
                         choice.accent === accent &&
                           "ring-2 ring-foreground/60 ring-offset-2 ring-offset-popover",
                       )}
@@ -386,7 +385,7 @@ function Choices<T extends string | number>({
           {option.swatch && (
             <span
               aria-hidden
-              className="size-3 rounded-full border border-border"
+              className="size-3.5 rounded-full border border-foreground/25"
               style={{ background: option.swatch }}
             />
           )}
@@ -425,7 +424,7 @@ function Selection<T extends string | number>({
             {option.swatch && (
               <span
                 aria-hidden
-                className="inline-block size-3 rounded-full border border-control-border"
+                className="inline-block size-3.5 rounded-full border border-foreground/25"
                 style={{ background: option.swatch }}
               />
             )}
