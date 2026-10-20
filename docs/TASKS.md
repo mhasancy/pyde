@@ -402,3 +402,8 @@ Follow-up work identified by the review:
 
 - [x] Restore the Tools menu and remove focus ring styling across shared controls, views, Settings and editor search controls; keep keyboard navigation visible with a subtle background.
 - [x] Formatting, lint/types, 217 frontend tests and UI build passed. Native app and Latte/Mocha visual checks remain unverified; no desktop window is exposed to automation.
+
+## Preserve selected syntax colors, October 20, 2026
+
+- [x] Fix editor selection text styling without changing selection elsewhere in the app.
+- [x] Add selection regression coverage for all eight editor palettes: 225 frontend tests, formatting/lint/types and build passed. Browser visual verification timed out; native WebView selection remains unverified.
