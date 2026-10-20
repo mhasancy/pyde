@@ -170,4 +170,4 @@ Home/End select the first/last file tab. Closing a macOS window keeps PyDE avail
 
 ## License
 
-[MIT](LICENSE) © 2026 Md. Mahadi Hasan
+[MIT](LICENSE) © 2026 Mahadi Hasan
