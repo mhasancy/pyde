@@ -418,4 +418,4 @@ Follow-up work identified by the review:
 
 - [x] Inspect pending changes and identify the remaining source changes.
 - [x] Run required checks for the remaining motion styles (format/lint/types, build, 235 frontend, 71 Python and 55 Rust tests passed; native visual checks were not repeated).
-- [ ] Commit and push the source changes on the feature branch and verify its pull request.
+- [x] Commit and push the source changes on `agents/remaining-motion` and open pull request #17.
