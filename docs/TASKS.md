@@ -413,3 +413,9 @@ Follow-up work identified by the review:
 - [x] Audit motion and implement shared entry/exit, hover, press and menu navigation transitions with reduced-motion support. Fix the outgoing menubar dismissing the next keyboard-selected menu.
 - [x] Smooth panel, Settings and Output/Shell updates without delaying streaming or losing input state; preserve dialog form resets, save-sheet cancellation and rapid panel reopening. File tabs fade/collapse after closing; Run/Stop shares one transitioning button.
 - [x] Add regression coverage for interrupted panel exits, file-tab closes, menubar focus and output-follow behavior. Verify Latte/Mocha menus and submenus by mouse/keyboard, select popups, dialog exits/form resets, Settings tabs, save-sheet Cancel, file tabs, rapid panel reopening, large Output/Shell updates, input history and reduced motion in isolated Chrome. All formatting/lint/type/build checks, 235 frontend tests, 71 Python tests and 55 Rust tests passed. Native window animations and real desktop Run/input/Stop/error interaction were not rechecked.
+
+## Push remaining motion changes, October 20, 2026
+
+- [x] Inspect pending changes and identify the remaining source changes.
+- [x] Run required checks for the remaining motion styles (format/lint/types, build, 235 frontend, 71 Python and 55 Rust tests passed; native visual checks were not repeated).
+- [ ] Commit and push the source changes on the feature branch and verify its pull request.
