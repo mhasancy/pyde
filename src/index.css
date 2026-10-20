@@ -108,7 +108,6 @@
   --radius-popover: 1rem;
   --radius-dialog: 1.5rem;
   --window-surface: var(--chrome);
-  --chrome-opacity: 92%;
   --popover-opacity: 92%;
   --popover-enter: scale(0.98);
   --dialog-enter: translateY(8px) scale(0.98);
@@ -185,17 +184,14 @@ body {
 
 :root[data-platform="macos"][data-backend="desktop"] {
   --window-surface: transparent;
-  --chrome-opacity: 28%;
 }
 
 :root[data-platform="windows"][data-backend="desktop"] {
   --window-surface: transparent;
-  /* Keep chrome readable on systems without a native backdrop. */
-  --chrome-opacity: 96%;
 }
 
 .app-chrome {
-  background: color-mix(in srgb, var(--chrome) var(--chrome-opacity), transparent);
+  background: var(--chrome);
 }
 
 .lucide {
@@ -485,7 +481,6 @@ article,
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root[data-platform][data-backend] {
     --window-surface: var(--chrome);
-    --chrome-opacity: 100%;
     --popover-opacity: 100%;
   }
 
@@ -494,10 +489,6 @@ article,
   .cm-tooltip {
     backdrop-filter: none;
     background-color: var(--popover);
-  }
-
-  .app-chrome {
-    background: var(--chrome);
   }
 }
 
