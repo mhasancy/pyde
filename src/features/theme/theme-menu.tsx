@@ -106,7 +106,7 @@ export function ThemeMenu() {
                     onClick={() => setChoice({ ...choice, accent })}
                     className={cn(
                       "flex size-6 items-center justify-center rounded-full outline-none transition-transform",
-                      "hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover",
+                      "hover:scale-110 outline-none focus-visible:bg-accent focus-visible:text-accent-foreground",
                       selected && "ring-2 ring-foreground/60 ring-offset-2 ring-offset-popover",
                     )}
                     style={{ background: accentHex(theme.flavor, accent) }}

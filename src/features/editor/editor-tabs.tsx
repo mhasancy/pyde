@@ -68,7 +68,7 @@ export function EditorTabs({ tabs, activeId, onSelect, onClose }: EditorTabsProp
                 if (event.detail > 0) event.currentTarget.blur();
               }}
               className={cn(
-                "flex h-full min-w-0 items-center gap-2 rounded-md py-1 pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                "flex h-full min-w-0 items-center gap-2 rounded-md py-1 pl-2 text-left outline-none focus-visible:bg-accent focus-visible:text-accent-foreground",
                 !selected && "text-muted-foreground",
               )}
             >
