@@ -134,7 +134,7 @@ export const MODES: readonly ThemeMode[] = ["light", "dark", "system"];
 export const MODE_LABELS: Record<ThemeMode, string> = {
   light: "Light",
   dark: "Dark",
-  system: "Same as my computer",
+  system: "System",
 };
 
 /** Flavors to pick from for light and for dark mode. */
