@@ -55,6 +55,26 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+function CopyButton({ text, what }: { text: string; what: string }) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="size-6"
+      aria-label={`Copy ${what}`}
+      title={`Copy ${what}`}
+      onClick={() =>
+        void navigator.clipboard.writeText(text).then(
+          () => toast.success("Copied"),
+          () => toast.error("Could not copy"),
+        )
+      }
+    >
+      <CopyIcon className="size-3.5" />
+    </Button>
+  );
+}
+
 export function AboutDialog({
   open,
   onOpenChange,
@@ -70,11 +90,6 @@ export function AboutDialog({
   // Paste-ready details for bug reports.
   const details = `${APP.name} ${version || "unknown"}
 ${navigator.userAgent}`;
-  const copy = () =>
-    navigator.clipboard.writeText(details).then(
-      () => toast.success("Version details copied"),
-      () => toast.error("Could not copy"),
-    );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -84,16 +99,7 @@ ${navigator.userAgent}`;
           <DialogTitle className="text-xl">{APP.name}</DialogTitle>
           <p className="flex items-center gap-1 text-sm text-muted-foreground">
             Version {version || "…"}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-6"
-              aria-label="Copy version info"
-              title="Copy version info for a bug report"
-              onClick={() => void copy()}
-            >
-              <CopyIcon className="size-3.5" />
-            </Button>
+            <CopyButton text={details} what="Version info" />
           </p>
           <DialogDescription>{APP.tagline}</DialogDescription>
         </DialogHeader>
@@ -113,9 +119,14 @@ ${navigator.userAgent}`;
             href={`${APP.repository}/issues/new`}
           />
         </Group>
-        <p data-selectable className="-mt-2 text-center text-sm text-muted-foreground">
-          {AUTHOR.email} · +{AUTHOR.whatsapp}
-        </p>
+        <div className="-mt-2 flex flex-col items-center text-sm text-muted-foreground">
+          {[AUTHOR.email, `+${AUTHOR.whatsapp}`].map((text) => (
+            <span key={text} data-selectable className="flex items-center gap-1">
+              {text}
+              <CopyButton text={text} what={text} />
+            </span>
+          ))}
+        </div>
 
         <Separator />
 
