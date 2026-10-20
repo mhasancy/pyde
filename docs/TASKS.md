@@ -16,7 +16,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Fix review findings: retain edits made during a pending close/save, restore confirmation focus, respect consumed Escape in Settings, and verify Settings at its minimum width/200% (all four fixes scored resolved; confirmation exit text also retained).
 - [x] Run required frontend, Python and Rust checks; verify the Windows app in neutral light/dark and Latte/Mocha, including Run, input, Stop, errors and keyboard access (199 frontend, 71 Python, 55 Rust tests; check/build, Rust fmt and Clippy passed).
 - [x] Review the complete change and document platform verification limits (review findings resolved; DESIGN.md and its sidecar record the built system; Windows evidence is in MAC_EXPERIENCE.md).
-- [ ] Open the implementation pull request and confirm every hosted CI job passes.
+- [x] Open the implementation pull request and confirm every hosted CI job passes ([PR #13](https://github.com/mhasancy/pyde/pull/13); all ten jobs passed across Windows, macOS and Linux).
 
 ## Full macOS appearance reassessment, October 20, 2026
 
