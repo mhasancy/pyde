@@ -95,6 +95,14 @@ on every change, and toggles the `.dark` class for dark flavors. The editor uses
 `catppuccin-editor-theme.ts`, which follows the Catppuccin style guide and is reconfigured through a
 CodeMirror `Compartment` without recreating the editor.
 
+The editor follows the [Catppuccin code editor guide](https://github.com/catppuccin/catppuccin/blob/main/docs/style-guide.md#code-editors):
+Lavender active line numbers, Text at 10% opacity for the current line, and Teal/Red search matches.
+Syntax adjusts toward black/white only as needed for 4.5:1 contrast on the editor and current line,
+preserving palette hues instead of mixing them toward gray. It uses Blue properties, Yellow annotations and Maroon parameter
+declarations. `python-language.ts` adds the missing declaration tags while preserving Python completion,
+folding and indentation support. This is syntax-based coloring: bare default names share the parameter
+tag, and builtins, parameter references and inferred types are not resolved semantically.
+
 Text accents, muted labels, syntax colors, and Run/Stop labels meet a 4.5:1 contrast floor across all
 120 flavor/accent combinations. Palette swatches keep their original colors. Interface size (100–200%)
 scales the app chrome through the root font size; the editor and output share a separate text-size setting.
