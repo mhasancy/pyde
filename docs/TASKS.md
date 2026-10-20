@@ -387,6 +387,8 @@ Follow-up work identified by the review:
 
 ## Catppuccin editor style guide, October 20, 2026
 
+- [x] Remove the compositing difference between the Output toolbar and gutter by sharing the solid toolbar surface; verify actual screenshot pixels match in neutral light/dark and Latte/Mocha (frontend checks, 217 frontend tests/build, 71 Python tests, Rust fmt/Clippy and 55 Rust tests passed).
+
 - [x] Match the editor's line-number strip to the shared toolbar surface in light and dark mode (neutral light/dark and Latte/Mocha computed colors and previews verified; frontend checks, 217 tests and build passed); include the follow-up in PR #14.
 
 - [x] Compare the current syntax and editor decorations with the official code editor guide.
