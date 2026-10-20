@@ -46,6 +46,7 @@ describe("Catppuccin editor guide", () => {
     });
 
     it(`uses guide line and search decorations in ${flavor}`, () => {
+      expect(css).toContain(".cm-gutters {background-color: var(--chrome)");
       expect(css).toContain(`background-color: ${colorHex(flavor, "text")}1a`);
       expect(css).toContain(`color: ${editorInk(flavor, colorHex(flavor, "lavender"))}`);
       expect(css).toContain(`background-color: ${colorHex(flavor, "teal")}33`);

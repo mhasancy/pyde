@@ -52,7 +52,7 @@ export function catppuccinEditorTheme({ flavor }: Theme): Extension {
       "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection":
         { backgroundColor: `${c("overlay2")}40` },
       ".cm-activeLine": { backgroundColor: `${c("text")}1a` },
-      ".cm-gutters": { backgroundColor: c("base"), color: ink("overlay1"), border: "none" },
+      ".cm-gutters": { backgroundColor: "var(--chrome)", color: ink("overlay1"), border: "none" },
       ".cm-activeLineGutter": { backgroundColor: `${c("text")}1a`, color: a },
       ".cm-foldPlaceholder": {
         backgroundColor: c("surface0"),
