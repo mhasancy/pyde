@@ -384,3 +384,10 @@ Follow-up work identified by the review:
 - [x] Match the editor's completion popover and search controls, plus secondary view fields, to the shared design.
 - [x] Run all required checks and verify light/dark appearance, keyboard access, Run, input, Stop, and errors (181 frontend, 63 Python, 52 Rust tests; all format/lint/type/build checks passed; Windows desktop, Latte/Mocha and 200% Settings verified; OS accessibility toggles and real Mac materials remain device checks).
 - [x] Review the final diff, document platform limits, and open pull request #8 (all 10 hosted Windows, macOS, and Linux CI jobs passed).
+
+## Catppuccin editor style guide, October 20, 2026
+
+- [x] Compare the current syntax and editor decorations with the official code editor guide.
+- [x] Apply the shared mapping in light and dark modes and add regression coverage (18 tests across all eight palettes plus real Python syntax; preserve syntax hues while meeting editor contrast).
+- [x] Run required checks and verify the app in Latte and Mocha (217 frontend, 71 Python, 55 Rust tests; check/build/fmt/Clippy passed; isolated Chrome screenshots and computed syntax/search colors passed in Latte/Mocha; Windows desktop Run/input passed, further native interaction was unreliable, so native dark/Stop/error workflows were not rechecked).
+- [ ] Review, commit on a feature branch, open a pull request and confirm CI.
