@@ -42,9 +42,9 @@ vi.mock("@/features/files/use-document", () => ({
     doc: { id: 1, path: null, name: "untitled.py", text: "", savedText: "" },
     docs: [{ id: 1, name: "untitled.py", text: "", savedText: "" }],
     dirtyDocs: [],
+    closeGuard: { asking: null },
   }),
 }));
-vi.mock("@/features/files/use-close-guard", () => ({ useCloseGuard: () => ({ question: null }) }));
 vi.mock("@/features/theme/theme-context", () => ({
   useTheme: () => ({ theme: { flavor: "mocha", accent: "blue" } }),
 }));

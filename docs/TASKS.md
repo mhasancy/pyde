@@ -6,6 +6,27 @@ and add newly discovered tasks as they appear. See `AGENTS.md`.
 
 Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 
+## Consistent Mac design across platforms, October 20, 2026
+
+- [x] Create a feature branch and define the implementation scope from the appearance review (`agents/consistent-mac-design`; shared app-owned controls and materials, compact Settings, native Windows material, preserved preferences and accessibility; system file dialogs and OS window animations remain host-owned).
+- [x] Refine shared surfaces, typography, controls, menus, sheets, scrolling and motion across all app-owned views.
+- [x] Rework Settings hierarchy and provide a complete macOS appearance preset while preserving saved preferences.
+- [x] Improve cross-platform window materials and chrome with supported native effects and readable fallbacks.
+- [x] Replace native file-tab and package confirmations with the shared app dialogs; test cancellation, failed saves and the explicit package-removal choice.
+- [x] Fix review findings: retain edits made during a pending close/save, restore confirmation focus, respect consumed Escape in Settings, and verify Settings at its minimum width/200% (all four fixes scored resolved; confirmation exit text also retained).
+- [x] Run required frontend, Python and Rust checks; verify the Windows app in neutral light/dark and Latte/Mocha, including Run, input, Stop, errors and keyboard access (199 frontend, 71 Python, 55 Rust tests; check/build, Rust fmt and Clippy passed).
+- [x] Review the complete change and document platform verification limits (review findings resolved; DESIGN.md and its sidecar record the built system; Windows evidence is in MAC_EXPERIENCE.md).
+- [ ] Open the implementation pull request and confirm every hosted CI job passes.
+
+## Full macOS appearance reassessment, October 20, 2026
+
+- [x] Verify the linked macOS 26.5 open-source distribution and assess whether it supplies reusable Mac UI or Liquid Glass implementation code (release.json confirms macOS 26.5 and 171 component projects; no AppKit/SwiftUI/Liquid Glass implementation project; Chess UI depends on native Mac classes).
+- [x] Inspect installed desktop apps through Windows Computer Use for concrete design and interaction references (PyDE workspace/File menu/Look and Editor Settings; Agency Agents workspace/Settings/list scrolling; Antigravity and Notepad main-window appearance).
+- [x] Produce a prioritized implementation checklist for preserving the Mac experience across platforms, with verified observations and remaining limits (MAC_APPEARANCE_REASSESSMENT.md; actual Mac behavior and animation timing remain unmeasured).
+- [x] Assess the clarified requirement: retain the Mac design, motion, menus, sheets, scrolling, transitions and materials on Windows and Linux as well (current implementation does not meet it; platform gaps recorded in MAC_APPEARANCE_REASSESSMENT.md; native taskbar apps were not exposed by desktop access).
+- [x] Review current visual evidence and implementation across typography, controls, themes, motion, and desktop integration against Apple guidance (independent visual/source assessments; detector reported zero findings; browser preview timed out).
+- [x] Report whether the complete Mac appearance goal is achieved, separating observed results from macOS device checks (coherent Mac-inspired design; full native fidelity remains unestablished; see MAC_APPEARANCE_REASSESSMENT.md).
+
 ## Documentation refresh and first release, October 20, 2026
 
 - [x] Audit completed work, current documentation, screenshots, versions, and hosted CI/release state (PR #10 merged with all ten checks passing; no existing tags or releases; package, Cargo and desktop app already use 0.1.0).

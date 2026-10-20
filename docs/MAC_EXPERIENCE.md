@@ -23,6 +23,51 @@ they do not replace the remaining real-Mac checks.
 
 ## Verification
 
+### Consistent design across platforms, October 20, 2026
+
+The follow-up replaces the large Settings section pills with a compact sidebar and grouped rows.
+Choose **Settings > Appearance > macOS appearance > Apply** to restore both neutral palettes and
+the blue accent together. Existing preferences remain selected until Apply is chosen; the preset
+preserves light/dark/system mode and other settings.
+
+Icon controls, file/output tabs, view controls, inputs, menus, sheets, notifications and editor
+search/completion surfaces share the same tokens. Menus scroll within the available height; scrollbars
+are slim and theme-aware. Controls use 100 ms state changes, popovers 160 ms, dialogs/sheets 220 ms
+and exits 100 ms. This is a shared motion vocabulary, not a measured match to macOS physics.
+
+Windows now requests native Mica for the main and Settings windows. Its transparent webview uses
+a strong chrome tint to remain readable when that effect is unavailable. macOS retains native
+Liquid Glass and its older-system fallback; Linux retains opaque themed surfaces. Native file
+pickers, desktop menu placement, minimize/full-screen transitions and wheel/trackpad physics remain
+host-dependent. Mica and CSS blur do not reproduce Apple Liquid Glass.
+
+File tabs and window closes share the Save / Don't save / Cancel sheet. Failed or cancelled saves
+keep the work open, and edits made during a pending save are retained. Close All stops on cancellation.
+Package removal uses a matching confirmation. Cancelling returns focus to the original control or editor,
+and confirmation text remains stable during the exit animation.
+
+Verified in an isolated Windows development profile:
+
+- Neutral light/dark, Latte and Mocha; appearance preset and cross-window preference synchronization.
+- Starter program Run and both input prompts, loop Stop, and division-by-zero help.
+- Settings vertical arrow-key navigation; 200% scaling at normal and minimum window widths;
+  all accent choices remain reachable and Done stays visible. The minimum-width capture is 413×622
+  including the visible frame, from a window configured with a 420 logical-pixel minimum.
+- Escape dismisses an open Settings picker without closing Settings.
+- Enter cancels the save sheet; typing then resumes in the editor. Escape cancels package removal
+  and focuses the original Uninstall button while keeping Manage packages open. No package was removed.
+
+Final local checks passed: formatting/lint/types, production UI build, 199 frontend tests, 71 Python
+tests, Rust formatting, Clippy with warnings denied and 55 Rust tests. The Python/Rust process suites
+needed normal local filesystem/process access; the restricted sandbox could not run their temp-file checks.
+The independent finish review scored the four reported findings resolved (Settings Escape, narrow scaling,
+edits during saves, confirmation focus). Its verdict covers those fixes.
+
+See [the capture guide](screenshots/README.md#consistent-design-implementation) for dated Windows evidence
+and [DESIGN.md](../DESIGN.md) for the implemented system. Mac/Linux runtime, OS accessibility settings,
+screen readers, trackpads and exact motion/material fidelity still need device checks. No percentage
+of native fidelity is claimed.
+
 ### Golden Gate design implementation, October 20, 2026
 
 The shared controls now use compact capsule buttons and tabs, consistent field borders, rounded material
@@ -31,7 +76,7 @@ sheet puts the app mark above the question and initially focuses Cancel. Editor 
 controls, Notes, program arguments, notifications and assistant headings follow the same design.
 
 New installations start with neutral macOS light/dark surfaces and a blue accent. Existing saved palettes
-stay selected; choose **Settings > Look > macOS** under Light colors and Dark colors to use the new defaults.
+stay selected; at this earlier stage, **Settings > Look > macOS** under each color mode selected the defaults.
 Contrast tests cover all 120 palette/accent combinations, including neutral controls and menu selections.
 
 The installed Tauri runtime provides native regular Liquid Glass on macOS 26+, interactive behavior on

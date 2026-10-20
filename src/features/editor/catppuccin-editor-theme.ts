@@ -75,7 +75,7 @@ export function catppuccinEditorTheme({ flavor, accent }: Theme): Extension {
         backgroundColor: "var(--control)",
         color: "var(--foreground)",
         border: "1px solid var(--control-border)",
-        borderRadius: "999px",
+        borderRadius: "var(--radius-md)",
         boxShadow: "var(--shadow-control)",
         padding: "0.15rem 0.75rem",
         fontFamily: "inherit",

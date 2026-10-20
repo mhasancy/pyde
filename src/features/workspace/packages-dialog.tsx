@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -30,6 +31,9 @@ export function PackagesDialog({
   const [search, setSearch] = useState("");
   const [wanted, setWanted] = useState("");
   const [note, setNote] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<PackageInfo | null>(null);
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const removeButton = useRef<HTMLButtonElement | null>(null);
 
   /** Ask pip what is installed; used on open and by the Reload button. */
   const load = () => {
@@ -62,18 +66,9 @@ export function PackagesDialog({
 
   /** Remove a package, but only after the learner says so. */
   const uninstall = (pkg: PackageInfo) => {
-    void backend
-      .confirm(
-        `Remove ${pkg.name} from this Python? Programs that import it stop working.`,
-        "Uninstall package",
-      )
-      .then((confirmed) => {
-        if (!confirmed) return;
-        unloadBackToWork();
-        void backend
-          .pipChange("uninstall", pkg.name, pythonPath || null)
-          .then(() => undefined, failed);
-      });
+    setRemoveOpen(false);
+    unloadBackToWork();
+    void backend.pipChange("uninstall", pkg.name, pythonPath || null).then(() => undefined, failed);
   };
 
   const reload = load;
@@ -129,7 +124,11 @@ export function PackagesDialog({
                     size="sm"
                     variant="ghost"
                     className="h-6 px-2 text-xs"
-                    onClick={() => uninstall(pkg)}
+                    onClick={(event) => {
+                      removeButton.current = event.currentTarget;
+                      setRemoving(pkg);
+                      setRemoveOpen(true);
+                    }}
                   >
                     Uninstall
                   </Button>
@@ -184,6 +183,30 @@ export function PackagesDialog({
             Done
           </Button>
         </div>
+        <Dialog open={removeOpen} onOpenChange={setRemoveOpen}>
+          <DialogContent
+            showCloseButton={false}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              removeButton.current?.focus();
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>Remove {removing?.name}?</DialogTitle>
+              <DialogDescription>
+                Programs that use this package will stop working. You can install it again later.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="secondary" autoFocus onClick={() => setRemoveOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="destructive" onClick={() => removing && uninstall(removing)}>
+                Uninstall
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </DialogContent>
     </Dialog>
   );

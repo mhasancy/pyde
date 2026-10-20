@@ -166,7 +166,6 @@ export interface Backend {
   /** Files opened with PyDE from the operating system, including those received before startup. */
   onOpenFiles(handler: (paths: string[]) => Promise<void>): Promise<() => void>;
   /** Native yes/no question, e.g. "Discard unsaved changes?". */
-  confirm(message: string, title: string): Promise<boolean>;
   openExternal(url: string): Promise<void>;
   appVersion(): Promise<string>;
   setAppMenu(menus: AppMenu[], onAction: (id: string) => void): Promise<void>;
