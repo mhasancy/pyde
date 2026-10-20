@@ -408,6 +408,51 @@ button:not([role="tab"]):not([data-slot="menubar-trigger"]):not([data-slot="sele
   transition: background-color var(--motion-fast) var(--ease-desktop);
 }
 
+/* Docked panels slide in from the edge they dock to, and back out on close. */
+.motion-panel {
+  --panel-shift: translateX(16px);
+}
+
+[data-panel-edge="bottom"] {
+  --panel-shift: translateY(16px);
+}
+
+.motion-panel[data-state="open"] {
+  animation-name: panel-in;
+  animation-timing-function: var(--ease-desktop);
+}
+
+.motion-panel[data-state="closed"] {
+  animation-name: panel-out;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: var(--panel-shift);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes panel-out {
+  to {
+    opacity: 0;
+    transform: var(--panel-shift);
+  }
+}
+
+/* Menu rows: feedback on press, and the shortcut/check marks ease with the highlight. */
+:is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]):active {
+  transform: scale(0.985);
+}
+
+:is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]) {
+  transition-property: color, background-color, transform;
+}
+
 @keyframes surface-in {
   from {
     opacity: 0;

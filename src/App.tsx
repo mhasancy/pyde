@@ -496,6 +496,7 @@ export default function App() {
                 <ResizablePanel id="output" defaultSize="28%" minSize="90px">
                   <div
                     className="motion-panel h-full"
+                    data-panel-edge="bottom"
                     data-state={outputOpen ? "open" : "closed"}
                     inert={!outputOpen}
                   >
