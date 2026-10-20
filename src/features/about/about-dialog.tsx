@@ -1,4 +1,4 @@
-import { BugIcon, CopyIcon, GlobeIcon, MailIcon, MessageCircleIcon } from "lucide-react";
+import { BugIcon, CopyIcon, GlobeIcon, MailIcon, MessageCircleIcon, ScaleIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
@@ -102,7 +102,8 @@ ${navigator.userAgent}`;
             © {APP.copyrightYear} {AUTHOR.name}
           </p>
           <p>Made in {AUTHOR.location}</p>
-          <p>
+          <p className="flex items-center justify-center gap-1.5">
+            <ScaleIcon className="size-3.5" aria-hidden />
             Released under the{" "}
             <button
               type="button"
