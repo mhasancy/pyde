@@ -2,17 +2,46 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
-import { accentHex, colorHex, isDark, readableHex, type Theme } from "@/features/theme/themes";
+import { colorHex, contrastRatio, isDark, type Flavor, type Theme } from "@/features/theme/themes";
+
+/** Preserve syntax hues instead of blending them toward the interface's gray text. */
+export function editorInk(flavor: Flavor, hex: string): string {
+  const base = colorHex(flavor, "base");
+  const text = colorHex(flavor, "text");
+  const activeLine = `#${[1, 3, 5]
+    .map((start) =>
+      Math.round(
+        Number.parseInt(base.slice(start, start + 2), 16) * 0.9 +
+          Number.parseInt(text.slice(start, start + 2), 16) * 0.1,
+      )
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+  const dark = isDark(flavor);
+  for (let step = 0; step <= 20; step++) {
+    const mixed = `#${[1, 3, 5]
+      .map((start) => {
+        const channel = Number.parseInt(hex.slice(start, start + 2), 16);
+        return Math.round(channel + (((dark ? 255 : 0) - channel) * step) / 20)
+          .toString(16)
+          .padStart(2, "0");
+      })
+      .join("")}`;
+    if ([base, activeLine].every((surface) => contrastRatio(mixed, surface) >= 4.5)) return mixed;
+  }
+  return hex;
+}
 
 /**
  * CodeMirror theme following the Catppuccin style guide
  * (https://github.com/catppuccin/catppuccin/blob/main/docs/style-guide.md).
- * The selected accent is used for the active line number and matching brackets.
+ * Palette hues retain the app's readability adjustments in light and dark modes.
  */
-export function catppuccinEditorTheme({ flavor, accent }: Theme): Extension {
+export function catppuccinEditorTheme({ flavor }: Theme): Extension {
   const c = (name: Parameters<typeof colorHex>[1]) => colorHex(flavor, name);
-  const ink = (name: Parameters<typeof colorHex>[1]) => readableHex(flavor, c(name));
-  const a = readableHex(flavor, accentHex(flavor, accent));
+  const ink = (name: Parameters<typeof colorHex>[1]) => editorInk(flavor, c(name));
+  const a = ink("lavender");
   const dark = isDark(flavor);
 
   const view = EditorView.theme(
@@ -22,9 +51,9 @@ export function catppuccinEditorTheme({ flavor, accent }: Theme): Extension {
       ".cm-cursor, .cm-dropCursor": { borderLeftColor: c("rosewater") },
       "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection":
         { backgroundColor: `${c("overlay2")}40` },
-      ".cm-activeLine": { backgroundColor: `${c("surface0")}80` },
-      ".cm-gutters": { backgroundColor: c("base"), color: ink("overlay1"), border: "none" },
-      ".cm-activeLineGutter": { backgroundColor: `${c("surface0")}80`, color: a },
+      ".cm-activeLine": { backgroundColor: `${c("text")}1a` },
+      ".cm-gutters": { backgroundColor: "var(--chrome)", color: ink("overlay1"), border: "none" },
+      ".cm-activeLineGutter": { backgroundColor: `${c("text")}1a`, color: a },
       ".cm-foldPlaceholder": {
         backgroundColor: c("surface0"),
         border: "none",
@@ -36,11 +65,31 @@ export function catppuccinEditorTheme({ flavor, accent }: Theme): Extension {
       },
       "&.cm-focused .cm-nonmatchingBracket": { backgroundColor: `${c("red")}33` },
       ".cm-searchMatch": {
-        backgroundColor: `${c("yellow")}33`,
-        outline: `1px solid ${c("yellow")}80`,
+        color: c("text"),
+        backgroundColor: `${c("teal")}33`,
+        outline: `1px solid ${c("teal")}80`,
       },
-      ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: `${c("peach")}4d` },
+      ".cm-searchMatch.cm-searchMatch-selected": {
+        backgroundColor: `${c("red")}33`,
+        outlineColor: `${c("red")}80`,
+      },
+      ".cm-searchMatch span": { color: "inherit" },
       ".cm-selectionMatch": { backgroundColor: `${c("surface2")}80` },
+      ".cm-diagnostic-error": { borderLeftColor: c("red") },
+      ".cm-diagnostic-warning": { borderLeftColor: c("yellow") },
+      ".cm-diagnostic-info": { borderLeftColor: c("teal") },
+      ".cm-lintRange-error": {
+        backgroundImage: "none",
+        textDecoration: `underline wavy ${c("red")}`,
+      },
+      ".cm-lintRange-warning": {
+        backgroundImage: "none",
+        textDecoration: `underline wavy ${c("yellow")}`,
+      },
+      ".cm-lintRange-info": {
+        backgroundImage: "none",
+        textDecoration: `underline wavy ${c("teal")}`,
+      },
       ".cm-tooltip, .cm-tooltip.cm-tooltip-autocomplete": {
         backgroundColor: "color-mix(in srgb, var(--popover) var(--popover-opacity), transparent)",
         color: "var(--popover-foreground)",
@@ -114,7 +163,8 @@ export function catppuccinEditorTheme({ flavor, accent }: Theme): Extension {
     },
     { tag: [t.string, t.special(t.string), t.docString], color: ink("green") },
     { tag: [t.escape, t.regexp], color: ink("pink") },
-    { tag: [t.number, t.bool, t.null, t.atom], color: ink("peach") },
+    { tag: [t.number, t.bool, t.null, t.constant(t.variableName)], color: ink("peach") },
+    { tag: t.atom, color: ink("red") },
     {
       tag: [t.comment, t.lineComment, t.blockComment],
       color: ink("overlay2"),
@@ -130,12 +180,14 @@ export function catppuccinEditorTheme({ flavor, accent }: Theme): Extension {
     },
     { tag: [t.className, t.typeName, t.definition(t.className)], color: ink("yellow") },
     { tag: [t.self, t.special(t.variableName)], color: ink("red") },
-    { tag: [t.propertyName, t.attributeName], color: ink("lavender") },
+    { tag: t.propertyName, color: ink("blue") },
+    { tag: [t.attributeName, t.meta, t.annotation], color: ink("yellow") },
+    { tag: t.local(t.variableName), color: ink("maroon") },
+    { tag: t.standard(t.variableName), color: ink("red") },
     {
       tag: [t.operator, t.derefOperator, t.compareOperator, t.arithmeticOperator],
       color: ink("sky"),
     },
-    { tag: [t.meta, t.annotation], color: ink("peach") },
     {
       tag: [t.punctuation, t.separator, t.bracket, t.paren, t.squareBracket, t.brace],
       color: ink("overlay2"),
