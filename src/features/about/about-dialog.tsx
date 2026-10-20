@@ -89,7 +89,7 @@ ${navigator.userAgent}`;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-3 sm:max-w-[26.5rem]">
-        <DialogHeader className="-mx-6 -mt-6 items-center gap-1 rounded-t-[inherit] bg-gradient-to-b from-primary/10 to-transparent px-6 pt-6 pb-2 pr-6 text-center">
+        <DialogHeader className="items-center gap-1 pr-0 text-center">
           <Logo className="size-14" />
           <DialogTitle className="text-xl">{APP.name}</DialogTitle>
           <p className="flex items-center gap-1 text-sm text-muted-foreground">
