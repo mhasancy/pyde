@@ -7,6 +7,7 @@ describe("workspace restoration", () => {
       outputOpen: false,
       openViews: [],
       activeView: null,
+      swapped: false,
     });
     expect(parseWorkspace({ openViews: ["files", "notes"], activeView: "notes" }).activeView).toBe(
       "notes",

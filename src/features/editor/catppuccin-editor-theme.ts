@@ -4,6 +4,50 @@ import { EditorView } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { colorHex, contrastRatio, isDark, type Flavor, type Theme } from "@/features/theme/themes";
 
+function hexToHsl(hex: string): [number, number, number] {
+  const [r, g, b] = [1, 3, 5].map(
+    (start) => Number.parseInt(hex.slice(start, start + 2), 16) / 255,
+  );
+  const max = Math.max(r!, g!, b!);
+  const min = Math.min(r!, g!, b!);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? ((g! - b!) / d) % 6 : max === g ? (b! - r!) / d + 2 : (r! - g!) / d + 4;
+  return [(h * 60 + 360) % 360, s, l];
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const k = (n: number) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return `#${[0, 8, 4]
+    .map((n) =>
+      Math.round(f(n) * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
+/**
+ * Light pages wash colored text out toward gray, so keep hues vivid: raise saturation, then
+ * lower lightness until the ink is clearly readable. Grays (comments, punctuation) stay gray.
+ */
+function lightInk(hex: string, surfaces: string[]): string {
+  const [h, s, l] = hexToHsl(hex);
+  const vivid = s < 0.15 ? s : Math.max(s, 1);
+  for (let lightness = Math.min(l, 0.5); lightness >= 0.05; lightness -= 0.01) {
+    const ink = hslToHex(h, vivid, lightness);
+    if (surfaces.every((surface) => contrastRatio(ink, surface) >= 4.5)) return ink;
+  }
+  return hex;
+}
+
+/** Calls such as print, literal values and operators stand out from plain names. */
+const BOLD = "700";
+
 /** Preserve syntax hues instead of blending them toward the interface's gray text. */
 export function editorInk(flavor: Flavor, hex: string): string {
   const base = colorHex(flavor, "base");
@@ -19,6 +63,7 @@ export function editorInk(flavor: Flavor, hex: string): string {
     )
     .join("")}`;
   const dark = isDark(flavor);
+  if (!dark) return lightInk(hex, [base, activeLine]);
   for (let step = 0; step <= 20; step++) {
     const mixed = `#${[1, 3, 5]
       .map((start) => {
@@ -227,10 +272,15 @@ export function catppuccinEditorTheme({ flavor }: Theme): Extension {
     {
       tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.operatorKeyword, t.definitionKeyword],
       color: ink("mauve"),
+      fontWeight: BOLD,
     },
-    { tag: [t.string, t.special(t.string), t.docString], color: ink("green") },
+    { tag: [t.string, t.special(t.string), t.docString], color: ink("green"), fontWeight: BOLD },
     { tag: [t.escape, t.regexp], color: ink("pink") },
-    { tag: [t.number, t.bool, t.null, t.constant(t.variableName)], color: ink("peach") },
+    {
+      tag: [t.number, t.bool, t.null, t.constant(t.variableName)],
+      color: ink("peach"),
+      fontWeight: BOLD,
+    },
     { tag: t.atom, color: ink("red") },
     {
       tag: [t.comment, t.lineComment, t.blockComment],
@@ -244,6 +294,7 @@ export function catppuccinEditorTheme({ flavor }: Theme): Extension {
         t.function(t.definition(t.variableName)),
       ],
       color: ink("blue"),
+      fontWeight: BOLD,
     },
     { tag: [t.className, t.typeName, t.definition(t.className)], color: ink("yellow") },
     { tag: [t.self, t.special(t.variableName)], color: ink("red") },
@@ -252,8 +303,18 @@ export function catppuccinEditorTheme({ flavor }: Theme): Extension {
     { tag: t.local(t.variableName), color: ink("maroon") },
     { tag: t.standard(t.variableName), color: ink("red") },
     {
-      tag: [t.operator, t.derefOperator, t.compareOperator, t.arithmeticOperator],
+      tag: [
+        t.operator,
+        t.derefOperator,
+        t.compareOperator,
+        t.arithmeticOperator,
+        t.logicOperator,
+        t.bitwiseOperator,
+        t.definitionOperator,
+        t.updateOperator,
+      ],
       color: ink("sky"),
+      fontWeight: BOLD,
     },
     {
       tag: [t.punctuation, t.separator, t.bracket, t.paren, t.squareBracket, t.brace],

@@ -164,6 +164,17 @@
   }
 }
 
+/* Code stays literal: no ==, <=, >= ligatures in any monospace text. */
+code,
+pre,
+.font-mono,
+.cm-editor {
+  font-variant-ligatures: none;
+  font-feature-settings:
+    "liga" 0,
+    "calt" 0;
+}
+
 /* Desktop-app feel: no page scroll or rubber-banding; panels scroll themselves. */
 html,
 body,
