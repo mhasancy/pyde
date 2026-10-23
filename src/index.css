@@ -111,7 +111,6 @@
   --popover-opacity: 92%;
   --popover-enter: scale(0.98);
   --dialog-enter: translateY(8px) scale(0.98);
-  --sheet-enter: translateY(-12px);
   --background: #05050a;
   --foreground: #f4f4f5;
   --card: #0d0d18;
@@ -349,10 +348,6 @@ button:not([role="tab"]):not([data-slot="menubar-trigger"]):not([data-slot="sele
   animation-name: dialog-out;
 }
 
-[data-slot="dialog-content"][data-presentation="sheet"][data-state="closed"] {
-  animation-name: sheet-out;
-}
-
 :is(
   [data-slot="menubar-content"],
   [data-slot="menubar-sub-content"],
@@ -504,13 +499,6 @@ button:not([role="tab"]):not([data-slot="menubar-trigger"]):not([data-slot="sele
   }
 }
 
-@keyframes sheet-out {
-  to {
-    opacity: 0;
-    transform: var(--sheet-enter);
-  }
-}
-
 @keyframes dialog-in {
   from {
     opacity: 0;
@@ -520,28 +508,6 @@ button:not([role="tab"]):not([data-slot="menubar-trigger"]):not([data-slot="sele
     opacity: 1;
     transform: none;
   }
-}
-
-@keyframes sheet-in {
-  from {
-    opacity: 0;
-    transform: var(--sheet-enter);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-[data-slot="dialog-content"][data-presentation="sheet"] {
-  top: var(--titlebar-height);
-  translate: -50% 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-}
-
-[data-slot="dialog-content"][data-presentation="sheet"][data-state="open"] {
-  animation-name: sheet-in;
 }
 
 .preferences-shell {
@@ -692,7 +658,6 @@ button:not([role="tab"]):not([data-slot="menubar-trigger"]):not([data-slot="sele
     --motion-exit: 60ms;
     --popover-enter: none;
     --dialog-enter: none;
-    --sheet-enter: none;
   }
 
   * {

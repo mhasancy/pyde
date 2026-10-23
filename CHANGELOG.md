@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.3] - 2026-10-23
+
+### Changed
+
+- Dialogs are the standard centred, rounded dialog again; the title-bar "sheet" style is gone.
+- Moving through a dialog with the Tab key keeps each button's colors and shows an accent border
+  instead of recoloring the button.
+- Print… waits for the File menu to close before the print window opens.
+
 ## [0.3.2] - 2026-10-23
 
 ### Changed
