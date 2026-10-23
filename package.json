@@ -1,6 +1,6 @@
 {
   "name": "pyde",
-  "version": "0.3.0",
+  "version": "0.3.3",
   "private": true,
   "description": "PyDE — a fast, friendly Python IDE for beginners and students.",
   "license": "MIT",

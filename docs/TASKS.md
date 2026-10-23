@@ -15,6 +15,13 @@ Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 - [x] Run repository quality gates (240 frontend, 71 Python, 55 Rust tests; format/lint/types/build/Clippy passed) and open draft [PR #19](https://github.com/mhasancy/pyde/pull/19) with review evidence.
 - [ ] Complete the remaining runtime acceptance checks and take the pull request out of draft.
 
+## Engineering skills setup, October 20, 2026
+
+- [x] Inspect existing tracker conventions, installed triage skill, and domain documentation (GitHub remote, installed triage, existing AGENTS.md, and one application; no prior configuration or domain docs).
+- [ ] Confirm the issue tracker and triage labels, then present the configuration draft.
+- [ ] Add the agreed agent instructions and configuration files, and create missing tracker labels.
+- [ ] Verify the documentation, run required checks, and open a pull request.
+
 ## Consistent Mac design across platforms, October 20, 2026
 
 - [x] Create a feature branch and define the implementation scope from the appearance review (`agents/consistent-mac-design`; shared app-owned controls and materials, compact Settings, native Windows material, preserved preferences and accessibility; system file dialogs and OS window animations remain host-owned).
