@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1] - 2026-10-23
+
+### Changed
+
+- Code styling: variable names are semibold; only the quote marks of a string are bold, not the text
+  inside; comments are lighter.
+
 ## [0.3.0] - 2026-10-23
 
 ### Added

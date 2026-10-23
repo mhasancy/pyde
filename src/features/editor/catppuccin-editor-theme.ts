@@ -1,6 +1,6 @@
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import type { Extension } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
+import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
+import { RangeSetBuilder, type Extension } from "@codemirror/state";
+import { Decoration, EditorView, ViewPlugin, type DecorationSet } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { colorHex, contrastRatio, isDark, type Flavor, type Theme } from "@/features/theme/themes";
 
@@ -45,8 +45,66 @@ function lightInk(hex: string, surfaces: string[]): string {
   return hex;
 }
 
+const quoteMark = Decoration.mark({ class: "cm-pyde-quote" });
+const OPENING_QUOTE = /^[A-Za-z]*(?<quote>"""|'''|"|')/;
+
+/** Bold only the quote marks of a string, so the text inside stays regular weight. */
+const quoteMarks = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = this.build(view);
+    }
+    update(update: { docChanged: boolean; viewportChanged: boolean; view: EditorView }) {
+      if (update.docChanged || update.viewportChanged) this.decorations = this.build(update.view);
+    }
+    build(view: EditorView): DecorationSet {
+      const builder = new RangeSetBuilder<Decoration>();
+      let last = -1;
+      for (const { from, to } of view.visibleRanges) {
+        syntaxTree(view.state).iterate({
+          from,
+          to,
+          enter: (node) => {
+            if ((node.name !== "String" && node.name !== "FormatString") || node.from < last)
+              return;
+            const text = view.state.doc.sliceString(node.from, node.to);
+            const open = OPENING_QUOTE.exec(text);
+            const quote = open?.groups?.quote;
+            if (!open || !quote) return;
+            const openEnd = node.from + open[0].length;
+            builder.add(openEnd - quote.length, openEnd, quoteMark);
+            last = openEnd;
+            if (text.length >= open[0].length + quote.length && text.endsWith(quote)) {
+              builder.add(node.to - quote.length, node.to, quoteMark);
+              last = node.to;
+            }
+          },
+        });
+      }
+      return builder.finish();
+    }
+  },
+  { decorations: (plugin) => plugin.decorations },
+);
+
+/** Comments are secondary: fade the ink about a third of the way toward the page color. */
+export function softInk(ink: string, base: string): string {
+  return `#${[1, 3, 5]
+    .map((start) =>
+      Math.round(
+        Number.parseInt(ink.slice(start, start + 2), 16) * 0.62 +
+          Number.parseInt(base.slice(start, start + 2), 16) * 0.38,
+      )
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
 /** Calls such as print, literal values and operators stand out from plain names. */
 const BOLD = "700";
+const SEMIBOLD = "600";
 
 /** Preserve syntax hues instead of blending them toward the interface's gray text. */
 export function editorInk(flavor: Flavor, hex: string): string {
@@ -93,6 +151,7 @@ export function catppuccinEditorTheme({ flavor }: Theme): Extension {
     {
       // isolate: CodeMirror panels/tooltips use z-index 300+ and must not paint over app menus (z-50).
       "&": { color: c("text"), backgroundColor: c("base"), height: "100%", isolation: "isolate" },
+      ".cm-pyde-quote": { fontWeight: BOLD },
       ".cm-content": { caretColor: c("rosewater") },
       ".cm-cursor, .cm-dropCursor": { borderLeftColor: c("rosewater") },
       "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground":
@@ -274,7 +333,7 @@ export function catppuccinEditorTheme({ flavor }: Theme): Extension {
       color: ink("mauve"),
       fontWeight: BOLD,
     },
-    { tag: [t.string, t.special(t.string), t.docString], color: ink("green"), fontWeight: BOLD },
+    { tag: [t.string, t.special(t.string), t.docString], color: ink("green") },
     { tag: [t.escape, t.regexp], color: ink("pink") },
     {
       tag: [t.number, t.bool, t.null, t.constant(t.variableName)],
@@ -284,7 +343,7 @@ export function catppuccinEditorTheme({ flavor }: Theme): Extension {
     { tag: t.atom, color: ink("red") },
     {
       tag: [t.comment, t.lineComment, t.blockComment],
-      color: ink("overlay2"),
+      color: softInk(ink("overlay2"), c("base")),
       fontStyle: "italic",
     },
     {
@@ -300,7 +359,7 @@ export function catppuccinEditorTheme({ flavor }: Theme): Extension {
     { tag: [t.self, t.special(t.variableName)], color: ink("red") },
     { tag: t.propertyName, color: ink("blue") },
     { tag: [t.attributeName, t.meta, t.annotation], color: ink("yellow") },
-    { tag: t.local(t.variableName), color: ink("maroon") },
+    { tag: t.local(t.variableName), color: ink("maroon"), fontWeight: SEMIBOLD },
     { tag: t.standard(t.variableName), color: ink("red") },
     {
       tag: [
@@ -320,9 +379,9 @@ export function catppuccinEditorTheme({ flavor }: Theme): Extension {
       tag: [t.punctuation, t.separator, t.bracket, t.paren, t.squareBracket, t.brace],
       color: ink("overlay2"),
     },
-    { tag: t.variableName, color: c("text") },
+    { tag: t.variableName, color: c("text"), fontWeight: SEMIBOLD },
     { tag: t.invalid, color: c("red"), textDecoration: "underline wavy" },
   ]);
 
-  return [view, syntaxHighlighting(highlight)];
+  return [view, syntaxHighlighting(highlight), quoteMarks];
 }
