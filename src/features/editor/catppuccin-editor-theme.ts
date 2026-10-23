@@ -104,7 +104,7 @@ export function softInk(ink: string, base: string): string {
 
 /** Calls such as print, literal values and operators stand out from plain names. */
 const BOLD = "700";
-const SEMIBOLD = "600";
+const MEDIUM = "500";
 
 /** Preserve syntax hues instead of blending them toward the interface's gray text. */
 export function editorInk(flavor: Flavor, hex: string): string {
@@ -359,7 +359,7 @@ export function catppuccinEditorTheme({ flavor }: Theme): Extension {
     { tag: [t.self, t.special(t.variableName)], color: ink("red") },
     { tag: t.propertyName, color: ink("blue") },
     { tag: [t.attributeName, t.meta, t.annotation], color: ink("yellow") },
-    { tag: t.local(t.variableName), color: ink("maroon"), fontWeight: SEMIBOLD },
+    { tag: t.local(t.variableName), color: ink("maroon"), fontWeight: MEDIUM },
     { tag: t.standard(t.variableName), color: ink("red") },
     {
       tag: [
@@ -379,7 +379,7 @@ export function catppuccinEditorTheme({ flavor }: Theme): Extension {
       tag: [t.punctuation, t.separator, t.bracket, t.paren, t.squareBracket, t.brace],
       color: ink("overlay2"),
     },
-    { tag: t.variableName, color: c("text"), fontWeight: SEMIBOLD },
+    { tag: t.variableName, color: c("text"), fontWeight: MEDIUM },
     { tag: t.invalid, color: c("red"), textDecoration: "underline wavy" },
   ]);
 

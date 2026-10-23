@@ -6,6 +6,19 @@ export const VERSIONS: readonly {
   sections: readonly { title: string; items: readonly string[] }[];
 }[] = [
   {
+    version: "0.3.2",
+    date: "2026-10-23",
+    sections: [
+      {
+        title: "Improved",
+        items: [
+          "Variable names use a lighter weight so they no longer look too heavy.",
+          "The Save your changes? window is tidier, with the buttons right under the message.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.3.1",
     date: "2026-10-23",
     sections: [
