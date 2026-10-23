@@ -52,9 +52,7 @@ export function PreferencesDialog({
       <DialogContent className="flex h-[38rem] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
         <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
           <DialogTitle>Settings</DialogTitle>
-          <DialogDescription>
-            Changes take effect right away and stay for next time.
-          </DialogDescription>
+          <DialogDescription>Choose how PyDE looks and runs your programs.</DialogDescription>
         </DialogHeader>
         <PreferencesContent {...props} onClose={() => onOpenChange(false)} />
       </DialogContent>
@@ -195,16 +193,20 @@ export function PreferencesContent({
                       aria-pressed={choice.accent === accent}
                       title={accentLabel(accent)}
                       onClick={() => setChoice({ ...choice, accent })}
-                      className={cn(
-                        "flex size-7 items-center justify-center rounded-full outline-none focus-visible:bg-accent focus-visible:text-accent-foreground",
-                        choice.accent === accent &&
-                          "ring-2 ring-foreground/60 ring-offset-2 ring-offset-popover",
-                      )}
-                      style={{ background: `var(--ctp-${accent})` }}
+                      className="flex size-9 items-center justify-center rounded-lg outline-none hover:bg-accent focus-visible:bg-accent"
                     >
-                      {choice.accent === accent && (
-                        <CheckIcon aria-hidden className="size-3.5 text-primary-foreground" />
-                      )}
+                      <span
+                        className={cn(
+                          "flex size-7 items-center justify-center rounded-full",
+                          choice.accent === accent &&
+                            "ring-2 ring-foreground/60 ring-offset-2 ring-offset-popover",
+                        )}
+                        style={{ background: `var(--ctp-${accent})` }}
+                      >
+                        {choice.accent === accent && (
+                          <CheckIcon aria-hidden className="size-3.5 text-primary-foreground" />
+                        )}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -218,7 +220,7 @@ export function PreferencesContent({
           <TabsContent value="editor" className="space-y-5">
             <h2 className="text-base font-semibold">Editor</h2>
             <div className="settings-group">
-              <Field label="Text size">
+              <Field label="Text size" description="Used in the editor, Output and Shell.">
                 <div className="flex items-center gap-3">
                   <Button
                     size="sm"
@@ -274,7 +276,7 @@ export function PreferencesContent({
                 Path to Python
               </label>
               <p className="text-xs text-muted-foreground" id="python-path-help">
-                Leave empty to let PyDE find Python.
+                Leave empty to let PyDE find Python. Choose Test and save to apply this change.
               </p>
               <div className="flex flex-wrap justify-end gap-2">
                 <Input
@@ -326,7 +328,9 @@ export function PreferencesContent({
       </Tabs>
 
       <div className="app-chrome flex shrink-0 items-center justify-end gap-3 border-t px-4 py-3">
-        <span className="mr-auto text-xs text-muted-foreground">Changes save automatically.</span>
+        <span className="mr-auto text-xs text-muted-foreground">
+          Settings save automatically. For Python, use Test and save.
+        </span>
         <Button className="min-w-20" onClick={onClose}>
           Done
         </Button>

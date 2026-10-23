@@ -10,7 +10,7 @@ import { errorText } from "@/lib/utils";
  */
 export async function checkForUpdates(quiet = false): Promise<void> {
   if (backend.kind !== "desktop") {
-    if (!quiet) void backend.openExternal(`${APP.repository}/releases`);
+    if (!quiet) toast(`${APP.name} updates are available in the desktop app`);
     return;
   }
   try {

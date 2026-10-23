@@ -107,7 +107,11 @@ export function RunnerPanels({
           inputRef={shellInputRef}
           onSendLine={(line) => void shell.sendLine(line)}
           onCloseInput={() => void shell.closeInput()}
-          emptyHint={<p className="text-sm text-muted-foreground">Starting Python…</p>}
+          emptyHint={
+            <p className="text-sm text-muted-foreground">
+              Choose Restart shell to start Python and try a command.
+            </p>
+          }
         />
       </TabsContent>
     </Tabs>

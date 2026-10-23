@@ -1,4 +1,4 @@
-import { BugIcon, CopyIcon, GlobeIcon, MailIcon, MessageCircleIcon, ScaleIcon } from "lucide-react";
+import { CopyIcon, GlobeIcon, MailIcon, MessageCircleIcon, ScaleIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
@@ -14,14 +14,6 @@ import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { APP, AUTHOR } from "@/config/about";
 import { backend } from "@/lib/backend";
-
-function GithubIcon(props: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden fill="currentColor" {...props}>
-      <path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z" />
-    </svg>
-  );
-}
 
 function LinkedinIcon(props: { className?: string }) {
   return (
@@ -109,17 +101,7 @@ ${navigator.userAgent}`;
               href={`https://wa.me/${AUTHOR.whatsapp}`}
             />
             <LinkButton icon={<MailIcon />} label="Email" href={`mailto:${AUTHOR.email}`} />
-            <LinkButton
-              icon={<BugIcon />}
-              label="Report an issue"
-              href={`${APP.repository}/issues/new`}
-            />
             <span aria-hidden className="mx-1 h-5 w-px bg-border" />
-            <LinkButton
-              icon={<GithubIcon className="size-4" />}
-              label="Source code"
-              href={APP.repository}
-            />
             <LinkButton icon={<GlobeIcon />} label="Website" href={AUTHOR.website} />
             <LinkButton icon={<LinkedinIcon />} label="LinkedIn" href={AUTHOR.linkedin} />
           </div>
@@ -141,14 +123,10 @@ ${navigator.userAgent}`;
           </p>
           <p className="flex items-center justify-center gap-1.5">
             Released under the
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 rounded-md border bg-muted px-1.5 py-0.5 font-medium text-foreground hover:bg-accent"
-              onClick={() => void backend.openExternal(`${APP.repository}/blob/main/LICENSE`)}
-            >
+            <span className="inline-flex items-center gap-1 rounded-md border bg-muted px-1.5 py-0.5 font-medium text-foreground">
               <ScaleIcon className="size-3" aria-hidden />
               {APP.license} License
-            </button>
+            </span>
           </p>
         </div>
       </DialogContent>

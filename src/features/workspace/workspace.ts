@@ -5,11 +5,14 @@ interface Workspace {
   outputOpen: boolean;
   openViews: ViewId[];
   activeView: ViewId | null;
+  /** Output docks on the right and the views at the bottom. */
+  swapped: boolean;
 }
 const DEFAULT_WORKSPACE: Workspace = {
   outputOpen: true,
   openViews: ["assistant"],
   activeView: "assistant",
+  swapped: false,
 };
 const KEY = "pyde.workspace";
 
@@ -24,6 +27,7 @@ export function parseWorkspace(raw: unknown): Workspace {
     outputOpen: typeof value.outputOpen === "boolean" ? value.outputOpen : true,
     openViews,
     activeView: openViews.find((id) => id === value.activeView) ?? openViews[0] ?? null,
+    swapped: value.swapped === true,
   };
 }
 

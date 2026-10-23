@@ -6,6 +6,15 @@ and add newly discovered tasks as they appear. See `AGENTS.md`.
 
 Legend: `[x]` done · `[ ]` to do · `[~]` started / partial
 
+## Design division completion, October 20, 2026
+
+- [x] Establish the brief and acceptance criteria with visual, copy, and usability reviewers.
+- [x] Inspect the current interface and implement the team's concrete findings.
+- [~] Verify light/dark themes, keyboard access, scaling, and core learner workflows (browser scaling and editor escape passed; desktop Run/input passed; physical Escape stopped Computer Use before Stop/error/Cancel checks).
+- [x] Repeat the team review for the implemented fixes (visual, copy, and scoped usability signed off; remaining full-app acceptance checks recorded in `docs/DESIGN_COMPLETION.md`).
+- [x] Run repository quality gates (240 frontend, 71 Python, 55 Rust tests; format/lint/types/build/Clippy passed) and open draft [PR #19](https://github.com/mhasancy/pyde/pull/19) with review evidence.
+- [ ] Complete the remaining runtime acceptance checks and take the pull request out of draft.
+
 ## Consistent Mac design across platforms, October 20, 2026
 
 - [x] Create a feature branch and define the implementation scope from the appearance review (`agents/consistent-mac-design`; shared app-owned controls and materials, compact Settings, native Windows material, preserved preferences and accessibility; system file dialogs and OS window animations remain host-owned).
