@@ -12,7 +12,7 @@ import {
 import type { UnsavedAnswer } from "./use-close-guard";
 
 /**
- * The same save sheet protects tab and window closes. Escape counts as Cancel.
+ * The same save dialog protects tab and window closes. Escape counts as Cancel.
  */
 export function UnsavedDialog({
   names,
@@ -30,7 +30,6 @@ export function UnsavedDialog({
     <Dialog open={names !== null} onOpenChange={(open) => !open && onAnswer("cancel")}>
       <DialogContent
         showCloseButton={false}
-        presentation="sheet"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           onClosed();
@@ -45,7 +44,7 @@ export function UnsavedDialog({
               : `${shownNames?.length ?? 0} files have changes you haven't saved yet.`}
           </DialogDescription>
         </DialogHeader>
-        <DialogFooter className="border-t-0 pt-1">
+        <DialogFooter>
           <Button variant="ghost" className="mr-auto" onClick={() => onAnswer("discard")}>
             Don't save
           </Button>

@@ -6,6 +6,20 @@ export const VERSIONS: readonly {
   sections: readonly { title: string; items: readonly string[] }[];
 }[] = [
   {
+    version: "0.3.3",
+    date: "2026-10-23",
+    sections: [
+      {
+        title: "Improved",
+        items: [
+          "Dialogs are centred with rounded corners again, including Save your changes? and Go to Line.",
+          "When you press Tab to move between buttons, the selected button gets an accent border and keeps its colors.",
+          "Print… no longer leaves the File menu open.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.3.2",
     date: "2026-10-23",
     sections: [

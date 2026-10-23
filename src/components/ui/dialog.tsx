@@ -40,18 +40,15 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
-  presentation = "dialog",
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
-  presentation?: "dialog" | "sheet";
 }) {
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
-        data-presentation={presentation}
         className={cn(
           "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100%-4rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto bg-popover p-6 text-sm text-popover-foreground outline-none sm:max-w-sm",
           className,

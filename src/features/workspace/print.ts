@@ -15,7 +15,8 @@ pre { white-space: pre-wrap; word-break: break-all; margin: 0; }
   frame.onload = () => {
     const tidy = () => window.setTimeout(() => frame.remove(), 1000);
     frame.contentWindow?.addEventListener("afterprint", tidy);
-    frame.contentWindow?.print();
+    // The print sheet blocks the page, so let the File menu finish closing first.
+    window.setTimeout(() => frame.contentWindow?.print(), 150);
   };
   document.body.appendChild(frame);
 }
