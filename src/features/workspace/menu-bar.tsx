@@ -64,6 +64,8 @@ export function MenuBar({
   viewRef,
   panels,
   onPanelsChange,
+  swapped,
+  onSwapPanels,
   openViews,
   onToggleView,
   onOpenHelp,
@@ -103,6 +105,8 @@ export function MenuBar({
   viewRef: RefObject<EditorView | null>;
   panels: { output: boolean; assistant: boolean };
   onPanelsChange: (panels: { output: boolean; assistant: boolean }) => void;
+  swapped: boolean;
+  onSwapPanels: () => void;
   /** Views currently ticked in the dock's rail. */
   openViews: ViewId[];
   onToggleView: (id: ViewId) => void;
@@ -272,6 +276,10 @@ export function MenuBar({
           ),
           checked: panels.output,
         },
+        {
+          ...command("swap-panels", "Output on the Right, Views at the Bottom", onSwapPanels),
+          checked: swapped,
+        },
         null,
         command("font-increase", "Increase Text Size", onIncreaseFont, "CmdOrCtrl+="),
         command("font-decrease", "Decrease Text Size", onDecreaseFont, "CmdOrCtrl+-"),
@@ -349,7 +357,7 @@ export function MenuBar({
         null,
         command("versions", "Version History", onVersionHistory),
         command("updates", "Check for Updates…", onCheckUpdates),
-        command("report", "Report a Problem…", onReportProblems),
+        command("report", "Send Feedback…", onReportProblems),
         command("about", "About PyDE", onAbout),
       ],
     },

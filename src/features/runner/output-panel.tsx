@@ -107,8 +107,10 @@ export function OutputPanel({
           stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
           inputRef.current?.focus();
         }}
-        className="min-h-0 flex-1 cursor-text overflow-auto px-3 py-2"
+        className="min-h-0 flex-1 cursor-text overflow-auto border-l-2 border-transparent px-3 py-2 outline-none focus-visible:border-primary"
         role="log"
+        tabIndex={0}
+        aria-label="Output. Use the arrow keys or Page Up and Page Down to scroll."
         aria-live="polite"
       >
         {truncated && (

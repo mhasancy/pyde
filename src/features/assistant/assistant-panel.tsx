@@ -62,6 +62,21 @@ export function AssistantPanel(props: AssistantPanelProps) {
         )}
         {explanation ? (
           <ExplanationView {...props} explanation={explanation} />
+        ) : state === "starting" ? (
+          <Status title="Starting your program…">
+            Python is getting ready. Output will appear below the editor.
+          </Status>
+        ) : state === "running" ? (
+          <Status title="Program running">
+            Read its output below. If it asks a question, type your answer there and press Enter.
+          </Status>
+        ) : state === "failed" ? (
+          <Status
+            icon={<TriangleAlertIcon className="text-ctp-red" />}
+            title="The program could not finish"
+          >
+            Read the message in Output for details. Check it before running again.
+          </Status>
         ) : state === "finished" ? (
           <Status
             icon={<CircleCheckIcon className="text-ctp-green" />}

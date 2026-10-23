@@ -116,7 +116,13 @@ function toDiagnostic(view: EditorView, problem: CodeProblem): Diagnostic {
 function fontTheme(size: number): Extension {
   return EditorView.theme({
     "&": { fontSize: `${size}px` },
-    ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.6" },
+    ".cm-scroller": {
+      fontFamily: "var(--font-mono)",
+      lineHeight: "1.6",
+      // Keep ==, <=, >= as the plain characters learners type.
+      fontVariantLigatures: "none",
+      fontFeatureSettings: '"liga" 0, "calt" 0',
+    },
   });
 }
 
@@ -190,7 +196,10 @@ export function CodeEditor({
           debugLineField,
           themeCompartment.current.of(catppuccinEditorTheme(settings.current.theme)),
           fontCompartment.current.of(fontTheme(settings.current.fontSize)),
-          EditorView.contentAttributes.of({ "aria-label": "Python code editor" }),
+          EditorView.contentAttributes.of({
+            "aria-label": "Python code editor",
+            "aria-describedby": "editor-keyboard-help",
+          }),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) callbacks.current.onChange(update.state.doc.toString());
             if (update.selectionSet || update.docChanged) {
@@ -294,7 +303,13 @@ export function CodeEditor({
     if (saved) view.current?.dispatch({ effects: saved.scroll });
   }, [documentId]);
 
-  return <div ref={host} className="h-full min-h-0 overflow-hidden" />;
+  return (
+    <div ref={host} className="h-full min-h-0 overflow-hidden">
+      <p id="editor-keyboard-help" className="sr-only">
+        Tab adds spaces to your code. Press Escape, then Tab to move out of the editor.
+      </p>
+    </div>
+  );
 }
 
 type ToolsRef = {
