@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.0] - 2026-10-23
+
+### Added
+
+- Help → Send Feedback sends a message to the author by email or WhatsApp (or copies it); no account needed.
+- Help → Version History shows what changed in each release inside the app.
+- View → Output on the Right, Views at the Bottom swaps the two panels and remembers the choice.
+
+### Changed
+
+- Light themes use darker, fully saturated code colors. Calls such as `print`, values (numbers, text,
+  True/False) and operators are bold in every theme.
+- A run stops when you switch to another file or close its tab; closing the file that was run clears
+  Output and Shell.
+- `==`, `<=` and `>=` show as typed (no joined ligatures).
+- The empty editor has its own background instead of showing the desktop through the window.
+- Links to the project's source code and issue tracker were removed from the app.
+
 ## [0.2.0] - 2026-10-20
 
 ### Added
@@ -57,5 +75,3 @@ First early release for Windows, macOS and Linux. Python 3.13 is included in the
 
 See [release notes](docs/releases/v0.1.0.md), [verification](docs/REVIEW_VERIFICATION.md), and
 [the measured speed review](docs/SPEED_REVIEW.md).
-
-[0.1.0]: https://github.com/mhasancy/pyde/releases/tag/v0.1.0

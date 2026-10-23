@@ -116,7 +116,13 @@ function toDiagnostic(view: EditorView, problem: CodeProblem): Diagnostic {
 function fontTheme(size: number): Extension {
   return EditorView.theme({
     "&": { fontSize: `${size}px` },
-    ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.6" },
+    ".cm-scroller": {
+      fontFamily: "var(--font-mono)",
+      lineHeight: "1.6",
+      // Keep ==, <=, >= as the plain characters learners type.
+      fontVariantLigatures: "none",
+      fontFeatureSettings: '"liga" 0, "calt" 0',
+    },
   });
 }
 

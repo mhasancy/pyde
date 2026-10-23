@@ -41,6 +41,7 @@ import type { EditorView } from "@codemirror/view";
 import { MenuBar } from "@/features/workspace/menu-bar";
 import { Toolbar } from "@/features/workspace/toolbar";
 import { BugReportDialog } from "@/features/workspace/bug-report";
+import { VersionHistoryDialog } from "@/features/about/version-history-dialog";
 import { backend } from "@/lib/backend";
 import { loadArgs, saveArgs, splitArgs } from "@/lib/args";
 import { FONT_SIZES } from "@/lib/settings";
@@ -87,8 +88,10 @@ export default function App() {
   const [cursor, setCursor] = useState<CursorPosition>({ line: 1, column: 1 });
   const [aboutOpen, setAboutOpen] = useState(false);
   const [bugOpen, setBugOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
   const [initialWorkspace] = useState(loadWorkspace);
   const [outputOpen, setOutputOpen] = useState(initialWorkspace.outputOpen);
+  const [swapped, setSwapped] = useState(initialWorkspace.swapped);
   const [openViews, setOpenViews] = useState<ViewId[]>(initialWorkspace.openViews);
   const [activeView, setActiveView] = useState<ViewId | null>(initialWorkspace.activeView);
   const [inspected, setInspected] = useState<ValueInfo | null>(null);
@@ -116,21 +119,24 @@ export default function App() {
   }, [setPreferencesOpen]);
   const shownOutput = useExitPresence(outputOpen ? true : null);
   const shownView = useExitPresence(activeView);
+  // Default: Output under the editor, views on the right. Swapped: the other way round.
+  const sideShown = swapped ? shownOutput : shownView !== null;
+  const bottomShown = swapped ? shownView !== null : shownOutput;
   const horizontalLayout = useDefaultLayout({
-    id: "pyde.horizontal-layout",
-    panelIds: shownView === null ? ["editor-area"] : ["editor-area", "views"],
+    id: swapped ? "pyde.horizontal-layout.swapped" : "pyde.horizontal-layout",
+    panelIds: sideShown ? ["editor-area", swapped ? "output" : "views"] : ["editor-area"],
     storage: layoutStorage,
     onlySaveAfterUserInteractions: true,
   });
   const verticalLayout = useDefaultLayout({
-    id: "pyde.vertical-layout",
-    panelIds: shownOutput ? ["editor", "output"] : ["editor"],
+    id: swapped ? "pyde.vertical-layout.swapped" : "pyde.vertical-layout",
+    panelIds: bottomShown ? ["editor", swapped ? "views" : "output"] : ["editor"],
     storage: layoutStorage,
     onlySaveAfterUserInteractions: true,
   });
   useEffect(() => {
-    saveWorkspace({ outputOpen, openViews, activeView });
-  }, [outputOpen, openViews, activeView]);
+    saveWorkspace({ outputOpen, openViews, activeView, swapped });
+  }, [outputOpen, openViews, activeView, swapped]);
 
   useEffect(() => {
     if (backend.kind === "desktop") void checkForUpdates(true);
@@ -365,6 +371,23 @@ export default function App() {
   const jump = (line: number) => {
     if (viewRef.current) showLine(viewRef.current, line);
   };
+  // A run belongs to the file it started from: switching or closing it stops the run.
+  const { busy: runnerIsBusy, stop: stopRunner } = runner;
+  useEffect(() => {
+    if (runnerIsBusy && file.activeId !== ranDocumentId) void stopRunner();
+  }, [runnerIsBusy, file.activeId, ranDocumentId, stopRunner]);
+  // Closing the program that was run leaves Output and Shell clean.
+  const { clear: clearOutput } = runner;
+  const { stop: stopShell, clear: clearShell } = shell;
+  const ranDocumentClosed =
+    ranDocumentId !== null && !file.docs.some((doc) => doc.id === ranDocumentId);
+  useEffect(() => {
+    if (!ranDocumentClosed) return;
+    void stopRunner();
+    void stopShell();
+    clearOutput();
+    clearShell();
+  }, [ranDocumentClosed, stopRunner, stopShell, clearOutput, clearShell]);
   const showingRun = file.doc.id === ranDocumentId && file.doc.text === ranCode;
   const runJump = showingRun ? jump : null;
   const reportJump = report?.file === (file.doc.path ?? file.doc.name) ? runJump : null;
@@ -391,6 +414,135 @@ export default function App() {
     setActiveView(id);
   };
 
+  const outputPanel = (
+    <ResizablePanel
+      id="output"
+      defaultSize={swapped ? "38%" : "28%"}
+      minSize={swapped ? "260px" : "90px"}
+    >
+      <div
+        className="motion-panel h-full"
+        data-panel-edge={swapped ? undefined : "bottom"}
+        data-state={outputOpen ? "open" : "closed"}
+        inert={!outputOpen}
+      >
+        <RunnerPanels
+          runner={runner}
+          shell={shell}
+          tab={bottomTab}
+          onTabChange={setBottomTab}
+          onRestartShell={startShell}
+          inputRef={inputRef}
+          shellInputRef={shellInputRef}
+          fontSize={settings.fontSize}
+        />
+      </div>
+    </ResizablePanel>
+  );
+  const viewsPanel = (
+    <ResizablePanel
+      id="views"
+      defaultSize={swapped ? "34%" : "24%"}
+      minSize={swapped ? "120px" : "200px"}
+    >
+      <div
+        className="motion-panel h-full"
+        data-panel-edge={swapped ? "bottom" : undefined}
+        data-state={activeView === null ? "closed" : "open"}
+        inert={activeView === null}
+      >
+        <ViewsDock open={openViews} active={shownView} onActivate={activateView}>
+          {shownView === "assistant" && (
+            <AssistantPanel
+              state={runner.state}
+              report={report}
+              explanation={explanation}
+              code={ranCode}
+              pythonProblem={pythonProblem}
+              localModel={settings.localModel}
+              onLocalModelChange={(localModel) => updateSettings({ localModel })}
+            />
+          )}
+          {shownView === "files" && (
+            <FilesView
+              key={file.doc.path ?? "untitled"}
+              startDir={parentOf(file.doc.path)}
+              onOpen={(path) => void file.openPath(path)}
+            />
+          )}
+          {shownView === "outline" && <OutlineView text={file.doc.text} onJump={jump} />}
+          {shownView === "tree" && <TreeView text={file.doc.text} onJump={jump} />}
+          {shownView === "todo" && <TodoView text={file.doc.text} onJump={jump} />}
+          {shownView === "notes" && (
+            <NoteView programPath={file.doc.path} drafts={notes} setDrafts={setNotes} />
+          )}
+          {shownView === "exception" && <ExceptionView report={report} onJump={reportJump} />}
+          {shownView === "stack" && (
+            <StackView
+              frames={
+                runner.pause && runner.pause.kind === "paused"
+                  ? runner.pause.frames
+                  : (report?.frames ?? null)
+              }
+              onJump={runner.pause ? runJump : reportJump}
+            />
+          )}
+          {shownView === "variables" && (
+            <ValuesView
+              title="Variables"
+              values={
+                runner.pause && runner.pause.kind === "paused"
+                  ? runner.pause.locals
+                  : (runner.outcome?.variables ?? null)
+              }
+              onSelect={(value) => {
+                setInspected(value);
+                activateView("inspector");
+              }}
+            />
+          )}
+          {shownView === "heap" && (
+            <ValuesView
+              title="Heap"
+              values={
+                runner.pause && runner.pause.kind === "paused"
+                  ? runner.pause.locals
+                  : (runner.outcome?.variables ?? null)
+              }
+              detail
+              onSelect={(value) => {
+                setInspected(value);
+                activateView("inspector");
+              }}
+            />
+          )}
+          {shownView === "birdseye" && (
+            <BirdseyeView
+              lines={runner.outcome?.trace ?? null}
+              source={ranCode}
+              skipped={runner.outcome?.traceSkipped ?? false}
+              onJump={runJump}
+            />
+          )}
+          {shownView === "inspector" && (
+            <InspectorView value={inspected} onClear={() => setInspected(null)} />
+          )}
+          {shownView === "args" && (
+            <ArgsView
+              value={argsLine}
+              onChange={(line) => {
+                setArgsLine(line);
+                saveArgs(line);
+              }}
+              onRun={() => void run("plain")}
+            />
+          )}
+          {shownView === "plotter" && <PlotView history={history} />}
+        </ViewsDock>
+      </div>
+    </ResizablePanel>
+  );
+
   return (
     <div className="flex h-screen flex-col overflow-hidden text-foreground">
       <MenuBar
@@ -401,6 +553,8 @@ export default function App() {
           assistant: openViews.includes("assistant"),
         }}
         onPanelsChange={({ output }) => setOutputOpen(output)}
+        swapped={swapped}
+        onSwapPanels={() => setSwapped((value) => !value)}
         openViews={openViews}
         onToggleView={toggleView}
         onOpenHelp={() => setHelpOpen(true)}
@@ -438,9 +592,7 @@ export default function App() {
         onOpenSystemShell={() => void backend.openSystemTerminal().catch(() => undefined)}
         onRevealAppFolder={() => void backend.revealAppFolder().catch(() => undefined)}
         onPreferences={openPreferences}
-        onVersionHistory={() =>
-          void backend.openExternal(`${APP.repository}/releases`).catch(() => undefined)
-        }
+        onVersionHistory={() => setVersionsOpen(true)}
         onReportProblems={() => setBugOpen(true)}
         onCheckUpdates={() => void checkForUpdates()}
         onAbout={() => setAboutOpen(true)}
@@ -485,7 +637,7 @@ export default function App() {
                   className="min-h-0 flex-1"
                 >
                   {file.empty ? (
-                    <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
+                    <div className="flex h-full flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
                       <p className="text-sm">No files are open</p>
                       <div className="flex gap-2">
                         <Button size="sm" onClick={file.newFile}>
@@ -522,133 +674,18 @@ export default function App() {
                 </div>
               </div>
             </ResizablePanel>
-            {shownOutput && (
+            {bottomShown && (
               <>
                 <ResizableHandle />
-                <ResizablePanel id="output" defaultSize="28%" minSize="90px">
-                  <div
-                    className="motion-panel h-full"
-                    data-panel-edge="bottom"
-                    data-state={outputOpen ? "open" : "closed"}
-                    inert={!outputOpen}
-                  >
-                    <RunnerPanels
-                      runner={runner}
-                      shell={shell}
-                      tab={bottomTab}
-                      onTabChange={setBottomTab}
-                      onRestartShell={startShell}
-                      inputRef={inputRef}
-                      shellInputRef={shellInputRef}
-                      fontSize={settings.fontSize}
-                    />
-                  </div>
-                </ResizablePanel>
+                {swapped ? viewsPanel : outputPanel}
               </>
             )}
           </ResizablePanelGroup>
         </ResizablePanel>
-        {shownView !== null && (
+        {sideShown && (
           <>
             <ResizableHandle />
-            <ResizablePanel id="views" defaultSize="24%" minSize="200px">
-              <div
-                className="motion-panel h-full"
-                data-state={activeView === null ? "closed" : "open"}
-                inert={activeView === null}
-              >
-                <ViewsDock open={openViews} active={shownView} onActivate={activateView}>
-                  {shownView === "assistant" && (
-                    <AssistantPanel
-                      state={runner.state}
-                      report={report}
-                      explanation={explanation}
-                      code={ranCode}
-                      pythonProblem={pythonProblem}
-                      localModel={settings.localModel}
-                      onLocalModelChange={(localModel) => updateSettings({ localModel })}
-                    />
-                  )}
-                  {shownView === "files" && (
-                    <FilesView
-                      key={file.doc.path ?? "untitled"}
-                      startDir={parentOf(file.doc.path)}
-                      onOpen={(path) => void file.openPath(path)}
-                    />
-                  )}
-                  {shownView === "outline" && <OutlineView text={file.doc.text} onJump={jump} />}
-                  {shownView === "tree" && <TreeView text={file.doc.text} onJump={jump} />}
-                  {shownView === "todo" && <TodoView text={file.doc.text} onJump={jump} />}
-                  {shownView === "notes" && (
-                    <NoteView programPath={file.doc.path} drafts={notes} setDrafts={setNotes} />
-                  )}
-                  {shownView === "exception" && (
-                    <ExceptionView report={report} onJump={reportJump} />
-                  )}
-                  {shownView === "stack" && (
-                    <StackView
-                      frames={
-                        runner.pause && runner.pause.kind === "paused"
-                          ? runner.pause.frames
-                          : (report?.frames ?? null)
-                      }
-                      onJump={runner.pause ? runJump : reportJump}
-                    />
-                  )}
-                  {shownView === "variables" && (
-                    <ValuesView
-                      title="Variables"
-                      values={
-                        runner.pause && runner.pause.kind === "paused"
-                          ? runner.pause.locals
-                          : (runner.outcome?.variables ?? null)
-                      }
-                      onSelect={(value) => {
-                        setInspected(value);
-                        activateView("inspector");
-                      }}
-                    />
-                  )}
-                  {shownView === "heap" && (
-                    <ValuesView
-                      title="Heap"
-                      values={
-                        runner.pause && runner.pause.kind === "paused"
-                          ? runner.pause.locals
-                          : (runner.outcome?.variables ?? null)
-                      }
-                      detail
-                      onSelect={(value) => {
-                        setInspected(value);
-                        activateView("inspector");
-                      }}
-                    />
-                  )}
-                  {shownView === "birdseye" && (
-                    <BirdseyeView
-                      lines={runner.outcome?.trace ?? null}
-                      source={ranCode}
-                      skipped={runner.outcome?.traceSkipped ?? false}
-                      onJump={runJump}
-                    />
-                  )}
-                  {shownView === "inspector" && (
-                    <InspectorView value={inspected} onClear={() => setInspected(null)} />
-                  )}
-                  {shownView === "args" && (
-                    <ArgsView
-                      value={argsLine}
-                      onChange={(line) => {
-                        setArgsLine(line);
-                        saveArgs(line);
-                      }}
-                      onRun={() => void run("plain")}
-                    />
-                  )}
-                  {shownView === "plotter" && <PlotView history={history} />}
-                </ViewsDock>
-              </div>
-            </ResizablePanel>
+            {swapped ? outputPanel : viewsPanel}
           </>
         )}
       </ResizablePanelGroup>
@@ -664,6 +701,7 @@ export default function App() {
       />
       <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
       <BugReportDialog open={bugOpen} onOpenChange={setBugOpen} />
+      <VersionHistoryDialog open={versionsOpen} onOpenChange={setVersionsOpen} />
       <GoToLineDialog open={gotoOpen} onOpenChange={setGotoOpen} viewRef={viewRef} />
       <InterpreterDialog
         open={interpreterOpen}
