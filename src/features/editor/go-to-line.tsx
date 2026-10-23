@@ -40,7 +40,7 @@ export function GoToLineDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent presentation="sheet" showCloseButton={false} className="sm:max-w-xs">
+      <DialogContent showCloseButton={false} className="sm:max-w-xs">
         <DialogHeader className="pr-0">
           <DialogTitle>Go to line</DialogTitle>
           <DialogDescription>Which line should the caret jump to?</DialogDescription>

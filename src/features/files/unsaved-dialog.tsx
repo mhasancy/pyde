@@ -12,7 +12,7 @@ import {
 import type { UnsavedAnswer } from "./use-close-guard";
 
 /**
- * The same save sheet protects tab and window closes. Escape counts as Cancel.
+ * The same save dialog protects tab and window closes. Escape counts as Cancel.
  */
 export function UnsavedDialog({
   names,
@@ -30,14 +30,13 @@ export function UnsavedDialog({
     <Dialog open={names !== null} onOpenChange={(open) => !open && onAnswer("cancel")}>
       <DialogContent
         showCloseButton={false}
-        presentation="sheet"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           onClosed();
         }}
       >
         <Logo aria-hidden className="mx-auto size-12" />
-        <DialogHeader className="items-center pr-0 text-center">
+        <DialogHeader className="items-center border-b-0 pb-0 pr-0 text-center">
           <DialogTitle>Save your changes?</DialogTitle>
           <DialogDescription>
             {shownNames?.length === 1
