@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2] - 2026-10-23
+
+### Changed
+
+- Variable names use a medium weight instead of semibold.
+- The "Save your changes?" sheet no longer shows an empty strip between two divider lines.
+
 ## [0.3.1] - 2026-10-23
 
 ### Changed

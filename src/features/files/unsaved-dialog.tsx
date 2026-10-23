@@ -37,7 +37,7 @@ export function UnsavedDialog({
         }}
       >
         <Logo aria-hidden className="mx-auto size-12" />
-        <DialogHeader className="items-center pr-0 text-center">
+        <DialogHeader className="items-center border-b-0 pb-0 pr-0 text-center">
           <DialogTitle>Save your changes?</DialogTitle>
           <DialogDescription>
             {shownNames?.length === 1
@@ -45,7 +45,7 @@ export function UnsavedDialog({
               : `${shownNames?.length ?? 0} files have changes you haven't saved yet.`}
           </DialogDescription>
         </DialogHeader>
-        <DialogFooter>
+        <DialogFooter className="border-t-0 pt-1">
           <Button variant="ghost" className="mr-auto" onClick={() => onAnswer("discard")}>
             Don't save
           </Button>
