@@ -4,7 +4,7 @@ import { highlightingFor, syntaxTree } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { highlightTree, tags as t, type Tag } from "@lezer/highlight";
 import { FLAVORS, colorHex, contrastRatio } from "@/features/theme/themes";
-import { catppuccinEditorTheme, editorInk } from "./catppuccin-editor-theme";
+import { catppuccinEditorTheme, editorInk, softInk } from "./catppuccin-editor-theme";
 import { editorPython } from "./python-language";
 
 describe("Catppuccin editor guide", () => {
@@ -39,9 +39,13 @@ describe("Catppuccin editor guide", () => {
       for (const [tag, color] of cases) {
         const name = highlightingFor(state, [tag]);
         const rule = css.split("\n").find((line) => line.startsWith(`.${name} `));
-        const ink = editorInk(flavor, colorHex(flavor, color));
+        const base = colorHex(flavor, "base");
+        const readable = editorInk(flavor, colorHex(flavor, color));
+        // Comments are deliberately a little fainter than other code.
+        const faded = tag === t.comment;
+        const ink = faded ? softInk(readable, base) : readable;
         expect(rule).toContain(`color: ${ink}`);
-        expect(contrastRatio(ink, colorHex(flavor, "base"))).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(ink, base)).toBeGreaterThanOrEqual(faded ? 2.4 : 4.5);
       }
     });
 

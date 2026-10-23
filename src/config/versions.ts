@@ -6,6 +6,19 @@ export const VERSIONS: readonly {
   sections: readonly { title: string; items: readonly string[] }[];
 }[] = [
   {
+    version: "0.3.1",
+    date: "2026-10-23",
+    sections: [
+      {
+        title: "Improved",
+        items: [
+          "Variable names are semibold, and comments are lighter so the code stands out.",
+          "In strings, only the quote marks are bold, not the text inside.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.3.0",
     date: "2026-10-23",
     sections: [
