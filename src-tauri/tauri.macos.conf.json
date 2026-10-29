@@ -23,5 +23,6 @@
         "backgroundColor": "#00000000"
       }
     ]
-  }
+  },
+  "bundle": { "macOS": { "signingIdentity": "-" } }
 }
