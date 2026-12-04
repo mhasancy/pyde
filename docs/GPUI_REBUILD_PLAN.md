@@ -1,0 +1,200 @@
+# PyDE on GPUI: rebuild plan
+
+Status: approved 2026-12-04. Phase 0 is done. Phase 1 is next.
+
+## Goal
+
+Rebuild PyDE fully in Rust, with a GPUI interface that feels native on each
+system, and match the features of `main` on GitHub (the Tauri and React app).
+
+- macOS looks and behaves like a Mac app. Windows looks and behaves like a
+  Windows app. Neither borrows the other's controls.
+- There are two themes: one Light and one Dark. A "Same as my computer"
+  setting picks between those two.
+- The app looks professional and stays easy for a learner.
+
+## What we keep, what we replace
+
+| Part | Decision | Why |
+| --- | --- | --- |
+| `crates/pyde-core` | **Keep** | It has no interface code. It has the runner, debugger protocol, Python discovery, error explainer, analysis, session, settings and process control, with tests. |
+| `crates/pyde-core/python/pyde_agent.py` | **Keep** | It is the only Python, and it already reports the facts the explainer needs. |
+| `crates/pyde-core/src/theme.rs` | **Cut down** | Remove the Catppuccin flavours and accents. Keep one Light and one Dark palette, plus the contrast checks. |
+| `crates/pyde-core/src/syntax.rs` | **Decide in phase 1** | GPUI Kit has its own tree-sitter highlighter. Keep ours only if the editor needs it for the live check or the outline. |
+| `crates/pyde-app` (egui) | **Replace** | It is written in egui. We write a new `pyde-app` in GPUI. |
+| `main` on GitHub (Tauri) | **Reference only** | It is the feature list and the behaviour to match. No code is copied from TypeScript. |
+
+## The stack
+
+- **GPUI Kit 0.12** (`gpui-kit` crate). It pins a matching GPUI build
+  (`gpui-pre 0.3.15`) and gives us the components below. Pin the exact version:
+  it is not at 1.0, and its API still changes between releases.
+  - `TitleBar`, `WindowBorder`, `AppMenuBar`, native menus
+  - Code editor: tree-sitter highlighting, diagnostics, completion, 200K lines
+  - `Dock` with resizable, draggable, saved panel layouts
+  - `Tab`, `Table`, `Tree`, `VirtualList`, `Plot`, `Setting`, `Notification`,
+    `StatusBar`, `Dialog`, `Kbd`, `Tooltip`
+  - AccessKit accessibility, and UI tests in headless windows
+- Native file pickers and alerts come from GPUI itself (`prompt_for_paths`,
+  `prompt_for_new_path`, `window.prompt`), so they are the system's own.
+- Rust 1.99 and edition 2024, as now.
+
+## Native on each system
+
+| | macOS | Windows 11 | Linux (best effort) |
+| --- | --- | --- | --- |
+| Window buttons | Real traffic lights on the left, in a transparent title bar | Minimise, Maximise, Close on the right, with Snap Layouts on hover over Maximise | Close buttons on the right, drawn by the app |
+| Menus | The global menu bar at the top of the screen. The app menu holds About, Settings (⌘,), Hide and Quit. | The menu sits in the title bar: File, Edit, View, Run, Tools, Help. Settings is under Tools > Options. | Same as Windows |
+| Shortcuts | ⌘ and ⌥, Mac names in menus (⌘S, ⇧⌘S) | Ctrl and Alt, Windows names in menus (Ctrl+S) | Same as Windows |
+| Window background | System window colour, optional sidebar vibrancy | Mica backdrop where Windows offers it | Plain |
+| Font | The system font (SF Pro) for the interface | The system font (Segoe UI Variable) | The system font |
+| Dialogs | Sheets attached to the window, buttons in Mac order (Cancel, then OK on the right) | Centred dialogs, buttons in Windows order (OK, then Cancel) | Windows order |
+| Settings | A separate Settings window, changes apply at once | An Options dialog with OK and Cancel | Same as Windows |
+
+All of this goes in one module, `pyde-app/src/platform/`, so the rest of the
+app never asks "which system is this?" itself.
+
+## Themes
+
+- **Light** and **Dark**, one each, plus **Same as my computer**, which follows
+  the system setting and switches live.
+- One accent colour, PyDE teal. It is checked for contrast in both themes.
+- Every colour comes from one set of named tokens: background, surface,
+  border, text, muted text, accent, error, warning, success. The editor's
+  syntax colours are part of the same set, so the code and the window always
+  match.
+- Contrast: at least 4.5:1 for text and 3:1 for borders and focus rings. The
+  test that checks this exists already in `theme.rs`.
+
+## Features to match (from `main`)
+
+- **Editor:** tabs, Python highlighting, live check (underline mistakes before
+  running), find and replace (with regular expressions and whole word), go to
+  line, comment toggle, indent, completion, unsaved-changes guard, reopen last
+  session.
+- **Run:** Run (F5), Output panel with typed input, end-of-file (Ctrl+D) and
+  answer history, Shell tab (`>>>`), Run in terminal, program arguments.
+- **Debugger:** Debug (Ctrl+F5 / Shift+F5), step over, into, out (F6, F7, F8),
+  run to line, continue, stop, the current line highlighted in the editor.
+- **Assistant:** the plain-English error explanation, with the values involved,
+  and the optional local tutor (Ollama).
+- **Views dock:** Assistant, Files, Outline, Program tree, TODO, Notes,
+  Exception, Stack, Variables, Heap, Object inspector, Program arguments,
+  Plotter.
+- **Menus:** File, Edit, View, Run, Tools, Help. Tools has Manage packages
+  (pip), Configure interpreter and Run in terminal. Help has help, version
+  history, bug report (pre-filled GitHub issue), About and the update check.
+- **Files:** open, save, save as, save all, recent files, print, open a file
+  named on the command line, `.py` file association.
+
+Phase 1 writes the exact list into `docs/PARITY.md`, one line per feature,
+each marked "in core", "core needs work" or "missing".
+
+## Phases
+
+Each phase ends with `cargo fmt`, `cargo clippy` and `cargo test --workspace`
+passing, a `code-review` pass, and a commit on the `gpui-rebuild` branch.
+
+### Phase 0: put the code under git
+
+- Clone `mhasancy/pyde`, check out `rust-rewrite`, and make the
+  `gpui-rebuild` branch from it. Move this working copy's files over it, so
+  `V:\projects\pyde-rust` becomes a real git checkout.
+- Done when: `git status` is clean and the core tests pass.
+
+### Phase 1: audit and spike
+
+- Write `docs/PARITY.md` from `main`.
+- Build a throwaway window with GPUI Kit on Windows: our title bar, menu, Mica,
+  Snap Layouts, light and dark switching, one editor with Python highlighting.
+- Check the editor can do what we need: gutter markers for the live check and
+  the debugger line, a highlighted current line, read-only ranges, find and
+  replace, completion hooks. List each gap with a workaround.
+- Decide what happens to `syntax.rs`.
+- Done when: the spike runs, and `PARITY.md` and the editor gap list are written.
+
+### Phase 2: core clean-up
+
+- Cut `theme.rs` down to Light and Dark, with the token names above.
+- Read old settings files and move users to the new theme setting.
+- Add what the audit found missing in the core.
+- Done when: the core has tests for each change and no knowledge of egui.
+
+### Phase 3: app shell
+
+- Replace `pyde-app` with the GPUI app: window, the `platform` module, title bar,
+  menus, shortcuts, status bar, theme switching, Settings or Options.
+- Done when: the empty app opens on Windows with a native look, every menu item
+  is present (disabled if not built yet), and keyboard focus is always visible.
+
+### Phase 4: editor and files
+
+- Editor tabs, live check, find and replace, go to line, edit commands,
+  completion, session restore, unsaved-changes guard, recent files, print.
+- Done when: a learner can open, edit, check and save files, and close the app
+  without losing work.
+
+### Phase 5: run, debug, assistant
+
+- Output panel with input, Shell, Run in terminal, program arguments, the debug
+  bar, the current-line marker, and the Assistant panel with the explainer and
+  the local tutor.
+- Done when: every example in `examples/` runs, debugs and explains the same
+  way as on `main`.
+
+### Phase 6: views and tools
+
+- The views dock and its 13 views. Manage packages, Configure interpreter,
+  help, version history, bug report, About, update check.
+- Done when: every line of `PARITY.md` is marked done.
+
+### Phase 7: design and UX pass
+
+- Run the `impeccable` skill as a design critique of screenshots, against this
+  plan's platform table. GPUI Kit is not its home ground, so we use it for
+  judgement, not for code.
+- Spacing, type scale, empty states, motion that respects "reduce motion",
+  screen reader names, keyboard order.
+- Done when: the critique's material findings are fixed, in both themes.
+
+### Phase 8: packaging and release
+
+- Windows installer with the `.py` file association and the app icon.
+- macOS `.app` and `.dmg`, built in GitHub Actions on a Mac runner.
+- A CI matrix: Windows, macOS, Linux build and test.
+- Done when: CI is green on all three and the Windows installer works here.
+
+## Which model and effort to use
+
+Switch with `/model` in the message box and the effort control in the app.
+
+| Phase | Model | Effort | Why |
+| --- | --- | --- | --- |
+| 0. Git setup | Sonnet 5.5 | low | Mechanical |
+| 1. Audit and spike | Opus 5.5 | xhigh | Decisions here shape everything after |
+| 2. Core clean-up | Sonnet 5.5 | high | Well-defined changes with tests |
+| 3. App shell | Opus 5.5 | high | Platform details, new framework |
+| 4. Editor and files | Opus 5.5 | xhigh | The hardest and most-used part |
+| 5. Run, debug, assistant | Opus 5.5 | high | Concurrency and process control |
+| 6. Views and tools | Sonnet 5.5 | high | Many similar screens on a settled pattern |
+| 7. Design and UX pass | Opus 5.5 | high | Judgement and taste |
+| 8. Packaging and CI | Sonnet 5.5 | medium | Configuration |
+| Reviews after each phase | Sonnet 5.5 | medium | `code-review` skill; use Opus 5.5 high for phases 4 and 5 |
+
+## Risks
+
+- **macOS cannot be checked from this Windows PC.** CI can prove it builds, but
+  only a Mac shows whether it looks right. Plan for a Mac check before release.
+- **GPUI Kit changes often.** Pin the version, and upgrade on purpose, one
+  release at a time.
+- **Editor gaps.** If the editor lacks gutter markers or read-only ranges, we
+  add them through `gpui-base`, which is costlier. Phase 1 finds this out early.
+- **Learner code is not sandboxed.** This is unchanged from today, and is out of
+  scope for this plan.
+
+## Decisions (confirmed 2026-12-04)
+
+1. Keep "Same as my computer" as a third choice, next to Light and Dark.
+2. One fixed accent colour, PyDE teal. There is no accent picker.
+3. Linux stays "best effort": built and tested in CI, not polished.
+4. The old egui app is deleted in phase 3, not kept alongside.
