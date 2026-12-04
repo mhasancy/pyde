@@ -133,7 +133,8 @@ These are on `main`, but the rebuild leaves them out on purpose:
 ## Open questions
 
 - **Resizing panels.** `main` lets the learner drag the edges of Output and
-  the views. The rebuild's panels have fixed sizes. To decide in phase 7.
+  the views. The rebuild's panels have fixed sizes. Still open after phase 7:
+  the design critique did not flag it, so it waits for a decision.
 
 - **Check for Updates.** `main` installs signed updates through Tauri. The
   rebuild needs its own way, decided with the installers in phase 8.

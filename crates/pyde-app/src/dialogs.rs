@@ -75,7 +75,9 @@ pub fn settings(window: &mut Window, cx: &mut App) {
                 dialog
                     .title(platform::settings_title())
                     .w(px(560.))
-                    .child(form.clone())
+                    // Room under the title, so it does not crowd the first
+                    // group's name.
+                    .child(div().pt(u(10.)).child(form.clone()))
                     .footer(button_row(
                         Button::new("settings-ok")
                             .label("OK")

@@ -38,7 +38,7 @@ use crate::actions::*;
 use crate::appearance::{self, Prefs};
 use crate::assistant::Advice;
 use crate::components::{BODY, LABEL, SMALL, icon_button, run_button, segmented, u};
-use crate::console::Console;
+use crate::console::{Console, LogFont};
 use crate::document::{self, Document, Structure};
 use crate::panels::{self, Panels};
 use crate::recents::Recents;
@@ -731,6 +731,7 @@ impl Workspace {
             .ghost()
             .xsmall()
             .icon(Icon::new(IconName::X).size(u(12.)))
+            .accessibility_label(SharedString::from(format!("Close {}", doc.name)))
             .tooltip("Close File")
             .on_click(cx.listener(move |this, _, window, cx| {
                 cx.stop_propagation();
@@ -838,6 +839,12 @@ impl Workspace {
         self.run.program.as_ref().map(|program| &program.status)
     }
 
+    /// Whether the running program seems to wait for the learner's answer:
+    /// it has printed a question and not ended the line.
+    pub fn waiting_for_answer(&self) -> bool {
+        matches!(self.program_status(), Some(Status::Running)) && self.output.asks()
+    }
+
     /// What the Assistant shows.
     pub fn advice(&self) -> &Advice {
         &self.advice
@@ -856,7 +863,13 @@ impl Workspace {
     fn console_input(&self, shell: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let console = if shell { &self.shell } else { &self.output };
         let entity = cx.entity().downgrade();
-        let prompt = if shell { "›" } else { "⏎" };
+        let prompt = if shell {
+            IconName::ChevronRight
+        } else {
+            IconName::CornerDownLeft
+        };
+        // A program waiting for an answer draws the eye to where it goes.
+        let asks = !shell && self.waiting_for_answer();
         let theme = cx.theme();
         let row = h_flex()
             .id(if shell { "shell-input" } else { "output-input" })
@@ -869,12 +882,16 @@ impl Workspace {
             .border_t_1()
             .border_color(theme.border)
             .bg(theme.background)
-            .child(
-                div()
-                    .text_color(theme.muted_foreground)
-                    .text_size(u(LABEL))
-                    .child(prompt),
-            )
+            .when(asks, |this| {
+                this.border_1()
+                    .border_color(theme.primary)
+                    .bg(theme.primary.opacity(0.06))
+            })
+            .child(Icon::new(prompt).size(u(13.)).text_color(if asks {
+                theme.primary
+            } else {
+                theme.muted_foreground
+            }))
             .child(
                 div().flex_1().child(
                     gpui_kit::component::input::Input::new(&console.input)
@@ -918,15 +935,8 @@ impl Workspace {
             &["Output", "Shell"],
             usize::from(self.shell_selected),
             move |index, window, cx| {
-                this.update(cx, |this, cx| {
-                    if index == 1 {
-                        this.show_shell(false, window, cx);
-                    } else {
-                        this.shell_selected = false;
-                        cx.notify();
-                    }
-                })
-                .ok();
+                this.update(cx, |this, cx| this.choose_console(index == 1, window, cx))
+                    .ok();
             },
             cx,
         );
@@ -945,13 +955,18 @@ impl Workspace {
         let input = show_input.then(|| self.console_input(shell, cx));
         let console = if shell { &self.shell } else { &self.output };
         let empty = console.log.borrow().is_empty();
-        let log = console.log_view();
+        // Points, as the editor's text size is, not interface units.
+        let font_size = appearance::settings(cx).font_size as f32 - 1.;
+        let log = console.log_view(LogFont {
+            family: cx.theme().mono_font_family.clone(),
+            size: px(font_size),
+            line_height: px((font_size * 1.55).round()),
+        });
         let hint = if shell {
             "Type a line of Python below and press Enter to try it at once."
         } else {
             "Press Run or F5. What your program prints appears here."
         };
-        let font_size = appearance::settings(cx).font_size as f32 - 1.;
         let theme = cx.theme();
         let header = h_flex()
             .h(u(32.))
@@ -985,14 +1000,7 @@ impl Workspace {
                 .child(hint)
                 .into_any_element()
         } else {
-            log.size_full()
-                .px(u(12.))
-                .py(u(8.))
-                .font_family(theme.mono_font_family.clone())
-                // Points, as the editor's text size is, not interface units.
-                .text_size(px(font_size))
-                .line_height(px((font_size * 1.55).round()))
-                .into_any_element()
+            log.size_full().px(u(12.)).py(u(8.)).into_any_element()
         };
         v_flex()
             .flex_shrink_0()
@@ -1193,6 +1201,9 @@ impl Workspace {
         };
         let (dot, state) = match self.run.program.as_ref().map(|program| &program.status) {
             None => (ready_dot, "Ready".to_string()),
+            Some(Status::Running) if self.waiting_for_answer() => {
+                (theme.warning, "Waiting for your answer".to_string())
+            }
             Some(Status::Running) => (theme.primary, "Running".to_string()),
             Some(Status::Paused { line, .. }) => (theme.warning, format!("Waiting at line {line}")),
             Some(Status::Finished) => (theme.success, "Finished".to_string()),
@@ -1210,6 +1221,7 @@ impl Workspace {
                     .ghost()
                     .xsmall()
                     .icon(Icon::new(icon).size(u(12.)))
+                    .accessibility_label(tip)
                     .tooltip(tip)
                     .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx))
             };
@@ -1255,7 +1267,7 @@ impl Workspace {
                                 "Decrease Text Size",
                                 Box::new(DecreaseTextSize),
                             ))
-                            .child(format!("{}px", settings.font_size))
+                            .child(format!("{} px", settings.font_size))
                             .child(step(
                                 "text-bigger",
                                 IconName::Plus,

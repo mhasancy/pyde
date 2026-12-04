@@ -79,6 +79,57 @@ pub fn ui_font() -> &'static str {
     }
 }
 
+/// Whether the learner asked their system for less motion. Moving parts,
+/// such as a spinning "running" icon, then stand still.
+pub fn reduce_motion() -> bool {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW,
+        };
+        let mut animate: i32 = 1;
+        // SAFETY: the call writes one BOOL into `animate`, which outlives it.
+        let ok = unsafe {
+            SystemParametersInfoW(
+                SPI_GETCLIENTAREAANIMATION,
+                0,
+                (&mut animate as *mut i32).cast(),
+                0,
+            )
+        };
+        ok != 0 && animate == 0
+    }
+    #[cfg(target_os = "macos")]
+    {
+        read_setting(
+            "defaults",
+            &["read", "com.apple.universalaccess", "reduceMotion"],
+        )
+        .is_some_and(|value| value == "1")
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        read_setting(
+            "gsettings",
+            &["get", "org.gnome.desktop.interface", "enable-animations"],
+        )
+        .is_some_and(|value| value == "false")
+    }
+}
+
+/// One system setting, read through the system's own command line tool.
+#[cfg(unix)]
+fn read_setting(program: &str, args: &[&str]) -> Option<String> {
+    let output = std::process::Command::new(program)
+        .args(args)
+        .output()
+        .ok()?;
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
 /// The code font. It is bundled with the app, so it is the same everywhere.
 pub fn mono_font() -> &'static str {
     "JetBrains Mono"

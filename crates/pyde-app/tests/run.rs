@@ -145,7 +145,8 @@ fn an_error_is_explained_and_its_line_marked() {
         assert!(!marker.paused);
     });
     let output = workspace.read_with(&cx, |this, _| this.output_text());
-    assert!(output.contains("Exited with code"), "{output}");
+    assert!(output.contains("Stopped with an error after"), "{output}");
+    assert!(!output.contains("exit code"), "{output}");
 }
 
 #[test]
@@ -163,8 +164,11 @@ fn a_program_that_asks_gets_the_typed_answer() {
     wait_for(&workspace, &mut cx, "the question", |this| {
         this.output_text().contains("Your name?")
     });
+    // The window shows that the program waits for the learner.
+    assert!(workspace.read_with(&cx, |this, _| this.waiting_for_answer()));
     answer(&workspace, &mut cx, false, "Ada");
     wait_for(&workspace, &mut cx, "the program to end", finished);
+    assert!(!workspace.read_with(&cx, |this, _| this.waiting_for_answer()));
 
     let output = workspace.read_with(&cx, |this, _| this.output_text());
     assert!(output.contains("Your name? Ada"), "{output}");
@@ -222,6 +226,47 @@ fn the_shell_answers_a_line_of_python() {
     wait_for(&workspace, &mut cx, "the shell to stop", |this| {
         this.shell_text().contains("The shell has stopped")
     });
+}
+
+#[test]
+fn choosing_the_shell_or_output_moves_the_keys_there() {
+    if !has_python() {
+        return;
+    }
+    let (workspace, mut cx) = open();
+    let focused = |cx: &mut VisualTestContext, shell: bool| {
+        let (input, editor) = workspace.read_with(cx, |this, _| {
+            (this.input_for(shell).clone(), this.editor().clone())
+        });
+        cx.update(|window, cx| {
+            (
+                input.read(cx).focus_handle(cx).is_focused(window),
+                editor.read(cx).focus_handle(cx).is_focused(window),
+            )
+        })
+    };
+    workspace.update_in(&mut cx, |this, window, cx| {
+        this.choose_console(true, window, cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        focused(&mut cx, true),
+        (true, false),
+        "typing goes to the shell"
+    );
+    // With no program running, Output has no box to type in, so the keys
+    // go back to the code.
+    workspace.update_in(&mut cx, |this, window, cx| {
+        this.choose_console(false, window, cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        focused(&mut cx, false),
+        (false, true),
+        "typing goes to the code"
+    );
+    cx.dispatch_action(StopShell);
+    cx.run_until_parked();
 }
 
 #[test]

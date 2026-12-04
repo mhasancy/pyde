@@ -273,6 +273,7 @@ impl Workspace {
                 .xsmall()
                 .icon(Icon::new(icon).size(u(14.)))
                 .selected(on)
+                .accessibility_label(tip)
                 .tooltip(tip)
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.toggle_option(change, window, cx)),

@@ -125,6 +125,19 @@ impl OutputLog {
             .join("\n")
     }
 
+    /// Whether the program's last words are a line it has not ended, as
+    /// `input("Your name? ")` leaves its question: the sign that it waits
+    /// for an answer.
+    pub fn ends_with_question(&self) -> bool {
+        !self.ended
+            && !self.pending_return
+            && self.lines.back().is_some_and(|line| {
+                line.spans
+                    .last()
+                    .is_some_and(|span| span.kind == Kind::Out && !span.text.trim().is_empty())
+            })
+    }
+
     /// Empties the log.
     pub fn clear(&mut self) {
         let had = self.lines.len();
@@ -313,6 +326,21 @@ mod tests {
         log.push(Kind::Out, "lo\nWor");
         log.push(Kind::Out, "ld\n");
         assert_eq!(texts(&log), ["Hello", "World"]);
+    }
+
+    #[test]
+    fn an_unended_line_reads_as_a_question() {
+        let mut log = OutputLog::default();
+        assert!(!log.ends_with_question());
+        log.push(Kind::Out, "Working...\n");
+        assert!(!log.ends_with_question());
+        log.push(Kind::Out, "Your name? ");
+        assert!(log.ends_with_question());
+        log.push(Kind::Answer, "Ada\n");
+        assert!(!log.ends_with_question());
+        // An error the program prints is not a question.
+        log.push(Kind::Err, "Traceback");
+        assert!(!log.ends_with_question());
     }
 
     #[test]

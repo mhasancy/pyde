@@ -63,6 +63,9 @@ pub fn icon_button(id: impl Into<ElementId>, icon: IconName, tooltip: &'static s
         .rounded(ButtonRounded::Size(px(7.)))
         .size(u(28.))
         .icon(Icon::new(icon).size(u(15.)))
+        // With no words on it, the button is named by its tooltip, so a
+        // screen reader says what it does, not only "button".
+        .accessibility_label(tooltip)
         .tooltip(tooltip)
 }
 

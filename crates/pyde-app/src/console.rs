@@ -17,9 +17,22 @@ use crate::output::{History, Kind, Line, OutputLog};
 /// scrolling stays smooth.
 const OVERDRAW: f32 = 200.;
 
+/// The code font the lines are drawn in. Each line sets it itself: a list
+/// lays its lines out apart from the panel, so they do not inherit the
+/// panel's text style, and a traceback's `^^^` must sit under the right
+/// characters.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LogFont {
+    pub family: SharedString,
+    pub size: Pixels,
+    pub line_height: Pixels,
+}
+
 pub struct Console {
     pub log: Rc<RefCell<OutputLog>>,
     list: ListState,
+    /// The font the lines were last measured in.
+    measured: RefCell<Option<LogFont>>,
     /// How many lines the list knows about.
     shown: usize,
     pub input: Entity<InputState>,
@@ -33,6 +46,7 @@ impl Console {
         Self {
             log: Rc::default(),
             list,
+            measured: RefCell::new(None),
             shown: 0,
             input: cx.new(|cx| InputState::new(window, cx).placeholder(placeholder)),
             history: History::default(),
@@ -102,15 +116,29 @@ impl Console {
         answer
     }
 
+    /// Whether the program seems to wait for an answer.
+    pub fn asks(&self) -> bool {
+        self.log.borrow().ends_with_question()
+    }
+
     /// The lines, drawn in the code font in their colours.
-    pub fn log_view(&self) -> List {
+    pub fn log_view(&self, font: LogFont) -> List {
+        if needs_remeasure(&mut self.measured.borrow_mut(), &font) {
+            self.list.remeasure();
+        }
         let log = self.log.clone();
         list(self.list.clone(), move |index, _, cx| {
             let log = log.borrow();
-            match log.line(index) {
+            let line = match log.line(index) {
                 Some(line) => line_element(line, cx),
                 None => div().into_any_element(),
-            }
+            };
+            div()
+                .font_family(font.family.clone())
+                .text_size(font.size)
+                .line_height(font.line_height)
+                .child(line)
+                .into_any_element()
         })
     }
 
@@ -179,4 +207,39 @@ fn line_element(line: &Line, cx: &App) -> AnyElement {
         .w_full()
         .child(StyledText::new(text).with_highlights(highlights))
         .into_any_element()
+}
+
+/// Remembers `font` and says whether the lines already laid out must be
+/// measured again: a new text size changes every line's height. The first
+/// font needs nothing, as no line has been measured yet.
+fn needs_remeasure(measured: &mut Option<LogFont>, font: &LogFont) -> bool {
+    if measured.as_ref() == Some(font) {
+        return false;
+    }
+    let before = measured.replace(font.clone());
+    before.is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    // `gpui_kit::*` brings GPUI's own `test` macro; these are plain tests.
+    use core::prelude::v1::test;
+
+    fn font(size: f32) -> LogFont {
+        LogFont {
+            family: "JetBrains Mono".into(),
+            size: px(size),
+            line_height: px((size * 1.55).round()),
+        }
+    }
+
+    #[test]
+    fn a_new_text_size_measures_the_lines_again() {
+        let mut measured = None;
+        assert!(!needs_remeasure(&mut measured, &font(15.)), "first font");
+        assert!(!needs_remeasure(&mut measured, &font(15.)), "same font");
+        assert!(needs_remeasure(&mut measured, &font(18.)), "bigger text");
+        assert_eq!(measured, Some(font(18.)));
+    }
 }

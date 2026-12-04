@@ -257,6 +257,7 @@ impl Render for SettingsForm {
                 Button::new("setting-text-smaller")
                     .small()
                     .icon(Icon::new(IconName::Minus))
+                    .accessibility_label("Smaller text")
                     .tooltip("Smaller")
                     .disabled(draft.font_size <= FONT_SIZES.0)
                     .on_click(move |_, window, cx| smaller((), window, cx)),
@@ -272,6 +273,7 @@ impl Render for SettingsForm {
                 Button::new("setting-text-bigger")
                     .small()
                     .icon(Icon::new(IconName::Plus))
+                    .accessibility_label("Bigger text")
                     .tooltip("Bigger")
                     .disabled(draft.font_size >= FONT_SIZES.1)
                     .on_click(move |_, window, cx| bigger((), window, cx)),

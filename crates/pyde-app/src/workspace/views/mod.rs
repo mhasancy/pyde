@@ -198,7 +198,11 @@ impl Workspace {
         match view {
             ViewId::Assistant => div()
                 .p(u(14.))
-                .child(crate::assistant::content(&self.advice, cx))
+                .child(crate::assistant::content(
+                    &self.advice,
+                    self.waiting_for_answer(),
+                    cx,
+                ))
                 .into_any_element(),
             ViewId::Birdseye => self.birdseye_view(cx),
             ViewId::Files => self.files_view(cx),
