@@ -45,7 +45,7 @@ is in place from phase 3; one that is not built yet is greyed out.
 | Auto-complete | Yes (`complete`, agent `members`) | `CompletionProvider` | 4 | Yes |
 | Show Parameter Info | Yes (`complete`, agent `signature`) | `HoverProvider` | 4 | Yes |
 | Find & Replace… | Yes (`search`) | our own find bar, matches painted with `RangeDecoration` | 4 | Yes |
-| Clear Shell | n/a | | 5 | |
+| Clear Shell | n/a | | 5 | Yes |
 | Underline mistakes while typing (live check) | Yes (`analysis`, `syntax`) | `Diagnostic` on `EditorState` | 4 | Yes |
 
 ## View menu
@@ -53,10 +53,10 @@ is in place from phase 3; one that is not built yet is greyed out.
 | Feature | Core | GPUI Kit | Phase | Done |
 | --- | --- | --- | --- | --- |
 | Views dock, each view shown or hidden | n/a | `Dock` | 6 | |
-| Output and Shell panel | Yes | `Dock`, `Tab` | 5 | |
+| Output and Shell panel | Yes | `Dock`, `Tab` | 5 | Yes |
 | Output on the right, views at the bottom (swap) | n/a | `Dock` layout | 6 | |
 | Increase, Decrease Text Size | Yes (`settings::FONT_SIZES`) | `Theme::font_size` | 3 | Yes |
-| Focus Editor, Focus Shell | n/a | GPUI focus handles | 5 | |
+| Focus Editor, Focus Shell | n/a | GPUI focus handles | 5 | Yes |
 | Enter / Exit Full Screen | n/a | GPUI `toggle_fullscreen` | 3 | Yes |
 | Minimize | n/a | GPUI `minimize_window` | 3 | Yes |
 
@@ -64,7 +64,7 @@ is in place from phase 3; one that is not built yet is greyed out.
 
 | View | Core | GPUI Kit | Phase | Done |
 | --- | --- | --- | --- | --- |
-| Assistant (error explanation) | Yes (`explain`) | `text` (Markdown) | 5 | |
+| Assistant (error explanation) | Yes (`explain`) | `text` (Markdown) | 5 | Yes |
 | Files | Yes (`files::list_dir`) | `Tree` | 6 | |
 | Outline | Yes (`syntax::outline`) | `Tree` | 6 | |
 | Program tree | Yes (`syntax::parse_tree`) | `Tree` | 6 | |
@@ -82,15 +82,15 @@ is in place from phase 3; one that is not built yet is greyed out.
 
 | Feature | Core | GPUI Kit | Phase | Done |
 | --- | --- | --- | --- | --- |
-| Run Current Script (F5) | Yes (`runner`) | | 5 | |
-| Typed input, end-of-file, answer history | Yes (`send_input`, `close_input`) | `Input` | 5 | |
-| Debug Slowly, Debug Faster | Yes (`DebugMode::Nice`, `Fast`) | | 5 | |
-| Step Over, Into, Out, Run to Line, Continue | Yes (`send_debug_command`) | | 5 | |
-| Debugger line shown in the editor | n/a | `LineDecorationProvider` (checked in the spike) | 5 | |
+| Run Current Script (F5) | Yes (`runner`) | | 5 | Yes |
+| Typed input, end-of-file, answer history | Yes (`send_input`, `close_input`) | `Input` | 5 | Yes |
+| Debug Slowly, Debug Faster | Yes (`DebugMode::Nice`, `Fast`) | | 5 | Yes |
+| Step Over, Into, Out, Run to Line, Continue | Yes (`send_debug_command`) | | 5 | Yes |
+| Debugger line shown in the editor | n/a | `LineDecorationProvider` (checked in the spike) | 5 | Yes |
 | Record Values on Every Line (Bird's eye) | Yes (`DebugMode::Trace`) | `Table` | 6 | |
-| Run in a Terminal Window | Yes (`terminal::run_in_terminal`) | | 5 | |
-| Stop the Program, Stop Shell | Yes (`stop`, `kill_tree`) | | 5 | |
-| Shell (`>>>`) | Yes (warm process) | `Input` | 5 | |
+| Run in a Terminal Window | Yes (`terminal::run_in_terminal`) | | 5 | Yes |
+| Stop the Program, Stop Shell | Yes (`stop`, `kill_tree`) | | 5 | Yes |
+| Shell (`>>>`) | Yes (warm process) | `Input` | 5 | Yes |
 | Visualize Program… (points to Bird's eye and Stack) | n/a | `Dialog` | 6 | |
 | Configure Interpreter… | Yes (`python::candidates`, `find_python`) | `Dialog`, `Select` | 6 | |
 
@@ -102,7 +102,7 @@ is in place from phase 3; one that is not built yet is greyed out.
 | Open System Shell… | Yes (`terminal::open_system_terminal`) | | 6 | |
 | Open PyDE Program Folder… | Yes (`terminal::reveal_path`) | | 6 | |
 | Settings (macOS) / Options (Windows) | Yes (`settings`) | `setting` | 3 | Yes |
-| Local tutor (Ollama) | Yes (`ai`) | `Select`, `text` | 5 | |
+| Local tutor (Ollama) | Yes (`ai`) | `Select`, `text` | 5 | Yes |
 | PyDE Help | n/a | `Dialog`, `text` | 6 | |
 | Version History | Yes (`versions`) | `Dialog` | 6 | |
 | Check for Updates… | **No**: `main` uses the Tauri updater | `Notification` | 8 | |
@@ -119,7 +119,7 @@ is in place from phase 3; one that is not built yet is greyed out.
 | Spaces per indent (2, 4, 8) | Yes | 3 | Yes |
 | Underline mistakes while I type | Yes | 3 | Yes |
 | Path to Python, with Test and save | Yes | 3 | Yes |
-| Local model for the tutor | Yes | 3 | Saved; the tutor is phase 5 |
+| Local model for the tutor | Yes | 3 | Yes |
 
 ## Not carried over
 

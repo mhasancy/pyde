@@ -23,9 +23,10 @@ without changing the settings:
 .\tools\build.ps1 run -p pyde-app -- --theme dark
 ```
 
-The mock in `spike/gpui/src/mock.rs` still shows the parts the app cannot
-show yet: a finished run and an explained error. It stays until phase 5
-builds them. Run it with:
+The mock in `spike/gpui/src/mock.rs` was the reference for a finished run
+and an explained error. Since phase 5 the app shows both itself (see
+`docs/screenshots/app-windows-error-*.png`); the mock stays only to compare
+against until the polish pass. Run it with:
 
 ```powershell
 .\tools\build.ps1 run --manifest-path spike/gpui/Cargo.toml -- --scene error --theme light

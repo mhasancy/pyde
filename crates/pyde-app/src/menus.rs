@@ -179,7 +179,7 @@ fn edit_menu() -> Menu {
             ready("Auto-complete", ShowCompletions),
             ready("Show Parameter Info", ShowHover),
             MenuItem::separator(),
-            later("Clear Shell", ClearShell),
+            ready("Clear Shell", ClearShell),
         ],
     )
 }
@@ -223,7 +223,7 @@ fn view_menu(theme: Mode) -> Menu {
             ready("Decrease Text Size", DecreaseTextSize),
             MenuItem::separator(),
             ready("Focus Editor", FocusEditor),
-            later("Focus Shell", FocusShell),
+            ready("Focus Shell", FocusShell),
             MenuItem::separator(),
             ready("Enter Full Screen", ToggleFullScreen),
             ready("Minimize", Minimize),
@@ -235,22 +235,22 @@ fn run_menu() -> Menu {
     menu(
         "Run",
         vec![
-            later("Run Current Script", RunProgram),
-            later("Run in a Terminal Window", RunInTerminal),
+            ready("Run Current Script", RunProgram),
+            ready("Run in a Terminal Window", RunInTerminal),
             MenuItem::separator(),
-            later("Debug Slowly", DebugSlowly),
-            later("Debug Faster", DebugFaster),
-            later("Step Over", StepOver),
-            later("Step Into", StepInto),
-            later("Step Out", StepOut),
-            later("Run to Line", RunToLine),
-            later("Continue", Continue),
+            ready("Debug Slowly", DebugSlowly),
+            ready("Debug Faster", DebugFaster),
+            ready("Step Over", StepOver),
+            ready("Step Into", StepInto),
+            ready("Step Out", StepOut),
+            ready("Run to Line", RunToLine),
+            ready("Continue", Continue),
             MenuItem::separator(),
             later("Record Values on Every Line", RecordValues),
             later("Visualize Program…", VisualizeProgram),
             MenuItem::separator(),
-            later("Stop the Program", StopProgram),
-            later("Stop Shell", StopShell),
+            ready("Stop the Program", StopProgram),
+            ready("Stop Shell", StopShell),
             MenuItem::separator(),
             later("Configure Interpreter…", ConfigureInterpreter),
         ],
@@ -323,7 +323,11 @@ pub fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("f6", StepOver, None),
         KeyBinding::new("f7", StepInto, None),
         KeyBinding::new("f8", StepOut, None),
+        KeyBinding::new(primary!("f8"), RunToLine, None),
+        KeyBinding::new(primary!("f12"), Continue, None),
         KeyBinding::new("ctrl-f2", StopProgram, None),
+        // Ctrl+D ends input in a terminal too.
+        KeyBinding::new("ctrl-d", EndInput, Some("ConsoleInput")),
         // The app
         KeyBinding::new(primary!(","), OpenSettings, None),
     ];
@@ -344,6 +348,8 @@ pub fn key_bindings() -> Vec<KeyBinding> {
             KeyBinding::new("ctrl-h", FindReplace, INPUT),
             KeyBinding::new("ctrl-shift-w", CloseWindow, None),
             KeyBinding::new("f11", ToggleFullScreen, None),
+            // On a Mac, Cmd+T is New Tab.
+            KeyBinding::new("ctrl-t", RunInTerminal, None),
         ]);
     }
     keys
@@ -520,11 +526,20 @@ mod tests {
             "Print…",
             "Find & Replace…",
             "Auto-complete",
+            "Run Current Script",
+            "Debug Slowly",
+            "Step Over",
+            "Stop the Program",
+            "Focus Shell",
         ];
         for name in built {
             assert!(!greyed(name), "{name} should work");
         }
-        for name in ["Run Current Script", "Manage Packages…", "No Recent Files"] {
+        for name in [
+            "Record Values on Every Line",
+            "Manage Packages…",
+            "No Recent Files",
+        ] {
             assert!(greyed(name), "{name} is not built yet");
         }
     }

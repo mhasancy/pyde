@@ -3,12 +3,52 @@
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
-use gpui_kit::component::input::{EditorState, RangeDecorationCollection, TabSize};
+use std::rc::Rc;
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{
+    EditorState, LineDecoration, LineDecorationCollection, LineDecorationProvider,
+    RangeDecorationCollection, TabSize,
+};
 use gpui_kit::*;
 use pyde_core::analysis::CodeProblem;
 use pyde_core::session::StoredDocument;
 
 use crate::{appearance, code_help};
+
+/// The line a run points at: where the debugger waits, or where the program
+/// stopped with an error.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RunMarker {
+    /// Zero-based.
+    pub row: usize,
+    /// The debugger waits here; otherwise an error happened here.
+    pub paused: bool,
+}
+
+impl LineDecorationProvider for RunMarker {
+    fn line_decorations(&self, rows: Range<usize>, cx: &App) -> Vec<LineDecoration> {
+        if !rows.contains(&self.row) {
+            return Vec::new();
+        }
+        let theme = cx.theme();
+        let colour = if self.paused {
+            theme.primary
+        } else {
+            theme.danger
+        };
+        let mut marker = LineDecoration::new(self.row).with_background(colour.opacity(0.14));
+        if self.paused {
+            marker = marker.with_gutter_icon(IconName::ArrowRight.path(), colour);
+        }
+        vec![marker]
+    }
+
+    fn has_gutter_icons(&self) -> bool {
+        self.paused
+    }
+}
 
 pub struct Document {
     /// Stays the same while the file is open, so its tab keeps its identity.
@@ -23,6 +63,9 @@ pub struct Document {
     pub dirty: bool,
     /// The find matches, painted behind the text.
     pub highlights: RangeDecorationCollection,
+    /// The line a run points at, if any.
+    marker: LineDecorationCollection,
+    pub marked: Option<RunMarker>,
     /// The pending live check, dropped when a newer one starts.
     pub check: Task<()>,
     /// The workspace's view of the editor; dropped with the document.
@@ -54,9 +97,18 @@ impl Document {
             code_help::attach(&mut state);
             state
         });
-        let highlights = editor.update(cx, |state, cx| {
-            state.create_range_decorations_collection(vec![], cx)
+        let (highlights, marker) = editor.update(cx, |state, cx| {
+            let highlights = state.create_range_decorations_collection(vec![], cx);
+            let marker = state.create_line_decorations_collection(
+                Rc::new(RunMarker {
+                    row: 0,
+                    paused: false,
+                }),
+                cx,
+            );
+            (highlights, marker)
         });
+        marker.clear(cx);
         let dirty = editor.read(cx).value().as_ref() != saved_text;
         Self {
             id,
@@ -66,6 +118,8 @@ impl Document {
             saved_text,
             dirty,
             highlights,
+            marker,
+            marked: None,
             check: Task::ready(()),
             events: Vec::new(),
         }
@@ -93,6 +147,18 @@ impl Document {
     /// A new, empty file has nothing in it and no place on disk.
     pub fn is_blank(&self, cx: &App) -> bool {
         self.path.is_none() && !self.dirty && self.text(cx).is_empty()
+    }
+
+    /// Marks a line for a run, or takes the mark away.
+    pub fn set_marker(&mut self, marker: Option<RunMarker>, cx: &mut App) {
+        if self.marked == marker {
+            return;
+        }
+        self.marked = marker;
+        match marker {
+            Some(marker) => self.marker.set_provider(Rc::new(marker), cx),
+            None => self.marker.clear(cx),
+        }
     }
 
     /// Records that the text on screen is now the text on disk.

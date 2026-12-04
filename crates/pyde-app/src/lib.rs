@@ -5,11 +5,14 @@
 
 pub mod actions;
 pub mod appearance;
+pub mod assistant;
 pub mod code_help;
 pub mod components;
+pub mod console;
 pub mod dialogs;
 pub mod document;
 pub mod menus;
+pub mod output;
 pub mod platform;
 pub mod recents;
 pub mod settings_form;
