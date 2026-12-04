@@ -93,11 +93,11 @@ fn the_interface_size_scales_the_whole_window() {
 #[test]
 fn the_assistant_can_be_hidden_and_shown() {
     let (workspace, mut cx) = open(Settings::default());
-    assert!(cx.update(|_, cx| workspace.read(cx).assistant_open()));
+    assert!(cx.update(|_, cx| workspace.read(cx).assistant_open(cx)));
     cx.dispatch_action(ToggleAssistant);
-    assert!(!cx.update(|_, cx| workspace.read(cx).assistant_open()));
+    assert!(!cx.update(|_, cx| workspace.read(cx).assistant_open(cx)));
     cx.dispatch_action(ToggleAssistant);
-    assert!(cx.update(|_, cx| workspace.read(cx).assistant_open()));
+    assert!(cx.update(|_, cx| workspace.read(cx).assistant_open(cx)));
 }
 
 #[test]

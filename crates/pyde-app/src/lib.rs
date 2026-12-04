@@ -13,9 +13,11 @@ pub mod dialogs;
 pub mod document;
 pub mod menus;
 pub mod output;
+pub mod panels;
 pub mod platform;
 pub mod recents;
 pub mod settings_form;
+pub mod tools;
 pub mod workspace;
 
 use std::path::PathBuf;
@@ -85,6 +87,7 @@ pub fn init(settings: pyde_core::settings::Settings, persist: bool, cx: &mut App
     cx.bind_keys(menus::key_bindings());
     appearance::install(settings, persist, cx);
     recents::install(cx);
+    panels::install(cx);
     menus::install(cx);
     register_app_actions(cx);
 }
@@ -105,6 +108,16 @@ fn register_app_actions(cx: &mut App) {
         appearance::change(cx, |s| s.font_size = step_text_size(s.font_size, false))
     });
 
+    for view in panels::ViewId::ALL {
+        register_view_action(view, cx);
+    }
+    cx.on_action(|_: &ToggleOutput, cx| {
+        panels::change(cx, |layout| layout.output_open = !layout.output_open)
+    });
+    cx.on_action(|_: &SwapPanels, cx| {
+        panels::change(cx, |layout| layout.swapped = !layout.swapped)
+    });
+
     if platform::IS_MAC {
         // With no window open, Settings still opens from the app menu.
         cx.on_action(|_: &OpenSettings, cx| settings_form::open_window(cx));
@@ -117,6 +130,36 @@ fn register_app_actions(cx: &mut App) {
         })
         .detach();
     }
+}
+
+/// The View > Views item of one view. Each has an action of its own, so the
+/// system's menu bar can name it.
+fn register_view_action(view: panels::ViewId, cx: &mut App) {
+    macro_rules! on {
+        ($($action:ident => $id:ident),+) => {
+            match view {
+                $(panels::ViewId::$id => cx.on_action(|_: &$action, cx| {
+                    panels::toggle(panels::ViewId::$id, cx)
+                }),)+
+            };
+        };
+    }
+    on!(
+        ToggleAssistant => Assistant,
+        ShowBirdseye => Birdseye,
+        ShowFiles => Files,
+        ShowOutline => Outline,
+        ShowProgramTree => ProgramTree,
+        ShowTodo => Todo,
+        ShowNotes => Notes,
+        ShowException => Exception,
+        ShowStack => Stack,
+        ShowVariables => Variables,
+        ShowHeap => Heap,
+        ShowInspector => Inspector,
+        ShowArguments => Arguments,
+        ShowPlotter => Plotter
+    );
 }
 
 /// Opens the workspace window, with `files` (as named on the command line)

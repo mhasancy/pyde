@@ -21,3 +21,4 @@ lsp-types = "0.97"
 [dev-dependencies]
 # Headless windows for the interface tests.
 gpui-kit = { version = "=0.12.0", features = ["tree-sitter-python", "test-support"] }
+tempfile = "3"

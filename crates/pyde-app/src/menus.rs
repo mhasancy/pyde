@@ -10,9 +10,11 @@ use gpui_kit::component::input::{
     Copy, Cut, Indent, Outdent, Paste, Redo, SelectAll, ShowCompletions, ShowHover, Undo,
 };
 use gpui_kit::*;
+use pyde_core::layout::Layout;
 use pyde_core::theme::Mode;
 
 use crate::actions::*;
+use crate::panels::{self, ViewId};
 use crate::platform::{self, IS_MAC};
 use crate::{appearance, primary, recents};
 
@@ -45,13 +47,14 @@ fn menu(name: &'static str, items: Vec<MenuItem>) -> Menu {
 pub fn install(cx: &mut App) {
     let theme = appearance::settings(cx).theme;
     let recent = recents::list(cx).to_vec();
-    cx.set_menus(menus(theme, &recent));
+    let layout = panels::layout(cx).clone();
+    cx.set_menus(menus(theme, &recent, &layout));
     let owned = cx.get_menus().unwrap_or_default();
     GlobalState::global_mut(cx).set_app_menus(owned);
 }
 
 /// The app's menus for this system, with the theme choice ticked.
-pub fn menus(theme: Mode, recent: &[PathBuf]) -> Vec<Menu> {
+pub fn menus(theme: Mode, recent: &[PathBuf], layout: &Layout) -> Vec<Menu> {
     let mut all = Vec::new();
     if IS_MAC {
         all.push(app_menu());
@@ -59,7 +62,7 @@ pub fn menus(theme: Mode, recent: &[PathBuf]) -> Vec<Menu> {
     all.extend([
         file_menu(recent),
         edit_menu(),
-        view_menu(theme),
+        view_menu(theme, layout),
         run_menu(),
         tools_menu(),
         help_menu(),
@@ -184,26 +187,26 @@ fn edit_menu() -> Menu {
     )
 }
 
-fn view_menu(theme: Mode) -> Menu {
-    let views = menu(
-        "Views",
-        vec![
-            ready("Assistant", ToggleAssistant),
-            later("Files", ShowFiles),
-            later("Outline", ShowOutline),
-            later("Program Tree", ShowProgramTree),
-            later("TODO", ShowTodo),
-            later("Notes", ShowNotes),
-            MenuItem::separator(),
-            later("Exception", ShowException),
-            later("Stack", ShowStack),
-            later("Variables", ShowVariables),
-            later("Heap", ShowHeap),
-            later("Object Inspector", ShowInspector),
-            later("Program Arguments", ShowArguments),
-            later("Plotter", ShowPlotter),
-        ],
-    );
+fn view_menu(theme: Mode, layout: &Layout) -> Menu {
+    let open = panels::open_views(layout);
+    let mut views = Vec::new();
+    for view in ViewId::ALL {
+        // The views about the last run come after those about the files.
+        if view == ViewId::Exception {
+            views.push(MenuItem::separator());
+        }
+        views.push(
+            MenuItem::Action {
+                name: view.label().into(),
+                action: view.toggle_action(),
+                os_action: None,
+                checked: false,
+                disabled: false,
+            }
+            .checked(open.contains(&view)),
+        );
+    }
+    let views = menu("Views", views);
     let themes = menu(
         "Theme",
         vec![
@@ -216,7 +219,8 @@ fn view_menu(theme: Mode) -> Menu {
         "View",
         vec![
             MenuItem::submenu(views),
-            later("Swap Output and Views", SwapPanels),
+            ready("Output and Shell", ToggleOutput).checked(layout.output_open),
+            ready("Swap Output and Views", SwapPanels).checked(layout.swapped),
             MenuItem::separator(),
             MenuItem::submenu(themes),
             ready("Increase Text Size", IncreaseTextSize),
@@ -246,22 +250,22 @@ fn run_menu() -> Menu {
             ready("Run to Line", RunToLine),
             ready("Continue", Continue),
             MenuItem::separator(),
-            later("Record Values on Every Line", RecordValues),
-            later("Visualize Program…", VisualizeProgram),
+            ready("Record Values on Every Line", RecordValues),
+            ready("Visualize Program…", VisualizeProgram),
             MenuItem::separator(),
             ready("Stop the Program", StopProgram),
             ready("Stop Shell", StopShell),
             MenuItem::separator(),
-            later("Configure Interpreter…", ConfigureInterpreter),
+            ready("Configure Interpreter…", ConfigureInterpreter),
         ],
     )
 }
 
 fn tools_menu() -> Menu {
     let mut items = vec![
-        later("Manage Packages…", ManagePackages),
-        later("Open System Shell…", OpenSystemShell),
-        later("Open PyDE Program Folder…", OpenProgramFolder),
+        ready("Manage Packages…", ManagePackages),
+        ready("Open System Shell…", OpenSystemShell),
+        ready("Open PyDE Program Folder…", OpenProgramFolder),
     ];
     // macOS keeps Settings in the app menu.
     if !IS_MAC {
@@ -275,10 +279,10 @@ fn tools_menu() -> Menu {
 
 fn help_menu() -> Menu {
     let mut items = vec![
-        later("PyDE Help", ShowHelp),
-        later("Version History", VersionHistory),
+        ready("PyDE Help", ShowHelp),
+        ready("Version History", VersionHistory),
         MenuItem::separator(),
-        later("Send Feedback…", SendFeedback),
+        ready("Send Feedback…", SendFeedback),
         later("Check for Updates…", CheckForUpdates),
     ];
     // macOS keeps About in the app menu.
@@ -392,7 +396,7 @@ mod tests {
 
     #[test]
     fn every_feature_of_main_has_a_menu_item() {
-        let names = names(&menus(Mode::System, &[]));
+        let names = names(&menus(Mode::System, &[], &Layout::default()));
         let expected = [
             "New File",
             "Open…",
@@ -436,6 +440,8 @@ mod tests {
             "Object Inspector",
             "Program Arguments",
             "Plotter",
+            "Bird's Eye Trace",
+            "Output and Shell",
             "Swap Output and Views",
             "Light",
             "Dark",
@@ -477,7 +483,7 @@ mod tests {
 
     #[test]
     fn each_system_puts_quit_and_settings_in_its_own_place() {
-        let menus = menus(Mode::System, &[]);
+        let menus = menus(Mode::System, &[], &Layout::default());
         let items = flatten(&menus);
         let place = |name: &str| {
             items
@@ -504,9 +510,9 @@ mod tests {
     #[test]
     fn only_the_chosen_theme_is_ticked() {
         for mode in [Mode::Light, Mode::Dark, Mode::System] {
-            let ticked: Vec<_> = flatten(&menus(mode, &[]))
+            let ticked: Vec<_> = flatten(&menus(mode, &[], &Layout::default()))
                 .into_iter()
-                .filter(|item| item.3)
+                .filter(|item| item.3 && item.0.ends_with("Theme"))
                 .map(|item| item.1)
                 .collect();
             assert_eq!(ticked, [mode.label()]);
@@ -515,7 +521,7 @@ mod tests {
 
     #[test]
     fn the_built_commands_work_and_later_ones_are_greyed_out() {
-        let items = flatten(&menus(Mode::System, &[]));
+        let items = flatten(&menus(Mode::System, &[], &Layout::default()));
         let greyed = |name: &str| items.iter().find(|item| item.1 == name).unwrap().2;
         let built = [
             "Close Window",
@@ -531,15 +537,16 @@ mod tests {
             "Step Over",
             "Stop the Program",
             "Focus Shell",
+            "Record Values on Every Line",
+            "Manage Packages…",
+            "PyDE Help",
+            "Files",
         ];
         for name in built {
             assert!(!greyed(name), "{name} should work");
         }
-        for name in [
-            "Record Values on Every Line",
-            "Manage Packages…",
-            "No Recent Files",
-        ] {
+        // Updates come with the installers, in phase 8.
+        for name in ["Check for Updates…", "No Recent Files"] {
             assert!(greyed(name), "{name} is not built yet");
         }
     }
@@ -547,7 +554,7 @@ mod tests {
     #[test]
     fn recent_files_are_listed_with_a_way_to_clear_them() {
         let recent = [PathBuf::from("lessons").join("loops.py")];
-        let items = flatten(&menus(Mode::System, &recent));
+        let items = flatten(&menus(Mode::System, &recent, &Layout::default()));
         let in_recent: Vec<_> = items
             .iter()
             .filter(|item| item.0.ends_with("Recent Files"))

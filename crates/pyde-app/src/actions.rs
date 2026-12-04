@@ -55,6 +55,8 @@ actions!(
         UseDark,
         UseSystem,
         ToggleAssistant,
+        ShowBirdseye,
+        ToggleOutput,
         ShowFiles,
         ShowOutline,
         ShowProgramTree,

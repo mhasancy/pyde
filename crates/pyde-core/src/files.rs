@@ -106,6 +106,13 @@ pub fn parent_of(path: &Path) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
+/// The user's home folder, where a system terminal opens.
+pub fn home_folder() -> PathBuf {
+    directories::UserDirs::new()
+        .map(|dirs| dirs.home_dir().to_path_buf())
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
 /// The folder a save dialog opens in when the file has none yet: the user's
 /// Documents folder, or their home folder.
 pub fn default_folder() -> PathBuf {

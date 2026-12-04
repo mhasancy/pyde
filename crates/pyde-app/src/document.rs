@@ -14,6 +14,7 @@ use gpui_kit::component::input::{
 use gpui_kit::*;
 use pyde_core::analysis::CodeProblem;
 use pyde_core::session::StoredDocument;
+use pyde_core::syntax::{OutlineItem, Parsed, TodoItem, TreeNode};
 
 use crate::{appearance, code_help};
 
@@ -50,6 +51,49 @@ impl LineDecorationProvider for RunMarker {
     }
 }
 
+/// One line of the program tree, flattened for a list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TreeRow {
+    /// Zero for the top level.
+    pub depth: u32,
+    pub code: String,
+    /// One-based.
+    pub line: u32,
+}
+
+/// What the Outline, Program tree and TODO views list.
+#[derive(Clone, Debug, Default)]
+pub struct Structure {
+    pub outline: Vec<OutlineItem>,
+    pub tree: Vec<TreeRow>,
+    pub todos: Vec<TodoItem>,
+}
+
+impl Structure {
+    pub fn of(text: &str) -> Self {
+        let mut structure = Self {
+            todos: pyde_core::syntax::todos(text),
+            ..Self::default()
+        };
+        if let Some(parsed) = Parsed::parse(text) {
+            structure.outline = parsed.outline();
+            flatten(&parsed.program_tree(), 0, &mut structure.tree);
+        }
+        structure
+    }
+}
+
+fn flatten(nodes: &[TreeNode], depth: u32, rows: &mut Vec<TreeRow>) {
+    for node in nodes {
+        rows.push(TreeRow {
+            depth,
+            code: node.code.clone(),
+            line: node.line,
+        });
+        flatten(&node.children, depth + 1, rows);
+    }
+}
+
 pub struct Document {
     /// Stays the same while the file is open, so its tab keeps its identity.
     pub id: u64,
@@ -66,6 +110,8 @@ pub struct Document {
     /// The line a run points at, if any.
     marker: LineDecorationCollection,
     pub marked: Option<RunMarker>,
+    /// The defs, statements and TODOs, as of the last check.
+    pub structure: Structure,
     /// The pending live check, dropped when a newer one starts.
     pub check: Task<()>,
     /// The workspace's view of the editor; dropped with the document.
@@ -120,6 +166,7 @@ impl Document {
             highlights,
             marker,
             marked: None,
+            structure: Structure::default(),
             check: Task::ready(()),
             events: Vec::new(),
         }
