@@ -13,6 +13,8 @@ pyde-core = { path = "../pyde-core" }
 # Exact pin: GPUI Kit is not at 1.0 and its API changes between releases.
 gpui-kit = { version = "=0.12.0", features = ["tree-sitter-python"] }
 serde_json.workspace = true
+# The editor's completion and hover providers speak these types.
+lsp-types = "0.97"
 
 [dev-dependencies]
 # Headless windows for the interface tests.

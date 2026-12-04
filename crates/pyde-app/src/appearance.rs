@@ -6,7 +6,6 @@
 
 use std::borrow::Cow;
 
-use gpui_kit::component::GlobalState;
 use gpui_kit::component::theme::{Theme, ThemeMode, ThemeRegistry};
 use gpui_kit::*;
 use pyde_core::settings::Settings;
@@ -44,6 +43,11 @@ impl Global for Prefs {}
 /// The learner's settings.
 pub fn settings(cx: &App) -> &Settings {
     &cx.global::<Prefs>().settings
+}
+
+/// Whether settings, the session and recent files are written to disk.
+pub fn persist(cx: &App) -> bool {
+    cx.try_global::<Prefs>().is_some_and(|prefs| prefs.persist)
 }
 
 /// Loads the fonts and the two themes, and remembers the settings.
@@ -101,18 +105,9 @@ pub fn replace(settings: Settings, cx: &mut App) {
     if persist && let Err(error) = pyde_core::settings::save(&settings) {
         eprintln!("PyDE could not save the settings: {error}");
     }
-    let theme = settings.theme;
     cx.set_global(Prefs { settings, persist });
     apply(cx);
-    set_menus(theme, cx);
-}
-
-/// Sets the menus, with the theme choice ticked. The drawn menu bar on Windows
-/// and Linux reads the same list as the system menu bar on macOS.
-pub fn set_menus(theme: Mode, cx: &mut App) {
-    cx.set_menus(menus::menus(theme));
-    let owned = cx.get_menus().unwrap_or_default();
-    GlobalState::global_mut(cx).set_app_menus(owned);
+    menus::install(cx);
 }
 
 /// Follows the computer's light or dark setting, when the learner asked for that.

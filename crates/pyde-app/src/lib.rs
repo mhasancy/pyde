@@ -5,12 +5,17 @@
 
 pub mod actions;
 pub mod appearance;
+pub mod code_help;
 pub mod components;
 pub mod dialogs;
+pub mod document;
 pub mod menus;
 pub mod platform;
+pub mod recents;
 pub mod settings_form;
 pub mod workspace;
+
+use std::path::PathBuf;
 
 use gpui_kit::*;
 use pyde_core::theme::Mode;
@@ -29,6 +34,21 @@ fn theme_from_args() -> Option<Mode> {
     }
 }
 
+/// The Python files named on the command line, to open at start. Anything
+/// after `--theme` is that flag's value, not a file.
+fn files_from_args() -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        if arg == "--theme" {
+            args.next();
+        } else if !arg.starts_with("--") {
+            files.push(PathBuf::from(arg));
+        }
+    }
+    files
+}
+
 /// Starts the app and opens its window.
 pub fn run() {
     let mut settings = pyde_core::settings::load();
@@ -43,13 +63,13 @@ pub fn run() {
         // the workspace back.
         app.on_reopen(|cx| {
             if cx.windows().is_empty() {
-                open_main_window(cx);
+                open_main_window(Vec::new(), cx);
             }
         });
     }
     app.run(move |cx| {
         init(settings, true, cx);
-        open_main_window(cx);
+        open_main_window(files_from_args(), cx);
         cx.activate(true);
     });
 }
@@ -60,9 +80,9 @@ pub fn run() {
 pub fn init(settings: pyde_core::settings::Settings, persist: bool, cx: &mut App) {
     gpui_kit::init(cx);
     cx.bind_keys(menus::key_bindings());
-    let theme = settings.theme;
     appearance::install(settings, persist, cx);
-    appearance::set_menus(theme, cx);
+    recents::install(cx);
+    menus::install(cx);
     register_app_actions(cx);
 }
 
@@ -96,10 +116,23 @@ fn register_app_actions(cx: &mut App) {
     }
 }
 
-fn open_main_window(cx: &mut App) {
+/// Opens the workspace window, with `files` (as named on the command line)
+/// opened in it.
+pub fn open_main_window(files: Vec<PathBuf>, cx: &mut App) {
     let options = platform::main_window_options(cx);
     if let Err(error) = gpui_kit::open_window(options, cx, |window, cx| {
-        cx.new(|cx| workspace::Workspace::new(window, cx))
+        cx.new(|cx| {
+            // The files open once the window is whole: a file that cannot be
+            // read is reported in a notification, which needs the window's
+            // root, and that is built around this view after it returns.
+            cx.defer_in(
+                window,
+                move |workspace: &mut workspace::Workspace, window, cx| {
+                    workspace.open_paths(files, window, cx)
+                },
+            );
+            workspace::Workspace::new(window, cx)
+        })
     }) {
         eprintln!("PyDE could not open its window: {error}");
         cx.quit();

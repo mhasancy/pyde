@@ -5672,6 +5672,7 @@ name = "pyde-app"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "lsp-types",
  "pyde-core",
  "serde_json",
 ]
@@ -5682,6 +5683,7 @@ version = "0.1.0"
 dependencies = [
  "directories",
  "libc",
+ "regex",
  "serde",
  "serde_json",
  "tempfile",
