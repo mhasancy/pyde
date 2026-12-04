@@ -86,25 +86,41 @@ pub const KEYWORDS: [&str; 35] = [
     "with", "yield",
 ];
 
-/// The Python builtins a learner is most likely to use.
-pub const BUILTINS: [&str; 38] = [
+/// Python's built-in functions and types. Completion offers these, and the
+/// parameter hint knows them.
+pub const BUILTINS: [&str; 75] = [
     "abs",
+    "aiter",
     "all",
+    "anext",
     "any",
+    "ascii",
     "bin",
     "bool",
+    "breakpoint",
+    "bytearray",
     "bytes",
     "callable",
     "chr",
+    "classmethod",
+    "compile",
+    "complex",
+    "copyright",
+    "credits",
+    "delattr",
     "dict",
     "dir",
     "divmod",
     "enumerate",
+    "eval",
+    "exec",
+    "exit",
     "filter",
     "float",
     "format",
     "frozenset",
     "getattr",
+    "globals",
     "hasattr",
     "hash",
     "help",
@@ -116,16 +132,133 @@ pub const BUILTINS: [&str; 38] = [
     "issubclass",
     "iter",
     "len",
+    "license",
     "list",
+    "locals",
     "map",
     "max",
+    "memoryview",
     "min",
     "next",
     "object",
     "oct",
     "open",
     "ord",
+    "pow",
     "print",
+    "property",
+    "quit",
+    "range",
+    "repr",
+    "reversed",
+    "round",
+    "set",
+    "setattr",
+    "slice",
+    "sorted",
+    "staticmethod",
+    "str",
+    "sum",
+    "super",
+    "tuple",
+    "type",
+    "vars",
+    "zip",
+];
+
+/// The other names that exist without being created: the errors, two
+/// constants, and the names Python gives a module or a class. The live check
+/// accepts them; completion leaves them out.
+const OTHER_BUILTINS: [&str; 89] = [
+    "ArithmeticError",
+    "AssertionError",
+    "AttributeError",
+    "BaseException",
+    "BaseExceptionGroup",
+    "BlockingIOError",
+    "BrokenPipeError",
+    "BufferError",
+    "BytesWarning",
+    "ChildProcessError",
+    "ConnectionAbortedError",
+    "ConnectionError",
+    "ConnectionRefusedError",
+    "ConnectionResetError",
+    "DeprecationWarning",
+    "EOFError",
+    "EncodingWarning",
+    "EnvironmentError",
+    "Exception",
+    "ExceptionGroup",
+    "FileExistsError",
+    "FileNotFoundError",
+    "FloatingPointError",
+    "FutureWarning",
+    "GeneratorExit",
+    "IOError",
+    "ImportError",
+    "ImportWarning",
+    "IndentationError",
+    "IndexError",
+    "InterruptedError",
+    "IsADirectoryError",
+    "KeyError",
+    "KeyboardInterrupt",
+    "LookupError",
+    "MemoryError",
+    "ModuleNotFoundError",
+    "NameError",
+    "NotADirectoryError",
+    "NotImplementedError",
+    "OSError",
+    "OverflowError",
+    "PendingDeprecationWarning",
+    "PermissionError",
+    "ProcessLookupError",
+    "PythonFinalizationError",
+    "RecursionError",
+    "ReferenceError",
+    "ResourceWarning",
+    "RuntimeError",
+    "RuntimeWarning",
+    "StopAsyncIteration",
+    "StopIteration",
+    "SyntaxError",
+    "SyntaxWarning",
+    "SystemError",
+    "SystemExit",
+    "TabError",
+    "TimeoutError",
+    "TypeError",
+    "UnboundLocalError",
+    "UnicodeDecodeError",
+    "UnicodeEncodeError",
+    "UnicodeError",
+    "UnicodeTranslateError",
+    "UnicodeWarning",
+    "UserWarning",
+    "ValueError",
+    "Warning",
+    "WindowsError",
+    "ZeroDivisionError",
+    "Ellipsis",
+    "NotImplemented",
+    "__annotations__",
+    "__build_class__",
+    "__builtins__",
+    "__cached__",
+    "__class__",
+    "__debug__",
+    "__dict__",
+    "__doc__",
+    "__file__",
+    "__import__",
+    "__loader__",
+    "__module__",
+    "__name__",
+    "__package__",
+    "__qualname__",
+    "__spec__",
 ];
 
 /// The keywords that open a block.
@@ -873,7 +1006,8 @@ impl Scope {
         let loads = std::mem::take(&mut self.loads);
         let scopes = std::mem::take(&mut self.scopes);
         for load in &loads {
-            if BUILTINS.contains(&load.name.as_str()) {
+            let name = load.name.as_str();
+            if BUILTINS.contains(&name) || OTHER_BUILTINS.contains(&name) {
                 continue;
             }
             let mut scope = Some(load.scope);
@@ -989,6 +1123,29 @@ mod tests {
     fn parses_a_simple_program() {
         let parsed = Parsed::parse("x = 1\nprint(x)\n").expect("parses");
         assert!(parsed.syntax_diagnostics().is_empty());
+    }
+
+    #[test]
+    fn built_in_names_are_not_reported_as_missing() {
+        let source = "\
+print(round(2.5), sum(range(3)), sorted(set(str(1))), type(zip((), ())))
+try:
+    int('x')
+except (ValueError, KeyboardInterrupt) as error:
+    raise RuntimeError(NotImplemented, Ellipsis) from error
+
+class Cat(Exception):
+    where = __module__, __qualname__
+
+    def name(self):
+        return super().__str__(), __class__
+
+if __name__ == '__main__':
+    print(__file__, __doc__, __debug__, __import__('os'), exit)
+";
+        let parsed = Parsed::parse(source).expect("parses");
+        let found = parsed.name_diagnostics();
+        assert!(found.is_empty(), "{found:#?}");
     }
 
     #[test]

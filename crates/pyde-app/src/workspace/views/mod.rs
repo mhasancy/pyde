@@ -17,7 +17,7 @@ use gpui_kit::*;
 use pyde_core::report::{ErrorReport, FrameInfo, TraceSnapshot, ValueInfo};
 
 use super::Workspace;
-use crate::components::{BODY, LABEL, SMALL, icon_button, rail_button, u};
+use crate::components::{BAR_HEIGHT, BODY, LABEL, SMALL, icon_button, rail_button, u};
 use crate::panels::{self, ViewId};
 
 /// How many runs the Plotter remembers.
@@ -26,8 +26,8 @@ const HISTORY: usize = 12;
 const MAX_ROWS: usize = 500;
 
 /// The views' icon rail and the open view beside it.
-pub(super) const RAIL_WIDTH: f32 = 40.;
-pub(super) const PANEL_WIDTH: f32 = 272.;
+pub(super) const RAIL_WIDTH: f32 = 48.;
+pub(super) const PANEL_WIDTH: f32 = 320.;
 /// The views' height when they sit below the editor.
 const BOTTOM_HEIGHT: f32 = 240.;
 
@@ -197,7 +197,7 @@ impl Workspace {
     fn view_content(&self, view: ViewId, cx: &mut Context<Self>) -> AnyElement {
         match view {
             ViewId::Assistant => div()
-                .p(u(14.))
+                .p(u(20.))
                 .child(crate::assistant::content(
                     &self.advice,
                     self.waiting_for_answer(),
@@ -249,13 +249,13 @@ impl Workspace {
             .flex()
             .flex_shrink_0()
             .items_center()
-            .gap(u(2.))
+            .gap(u(4.))
             .bg(theme.title_bar)
             .border_color(theme.border)
             .children(buttons);
         if bottom {
             rail.flex_row()
-                .h(u(34.))
+                .h(u(BAR_HEIGHT))
                 .px(u(6.))
                 .overflow_x_scroll()
                 .border_t_1()
@@ -277,7 +277,7 @@ impl Workspace {
             .on_click(|_, _, cx| panels::change(cx, |layout| layout.active = None));
         let theme = cx.theme();
         let header = h_flex()
-            .h(u(34.))
+            .h(u(BAR_HEIGHT))
             .flex_shrink_0()
             .pl(u(12.))
             .pr(u(4.))
@@ -313,7 +313,7 @@ impl Workspace {
     /// all when no view is ticked.
     pub(super) fn views_dock(
         &self,
-        bottom: bool,
+        width: Option<Pixels>,
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
         let layout = panels::layout(cx);
@@ -321,30 +321,32 @@ impl Workspace {
             return None;
         }
         let panel = panels::active(layout).map(|view| self.view_panel(view, cx));
-        let rail = self.rail(bottom, cx);
+        let rail = self.rail(width.is_none(), cx);
         let border = cx.theme().border;
-        Some(if bottom {
-            let open = panel.is_some();
-            v_flex()
-                .w_full()
-                .flex_shrink_0()
-                .when(open, |this| this.h(u(BOTTOM_HEIGHT)))
-                .child(rail)
-                .children(panel.map(|panel| div().flex_1().min_h_0().child(panel)))
-                .into_any_element()
-        } else {
+        Some(if let Some(width) = width {
             h_flex()
+                .w(width)
                 .h_full()
                 .flex_shrink_0()
                 .child(rail)
                 .children(panel.map(|panel| {
                     div()
-                        .w(u(PANEL_WIDTH))
+                        .flex_1()
+                        .min_w_0()
                         .h_full()
                         .border_l_1()
                         .border_color(border)
                         .child(panel)
                 }))
+                .into_any_element()
+        } else {
+            let open = panel.is_some();
+            v_flex()
+                .w_full()
+                .flex_shrink_0()
+                .when(open, |this| this.h(u(BOTTOM_HEIGHT)).max_h(relative(0.44)))
+                .child(rail)
+                .children(panel.map(|panel| div().flex_1().min_h_0().child(panel)))
                 .into_any_element()
         })
     }

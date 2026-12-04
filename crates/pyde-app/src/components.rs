@@ -16,13 +16,16 @@ use crate::actions::{RunProgram, StopProgram};
 use crate::appearance::BASE_SIZE;
 
 /// Body text.
-pub const BODY: f32 = 13.;
+pub const BODY: f32 = 14.;
 /// Labels, tabs and buttons.
-pub const LABEL: f32 = 12.;
+pub const LABEL: f32 = 13.;
 /// Small print, such as the status bar.
-pub const SMALL: f32 = 11.5;
+pub const SMALL: f32 = 12.;
 /// Panel and dialog titles.
-pub const TITLE: f32 = 16.;
+pub const TITLE: f32 = 18.;
+
+/// Tabs and panel headers share a baseline across the workspace.
+pub const BAR_HEIGHT: f32 = 42.;
 
 /// A size from the design, in pixels at 100 %, that grows with the
 /// "Interface size" setting.
@@ -35,8 +38,9 @@ pub fn u(design_px: f32) -> Rems {
 pub fn run_button(running: bool) -> Button {
     let button = Button::new("run")
         .rounded(ButtonRounded::Size(px(999.)))
-        .h(u(26.))
-        .px(u(12.))
+        .h(u(28.))
+        .px(u(14.))
+        .text_size(u(LABEL))
         .font_weight(FontWeight::SEMIBOLD);
     if running {
         button
@@ -61,8 +65,8 @@ pub fn icon_button(id: impl Into<ElementId>, icon: IconName, tooltip: &'static s
         .ghost()
         .small()
         .rounded(ButtonRounded::Size(px(7.)))
-        .size(u(28.))
-        .icon(Icon::new(icon).size(u(15.)))
+        .size(u(32.))
+        .icon(Icon::new(icon).size(u(16.)))
         // With no words on it, the button is named by its tooltip, so a
         // screen reader says what it does, not only "button".
         .accessibility_label(tooltip)
@@ -104,11 +108,12 @@ where
                 .ghost()
                 .compact()
                 .rounded(ButtonRounded::Size(px(6.)))
-                .h(u(22.))
+                .h(u(26.))
                 .px(u(10.))
                 .text_size(u(LABEL))
                 .font_weight(FontWeight::MEDIUM)
                 .label(*label)
+                .toggled(chosen)
                 .when(chosen, |this| {
                     this.bg(theme.background)
                         .shadow_xs()
@@ -142,30 +147,35 @@ pub fn empty_state(
     cx: &App,
 ) -> impl IntoElement + use<> {
     let theme = cx.theme();
-    h_flex()
-        .gap(u(10.))
+    div()
+        .flex()
+        .flex_col()
+        .gap(u(12.))
         .items_start()
         .child(
-            Icon::new(icon)
-                .size(u(18.))
-                .text_color(theme.muted_foreground),
+            h_flex()
+                .size(u(36.))
+                .justify_center()
+                .rounded(u(10.))
+                .bg(theme.primary.opacity(0.10))
+                .child(Icon::new(icon).size(u(20.)).text_color(theme.primary)),
         )
         .child(
             div()
-                .flex_1()
                 .min_w_0()
                 .flex()
                 .flex_col()
-                .gap(u(2.))
+                .gap(u(6.))
                 .child(
                     div()
-                        .text_size(u(BODY))
+                        .text_size(u(TITLE))
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(title),
                 )
                 .child(
                     div()
-                        .text_size(u(LABEL))
+                        .text_size(u(BODY))
+                        .line_height(u(21.))
                         .text_color(theme.muted_foreground)
                         .child(hint),
                 ),

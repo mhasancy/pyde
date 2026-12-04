@@ -109,9 +109,8 @@ pub fn content(advice: &Advice, asks: bool, cx: &mut Context<Workspace>) -> AnyE
     match advice {
         Advice::Idle => empty_state(
             IconName::Lightbulb,
-            "Nothing to explain yet",
-            "Run your program. If it stops with an error, you will see here what went wrong \
-             and how to fix it.",
+            "Run your program",
+            "If Python finds a problem, you’ll see what happened and how to fix it here.",
             cx,
         )
         .into_any_element(),
@@ -192,7 +191,7 @@ fn all_good(cx: &App) -> impl IntoElement + use<> {
                     div()
                         .text_size(u(BODY))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("No errors. Nice work!"),
+                        .child("Your program finished"),
                 )
                 .child(
                     div()
@@ -207,7 +206,8 @@ fn all_good(cx: &App) -> impl IntoElement + use<> {
 fn prose(id: impl Into<ElementId>, text: &str) -> TextView {
     TextView::markdown(id, text.to_string())
         .selectable(true)
-        .text_size(u(LABEL))
+        .text_size(u(BODY))
+        .line_height(u(21.))
 }
 
 fn explanation(explained: &Explained, cx: &mut Context<Workspace>) -> impl IntoElement + use<> {
@@ -254,7 +254,7 @@ fn explanation(explained: &Explained, cx: &mut Context<Workspace>) -> impl IntoE
             .rounded(u(6.))
             .bg(theme.muted)
             .font_family(theme.mono_font_family.clone())
-            .text_size(u(11.5))
+            .text_size(u(LABEL))
             .whitespace_normal()
             .child(text.to_string())
     };
@@ -389,7 +389,7 @@ fn explanation(explained: &Explained, cx: &mut Context<Workspace>) -> impl IntoE
         });
 
     v_flex()
-        .gap(u(12.))
+        .gap(u(16.))
         .child(header)
         .child(headline)
         .children(steps)

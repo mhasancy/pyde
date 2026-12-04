@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use gpui_kit::base::Root;
 use gpui_kit::component::WindowExt as _;
+use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::*;
 use pyde_app::actions::*;
 use pyde_app::recents;
@@ -72,6 +73,77 @@ fn the_welcome_program_opens_first_and_is_not_unsaved_work() {
     let (workspace, mut cx) = open();
     assert_eq!(names(&workspace, &mut cx), ["untitled.py"]);
     assert!(!active_dirty(&workspace, &mut cx));
+}
+
+#[test]
+fn file_tabs_report_changes_and_switch_from_the_keyboard() {
+    let (workspace, mut cx) = open();
+    type_text(&workspace, &mut cx, "print(2)\n");
+    cx.dispatch_action(NewFile);
+    let (first, second) =
+        workspace.read_with(&cx, |this, _| (this.documents()[0].id, this.active().id));
+
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        let tab = window.find(("tab", first));
+        assert_eq!(tab.role(), Some(Role::Tab));
+        assert_eq!(tab.label(), Some("untitled.py"));
+        assert_eq!(tab.description(), Some("Unsaved changes"));
+        assert_eq!(tab.selected(), Some(false));
+        assert_eq!(window.find(("tab", second)).selected(), Some(true));
+
+        window.blur(cx);
+    });
+    for _ in 0..40 {
+        cx.update(|window, cx| {
+            window.focus_next(cx);
+            window.render_frame(cx);
+        });
+        if cx.update(|window, _| {
+            window.find(("tab", second)).focused() == Some(true)
+                && window.find(("close-tab", second)).focused() == Some(false)
+        }) {
+            break;
+        }
+    }
+    cx.update(|window, cx| {
+        assert_eq!(window.find(("tab", second)).focused(), Some(true));
+        window.press("left", cx);
+        assert_eq!(window.find(("tab", first)).focused(), Some(true));
+        assert_eq!(window.find(("tab", second)).selected(), Some(true));
+        window.press("enter", cx);
+        assert_eq!(window.find(("tab", first)).selected(), Some(true));
+        let view = workspace.read(cx);
+        assert_eq!(view.active().id, first);
+        assert!(view.editor().read(cx).focus_handle(cx).is_focused(window));
+    });
+}
+
+#[test]
+fn file_shortcuts_wrap_and_reveal_the_chosen_tab() {
+    let (workspace, mut cx) = open();
+    for _ in 0..16 {
+        cx.dispatch_action(NewFile);
+    }
+    cx.update(|window, cx| {
+        let docs = workspace.read(cx).documents();
+        let first = docs[0].id;
+        let second = docs[1].id;
+        let last = docs.last().unwrap().id;
+
+        for (key, expected) in [
+            ("ctrl-tab", first),
+            ("ctrl-tab", second),
+            ("ctrl-shift-tab", first),
+            ("ctrl-shift-tab", last),
+        ] {
+            window.press(key, cx);
+            assert_eq!(workspace.read(cx).active().id, expected);
+            let tab = window.find(("tab", expected)).bounds();
+            assert!(tab.left() >= px(0.));
+            assert!(tab.right() <= window.find("new-file").bounds().left());
+        }
+    });
 }
 
 #[test]

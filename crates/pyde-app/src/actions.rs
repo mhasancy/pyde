@@ -27,6 +27,8 @@ actions!(
         // File
         NewFile,
         NewTab,
+        NextFile,
+        PreviousFile,
         Open,
         NoRecentFiles,
         CloseFile,

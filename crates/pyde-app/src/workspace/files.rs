@@ -16,6 +16,13 @@ impl Workspace {
     pub(super) fn file_actions(&self, root: Stateful<Div>, cx: &Context<Self>) -> Stateful<Div> {
         root.on_action(cx.listener(|this, _: &NewFile, window, cx| this.new_file(window, cx)))
             .on_action(cx.listener(|this, _: &NewTab, window, cx| this.new_file(window, cx)))
+            .on_action(cx.listener(|this, _: &NextFile, window, cx| {
+                this.activate((this.active + 1) % this.docs.len(), window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &PreviousFile, window, cx| {
+                let previous = this.active.checked_sub(1).unwrap_or(this.docs.len() - 1);
+                this.activate(previous, window, cx);
+            }))
             .on_action(cx.listener(|this, _: &Open, window, cx| this.open(window, cx)))
             .on_action(cx.listener(|this, action: &OpenRecent, window, cx| {
                 this.open_recent(PathBuf::from(action.path.as_ref()), window, cx)

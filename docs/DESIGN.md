@@ -90,8 +90,10 @@ Light so they stay readable.
 
 ## Type
 
-- **Interface:** the system's own font. That is Segoe UI Variable on Windows
-  and SF Pro on macOS. Body 13 px, labels 12 px, titles 16 px semibold.
+- **Interface:** the system's own font. That is Segoe UI Variable on Windows,
+  SF Pro on macOS, and the desktop's `system-ui` choice on Linux (resolved
+  through fontconfig). Body 14 px, labels 13 px, small print 12 px, titles
+  18 px semibold. Prose sits on a 21 px line for easy reading.
 - **Code:** JetBrains Mono, 15 px in the editor and 14 px in the output.
   Bundle it with the app, because most learners' computers do not have it.
 - **No ligatures.** `!=`, `<=` and `==` appear exactly as typed.
@@ -120,6 +122,9 @@ it stands still.
 
 ## Layout
 
+The title band, the file tab strip, the Output header and the view headers
+share one height (42 px at 100 %), so every horizontal edge lines up.
+
 From top to bottom:
 
 1. **Title band** (chrome). Windows: the menus on the left and the window
@@ -128,11 +133,17 @@ From top to bottom:
    and Run end where the editor column ends, over the code they act on. The
    band above the side panel holds nothing else.
 2. **File tab strip** (chrome). Each file is a raised rounded tab, with its
-   icon, its name, a dot when unsaved, and a close button.
+   icon, its name, a dot when unsaved, and a close button. The strip scrolls
+   when the files do not fit; Ctrl+Tab and Ctrl+Shift+Tab move between files
+   and bring the chosen tab into view.
 3. **Editor** (content), with Output and Shell below it. The Output header is
-   chrome, holding a segmented Output/Shell switch and a clear button.
+   chrome, holding a segmented Output/Shell switch and a clear button. Under
+   the lines sits the answer box: a rounded, bordered composer with a round
+   send button, like the message box in a chat app. While a program waits for
+   `input()`, the composer is outlined in the accent.
 4. **On the right:** a narrow icon rail for the views, then the open view
-   (Assistant by default) on chrome.
+   (Assistant by default) on chrome. The side takes at most 42 % of the
+   window, so the code always keeps the larger share.
 5. **Status bar** (chrome). On the left, a coloured dot with the run state and
    the Python version. On the right, the cursor position, spaces, encoding and
    the text size with − and +.
@@ -141,8 +152,8 @@ The window never scrolls as a whole. Each panel scrolls on its own.
 
 ## Writing
 
-- Plain words, short sentences, no exclamation marks except the one
-  established greeting, "No errors. Nice work!"
+- Plain words, short sentences, no exclamation marks. A finished run says
+  "Your program finished", not a cheer.
 - The Assistant always says what to do next, as numbered steps.
 
 ## Platform rules
