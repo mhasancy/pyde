@@ -68,14 +68,14 @@ The `Done` column is filled in as each feature is finished.
 | Outline | Yes (`syntax::outline`) | `Tree` | 6 | |
 | Program tree | Yes (`syntax::parse_tree`) | `Tree` | 6 | |
 | TODO | Yes (`syntax::todos`) | `VirtualList` | 6 | |
-| Notes | Needs work: where notes are saved | `Textarea` | 6 | |
+| Notes | Yes (`notes`: `<program>.pyde-notes`) | `Textarea` | 6 | |
 | Exception | Yes (debug events) | | 6 | |
 | Stack | Yes (debug events) | `VirtualList` | 6 | |
 | Variables | Yes (debug events) | `Table` | 6 | |
 | Heap | Yes (debug events) | `Table` | 6 | |
 | Object inspector | Yes (debug events) | `Tree` | 6 | |
 | Program arguments | Yes (`RunRequest.args`) | `Input` | 6 | |
-| Plotter | Needs work: numbers from output | `plot` | 6 | |
+| Plotter | Yes (`plot`: final values of each run) | `plot` | 6 | |
 
 ## Run menu
 
@@ -103,7 +103,7 @@ The `Done` column is filled in as each feature is finished.
 | Settings (macOS) / Options (Windows) | Yes (`settings`) | `setting` | 3 | |
 | Local tutor (Ollama) | Yes (`ai`) | `Select`, `text` | 5 | |
 | PyDE Help | n/a | `Dialog`, `text` | 6 | |
-| Version History | **No**: copy the list from `main`'s `versions.ts` | `Dialog` | 6 | |
+| Version History | Yes (`versions`) | `Dialog` | 6 | |
 | Check for Updates… | **No**: `main` uses the Tauri updater | `Notification` | 8 | |
 | Send Feedback… (pre-filled GitHub issue) | Yes (`report`) | | 6 | |
 | About PyDE | n/a | `Dialog` (Windows), app menu (macOS) | 3 | |
@@ -112,7 +112,7 @@ The `Done` column is filled in as each feature is finished.
 
 | Setting | Core | Phase | Done |
 | --- | --- | --- | --- |
-| Theme: Light, Dark, Same as my computer | Needs work: cut down `theme.rs` | 2 | |
+| Theme: Light, Dark, Same as my computer | Yes (`theme`) | 2 | Core |
 | Text size | Yes | 3 | |
 | Interface size (100 to 200 %) | Yes | 3 | |
 | Spaces per indent (2, 4, 8) | Yes | 3 | |

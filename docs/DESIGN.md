@@ -46,6 +46,7 @@ Two layers of neutral surface: **content** (editor, output) and **chrome**
 | Text on accent | `#ffffff` | `#191919` |
 | Error | `#c91038` | `#f390ac` |
 | Success | `#347227` | `#a6e3a1` |
+| Warning | `#885b1e` | `#f9e2af` |
 
 - Blue is used only for the primary action (Run), the selected item, focus
   rings and links. Everything else is neutral.
@@ -65,7 +66,7 @@ Light so they stay readable.
 | Numbers, `True`, `False`, `None` | `#b24100` | `#fab387` | bold |
 | Operators | `#00709c` | `#89dceb` | bold |
 | Names | text colour | text colour | medium |
-| Comments | `#a1a1a3` | `#86868a` | italic |
+| Comments | `#76767b` | `#86868a` | italic |
 | Classes and types | `#965700` | `#f9e2af` | regular |
 
 ## Type

@@ -24,9 +24,7 @@ are all Rust. It runs on Windows, macOS and Linux and works fully offline.
 - **Optional local tutor.** If [Ollama](https://ollama.com) is installed, you
   can ask a local model for a longer explanation. It runs on your computer, so
   your code never leaves it.
-- **Modern UI.** Light, Dark or "same as my computer", neutral macOS light and
-  dark looks by default, PyLabs' own looks, every [Catppuccin](https://catppuccin.com)
-  flavour, the PyLabs teal accent and all 14 Catppuccin accent colours.
+- **Modern UI.** One Light theme and one Dark theme, or "Same as my computer".
 - **Small and fast.** One native window with no browser and no JavaScript. A
   Python process is warmed up ahead of time, and output is streamed in batches
   so even endless `print` loops do not freeze the window. Open files and unsaved

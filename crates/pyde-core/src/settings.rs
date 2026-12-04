@@ -23,8 +23,8 @@ pub struct Settings {
     pub tab_size: u32,
     /// Whether mistakes are underlined while typing.
     pub live_check: bool,
-    /// Whether the interface follows the system's light or dark setting.
-    pub theme: crate::theme::ThemeChoice,
+    /// Light, Dark, or the same as the computer.
+    pub theme: crate::theme::Mode,
 }
 
 impl Default for Settings {
@@ -36,7 +36,7 @@ impl Default for Settings {
             local_model: String::new(),
             tab_size: 4,
             live_check: true,
-            theme: crate::theme::ThemeChoice::default(),
+            theme: crate::theme::Mode::default(),
         }
     }
 }
@@ -79,9 +79,12 @@ pub fn load() -> Settings {
     let Some(path) = settings_path() else {
         return Settings::default();
     };
-    std::fs::read_to_string(path)
-        .ok()
-        .and_then(|text| serde_json::from_str::<Settings>(&text).ok())
+    parse(&std::fs::read_to_string(path).unwrap_or_default())
+}
+
+/// Read the text of a settings file, old or new.
+pub fn parse(text: &str) -> Settings {
+    serde_json::from_str::<Settings>(text)
         .unwrap_or_default()
         .sanitized()
 }
@@ -101,6 +104,7 @@ pub fn save(settings: &Settings) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::theme::Mode;
 
     #[test]
     fn the_defaults_are_sane() {
@@ -122,6 +126,27 @@ mod tests {
         assert_eq!(settings.font_size, 28);
         assert_eq!(settings.ui_scale, 100);
         assert_eq!(settings.tab_size, 4);
+    }
+
+    #[test]
+    fn an_old_theme_choice_becomes_the_new_setting() {
+        let old = r#"{"fontSize": 18, "theme": {"mode": "dark",
+            "light": "latte", "dark": "mocha", "accent": "mauve"}}"#;
+        let settings = parse(old);
+        assert_eq!(settings.theme, Mode::Dark);
+        assert_eq!(settings.font_size, 18);
+        let saved = serde_json::to_string(&settings).expect("writes");
+        assert!(saved.contains(r#""theme":"dark""#), "{saved}");
+        assert_eq!(parse(&saved), settings);
+    }
+
+    #[test]
+    fn an_unknown_theme_keeps_the_other_settings() {
+        for theme in [r#""sepia""#, "7", "null", r#"{"accent": "red"}"#] {
+            let settings = parse(&format!(r#"{{"tabSize": 2, "theme": {theme}}}"#));
+            assert_eq!(settings.theme, Mode::System, "{theme}");
+            assert_eq!(settings.tab_size, 2, "{theme}");
+        }
     }
 
     #[test]

@@ -13,33 +13,34 @@ pub fn to_color32(color: Color) -> Color32 {
 
 /// The colours the editor paints with.
 pub fn editor_theme(palette: &Palette) -> EditorTheme {
-    let color = |name: &str| to_color32(palette.color(name));
+    let code = &palette.syntax;
+    let muted = to_color32(palette.muted_text);
     EditorTheme {
         background: to_color32(palette.background),
-        gutter: to_color32(palette.chrome),
-        gutter_text: color("overlay1"),
-        gutter_text_current: color("lavender"),
-        current_line: to_color32(palette.foreground.with_alpha(26)),
-        selection: to_color32(palette.primary.with_alpha(70)),
-        caret: color("rosewater"),
-        text: to_color32(palette.foreground),
-        comment: color("overlay1"),
-        string: color("green"),
-        number: color("peach"),
-        keyword: color("mauve"),
-        function: color("blue"),
-        class: color("yellow"),
-        attribute: color("blue"),
-        parameter: color("maroon"),
-        builtin: color("red"),
-        decorator: color("yellow"),
-        type_name: color("yellow"),
-        operator: color("sky"),
-        punctuation: color("overlay2"),
-        error: to_color32(palette.destructive),
-        warning: color("yellow"),
-        error_line: to_color32(palette.destructive.with_alpha(38)),
-        debug_line: to_color32(palette.color("blue").with_alpha(38)),
+        gutter: to_color32(palette.surface),
+        gutter_text: muted,
+        gutter_text_current: to_color32(palette.accent),
+        current_line: to_color32(palette.text.with_alpha(26)),
+        selection: to_color32(palette.accent.with_alpha(70)),
+        caret: to_color32(palette.text),
+        text: to_color32(palette.text),
+        comment: to_color32(code.comment),
+        string: to_color32(code.string),
+        number: to_color32(code.number),
+        keyword: to_color32(code.keyword),
+        function: to_color32(code.call),
+        class: to_color32(code.class),
+        attribute: to_color32(code.call),
+        parameter: to_color32(code.name),
+        builtin: to_color32(code.call),
+        decorator: to_color32(code.class),
+        type_name: to_color32(code.class),
+        operator: to_color32(code.operator),
+        punctuation: muted,
+        error: to_color32(palette.error),
+        warning: to_color32(palette.warning),
+        error_line: to_color32(palette.error.with_alpha(38)),
+        debug_line: to_color32(palette.accent.with_alpha(38)),
     }
 }
 
@@ -73,30 +74,30 @@ fn build(palette: &Palette, dark: bool) -> egui::Visuals {
     visuals.panel_fill = to_color32(palette.background);
     visuals.window_fill = to_color32(palette.background);
     visuals.extreme_bg_color = to_color32(palette.background);
-    visuals.faint_bg_color = to_color32(palette.chrome);
-    visuals.override_text_color = Some(to_color32(palette.foreground));
-    visuals.hyperlink_color = to_color32(palette.primary);
-    visuals.selection.bg_fill = to_color32(palette.primary.with_alpha(70));
-    visuals.selection.stroke = Stroke::new(1.0, to_color32(palette.primary));
-    visuals.widgets.active.bg_fill = to_color32(palette.primary);
-    visuals.widgets.active.weak_bg_fill = to_color32(palette.primary.with_alpha(120));
-    visuals.widgets.active.fg_stroke = Stroke::new(1.0, to_color32(palette.primary_foreground));
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0, to_color32(palette.primary));
+    visuals.faint_bg_color = to_color32(palette.surface);
+    visuals.override_text_color = Some(to_color32(palette.text));
+    visuals.hyperlink_color = to_color32(palette.accent);
+    visuals.selection.bg_fill = to_color32(palette.accent.with_alpha(70));
+    visuals.selection.stroke = Stroke::new(1.0, to_color32(palette.accent));
+    visuals.widgets.active.bg_fill = to_color32(palette.accent);
+    visuals.widgets.active.weak_bg_fill = to_color32(palette.accent.with_alpha(120));
+    visuals.widgets.active.fg_stroke = Stroke::new(1.0, to_color32(palette.on_accent));
+    visuals.widgets.active.bg_stroke = Stroke::new(1.0, to_color32(palette.accent));
     visuals.widgets.inactive.bg_fill = to_color32(palette.control);
-    visuals.widgets.inactive.weak_bg_fill = to_color32(palette.accent_surface);
-    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, to_color32(palette.foreground));
-    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, to_color32(palette.control_border));
-    visuals.widgets.hovered.bg_fill = to_color32(palette.accent_surface);
-    visuals.widgets.hovered.weak_bg_fill = to_color32(palette.accent_surface);
-    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, to_color32(palette.foreground));
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, to_color32(palette.primary));
-    visuals.widgets.open.bg_fill = to_color32(palette.accent_surface);
-    visuals.widgets.open.weak_bg_fill = to_color32(palette.accent_surface);
-    visuals.widgets.open.fg_stroke = Stroke::new(1.0, to_color32(palette.foreground));
-    visuals.widgets.open.bg_stroke = Stroke::new(1.0, to_color32(palette.primary));
-    visuals.error_fg_color = to_color32(palette.destructive);
+    visuals.widgets.inactive.weak_bg_fill = to_color32(palette.control);
+    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, to_color32(palette.text));
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, to_color32(palette.text.with_alpha(31)));
+    visuals.widgets.hovered.bg_fill = to_color32(palette.control);
+    visuals.widgets.hovered.weak_bg_fill = to_color32(palette.control);
+    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, to_color32(palette.text));
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, to_color32(palette.accent));
+    visuals.widgets.open.bg_fill = to_color32(palette.control);
+    visuals.widgets.open.weak_bg_fill = to_color32(palette.control);
+    visuals.widgets.open.fg_stroke = Stroke::new(1.0, to_color32(palette.text));
+    visuals.widgets.open.bg_stroke = Stroke::new(1.0, to_color32(palette.accent));
+    visuals.error_fg_color = to_color32(palette.error);
     visuals.warn_fg_color = to_color32(palette.warning);
-    visuals.weak_text_color = Some(to_color32(palette.muted_foreground));
+    visuals.weak_text_color = Some(to_color32(palette.muted_text));
     visuals.weak_text_alpha = 0.75;
     visuals
 }

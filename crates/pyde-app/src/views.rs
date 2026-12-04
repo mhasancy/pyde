@@ -196,7 +196,7 @@ fn view_content(ui: &mut Ui, app: &mut PyDeApp) {
     ui.horizontal(|ui| {
         ui.label(
             RichText::new(id.label())
-                .color(style::to_color32(palette.primary))
+                .color(style::to_color32(palette.accent))
                 .size(14.0),
         );
     });
@@ -235,7 +235,7 @@ fn assistant(ui: &mut Ui, app: &mut PyDeApp) {
     if app.python_problem.is_some() {
         ui.label(
             RichText::new("Python was not found.")
-                .color(style::to_color32(palette.destructive))
+                .color(style::to_color32(palette.error))
                 .size(13.0),
         );
         ui.label("Install Python 3.10 or newer, then choose it in Run > Configure interpreter.");
@@ -268,7 +268,7 @@ fn assistant(ui: &mut Ui, app: &mut PyDeApp) {
     };
     ui.label(
         RichText::new(explanation.error_type.clone())
-            .color(style::to_color32(palette.destructive))
+            .color(style::to_color32(palette.error))
             .size(13.0),
     );
     if let Some(line) = explanation.line {
@@ -278,7 +278,7 @@ fn assistant(ui: &mut Ui, app: &mut PyDeApp) {
     ui.add(
         egui::Label::new(
             RichText::new(explanation.title.clone())
-                .color(style::to_color32(palette.foreground))
+                .color(style::to_color32(palette.text))
                 .size(15.0),
         )
         .wrap(),
@@ -291,7 +291,7 @@ fn assistant(ui: &mut Ui, app: &mut PyDeApp) {
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(format!("{}.", index + 1))
-                        .color(style::to_color32(palette.primary)),
+                        .color(style::to_color32(palette.accent)),
                 );
                 ui.add(egui::Label::new(RichText::new(step.clone()).size(12.5)).wrap());
             });
@@ -303,21 +303,21 @@ fn assistant(ui: &mut Ui, app: &mut PyDeApp) {
         ui.label(
             RichText::new("Instead of")
                 .size(11.5)
-                .color(style::to_color32(palette.muted_foreground)),
+                .color(style::to_color32(palette.muted_text)),
         );
         ui.add(
             egui::Label::new(
                 RichText::new(example.wrong.clone())
                     .monospace()
                     .size(12.0)
-                    .color(style::to_color32(palette.destructive)),
+                    .color(style::to_color32(palette.error)),
             )
             .wrap(),
         );
         ui.label(
             RichText::new("Write")
                 .size(11.5)
-                .color(style::to_color32(palette.muted_foreground)),
+                .color(style::to_color32(palette.muted_text)),
         );
         ui.add(
             egui::Label::new(
@@ -358,7 +358,7 @@ fn assistant(ui: &mut Ui, app: &mut PyDeApp) {
         ui.add_space(6.0);
         ui.label(
             RichText::new(format!("{} ↗", link.label))
-                .color(style::to_color32(palette.primary))
+                .color(style::to_color32(palette.accent))
                 .size(12.5),
         );
     }
@@ -390,7 +390,7 @@ fn birdseye(ui: &mut Ui, app: &mut PyDeApp) {
                 RichText::new(record.line.to_string())
                     .monospace()
                     .size(11.5)
-                    .color(style::to_color32(palette.muted_foreground)),
+                    .color(style::to_color32(palette.muted_text)),
             );
             let text = lines
                 .get(record.line as usize - 1)
@@ -403,7 +403,7 @@ fn birdseye(ui: &mut Ui, app: &mut PyDeApp) {
                     RichText::new(format!("{} = {}", value.name, value.repr))
                         .monospace()
                         .size(11.0)
-                        .color(style::to_color32(palette.primary)),
+                        .color(style::to_color32(palette.accent)),
                 );
             }
         });
@@ -501,7 +501,7 @@ fn values(ui: &mut Ui, app: &mut PyDeApp, detailed: bool) {
                     RichText::new(value.name.clone())
                         .monospace()
                         .size(12.5)
-                        .color(style::to_color32(palette.primary)),
+                        .color(style::to_color32(palette.accent)),
                 )
                 .sense(Sense::click()),
             );
@@ -514,13 +514,13 @@ fn values(ui: &mut Ui, app: &mut PyDeApp, detailed: bool) {
                 ui.label(
                     RichText::new(value.type_name.clone())
                         .size(11.0)
-                        .color(style::to_color32(palette.muted_foreground)),
+                        .color(style::to_color32(palette.muted_text)),
                 );
                 if let Some(length) = value.length {
                     ui.label(
                         RichText::new(format!("length {length}"))
                             .size(11.0)
-                            .color(style::to_color32(palette.muted_foreground)),
+                            .color(style::to_color32(palette.muted_text)),
                     );
                 }
                 if let Some(keys) = &value.keys {
@@ -528,7 +528,7 @@ fn values(ui: &mut Ui, app: &mut PyDeApp, detailed: bool) {
                         RichText::new(keys.join(", "))
                             .monospace()
                             .size(11.0)
-                            .color(style::to_color32(palette.muted_foreground)),
+                            .color(style::to_color32(palette.muted_text)),
                     );
                 }
             }
@@ -550,12 +550,12 @@ fn inspector(ui: &mut Ui, app: &mut PyDeApp) {
         RichText::new(value.name.clone())
             .monospace()
             .size(13.0)
-            .color(style::to_color32(palette.primary)),
+            .color(style::to_color32(palette.accent)),
     );
     ui.label(
         RichText::new(value.type_name.clone())
             .size(12.0)
-            .color(style::to_color32(palette.muted_foreground)),
+            .color(style::to_color32(palette.muted_text)),
     );
     ui.label(RichText::new(value.repr.clone()).monospace().size(12.5));
     if let Some(length) = value.length {
@@ -602,7 +602,7 @@ fn notes(ui: &mut Ui, app: &mut PyDeApp) {
             ui.label(
                 RichText::new(path.display().to_string())
                     .size(11.0)
-                    .color(style::to_color32(palette.muted_foreground)),
+                    .color(style::to_color32(palette.muted_text)),
             );
             if ui.button("Save note").clicked() {
                 match std::fs::write(path, &app.views.note) {
@@ -615,7 +615,7 @@ fn notes(ui: &mut Ui, app: &mut PyDeApp) {
             ui.label(
                 RichText::new("Save the file first to keep a note with it.")
                     .size(11.0)
-                    .color(style::to_color32(palette.muted_foreground)),
+                    .color(style::to_color32(palette.muted_text)),
             );
         }
     });
@@ -638,23 +638,23 @@ fn outline(ui: &mut Ui, app: &mut PyDeApp) {
             ui.label(
                 RichText::new(if item.is_class { "class" } else { "def" })
                     .size(10.5)
-                    .color(style::to_color32(palette.muted_foreground)),
+                    .color(style::to_color32(palette.muted_text)),
             );
             ui.label(
                 RichText::new(item.name.clone())
                     .monospace()
                     .size(12.5)
                     .color(style::to_color32(if item.is_class {
-                        palette.color("yellow")
+                        palette.warning
                     } else {
-                        palette.color("blue")
+                        palette.accent
                     })),
             );
             ui.label(
                 RichText::new(item.line.to_string())
                     .monospace()
                     .size(11.0)
-                    .color(style::to_color32(palette.muted_foreground)),
+                    .color(style::to_color32(palette.muted_text)),
             );
         });
     }
@@ -684,7 +684,7 @@ fn tree_rows(
             ui.label(
                 RichText::new(node.label.clone())
                     .size(10.5)
-                    .color(style::to_color32(palette.muted_foreground)),
+                    .color(style::to_color32(palette.muted_text)),
             );
             ui.label(RichText::new(node.code.clone()).monospace().size(12.0));
         });
@@ -713,9 +713,9 @@ fn stack(ui: &mut Ui, app: &mut PyDeApp) {
     }
     for frame in &frames {
         let colour = if frame.is_user {
-            style::to_color32(palette.foreground)
+            style::to_color32(palette.text)
         } else {
-            style::to_color32(palette.muted_foreground)
+            style::to_color32(palette.muted_text)
         };
         ui.horizontal(|ui| {
             ui.label(
@@ -747,7 +747,7 @@ fn stack(ui: &mut Ui, app: &mut PyDeApp) {
     ui.label(
         RichText::new("Faded rows are inside Python itself, not your file.")
             .size(11.0)
-            .color(style::to_color32(palette.muted_foreground)),
+            .color(style::to_color32(palette.muted_text)),
     );
 }
 
@@ -765,7 +765,7 @@ fn exception(ui: &mut Ui, app: &mut PyDeApp) {
         RichText::new(report.error_type.clone())
             .monospace()
             .size(13.0)
-            .color(style::to_color32(palette.destructive)),
+            .color(style::to_color32(palette.error)),
     );
     ui.label(RichText::new(report.message.clone()).monospace().size(12.0));
     if let Some(line) = report.line {
@@ -779,7 +779,7 @@ fn arguments(ui: &mut Ui, app: &mut PyDeApp) {
     ui.label(
         RichText::new("The words arrive in the program as sys.argv.")
             .size(12.0)
-            .color(style::to_color32(palette.muted_foreground)),
+            .color(style::to_color32(palette.muted_text)),
     );
     let mut text = app.args_line.clone();
     let response = ui.add(
@@ -861,13 +861,13 @@ fn plotter(ui: &mut Ui, app: &mut PyDeApp) {
         if path.len() > 1 {
             painter.line_segment(
                 [path[0], path[path.len() - 1]],
-                Stroke::new(1.5, style::to_color32(palette.primary)),
+                Stroke::new(1.5, style::to_color32(palette.accent)),
             );
             for (index, point) in path.iter().enumerate() {
                 if index + 1 < path.len() {
                     painter.line_segment(
                         [*point, path[index + 1]],
-                        Stroke::new(1.5, style::to_color32(palette.primary)),
+                        Stroke::new(1.5, style::to_color32(palette.accent)),
                     );
                 }
             }
@@ -889,7 +889,7 @@ fn todo(ui: &mut Ui, app: &mut PyDeApp) {
                 RichText::new(item.line.to_string())
                     .monospace()
                     .size(11.5)
-                    .color(style::to_color32(palette.muted_foreground)),
+                    .color(style::to_color32(palette.muted_text)),
             );
             ui.label(RichText::new(item.text.clone()).size(12.5));
         });

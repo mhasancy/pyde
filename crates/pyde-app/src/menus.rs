@@ -2,7 +2,7 @@
 
 use egui::{RichText, Ui};
 
-use pyde_core::theme::{ACCENTS, Mode};
+use pyde_core::theme::Mode;
 
 use crate::app::{PyDeApp, file_name};
 use crate::style;
@@ -34,9 +34,9 @@ fn run_button(ui: &mut Ui, app: &mut PyDeApp) {
     let response = ui.add(
         egui::Button::new(RichText::new(label).size(12.5))
             .fill(style::to_color32(if busy {
-                palette.destructive
+                palette.error
             } else {
-                palette.primary
+                palette.accent
             }))
             .stroke(egui::Stroke::NONE)
             .corner_radius(egui::CornerRadius::same(12))
@@ -62,76 +62,15 @@ fn theme_button(ui: &mut Ui, app: &mut PyDeApp) {
 
 /// The theme menu.
 fn theme_menu(ui: &mut Ui, app: &mut PyDeApp) {
-    let palette = app.palette.clone();
-    ui.label(RichText::new("Mode").size(12.0));
-    ui.horizontal(|ui| {
-        for mode in [Mode::Light, Mode::Dark, Mode::System] {
-            let selected = app.theme.mode == mode;
-            if ui.selectable_label(selected, mode.label()).clicked() {
-                app.theme.mode = mode;
-                app.settings.theme = app.theme.clone();
-                let _ = pyde_core::settings::save(&app.settings);
-            }
-        }
-    });
-    ui.add_space(4.0);
-    let dark = app.palette.flavor.dark;
-    let flavors: Vec<(&str, &str)> = pyde_core::theme::FLAVORS
-        .iter()
-        .filter(|flavor| flavor.dark == dark)
-        .map(|flavor| (flavor.id, flavor.label))
-        .collect();
-    ui.label(RichText::new(if dark { "Dark theme" } else { "Light theme" }).size(12.0));
-    for (id, label) in flavors {
-        let selected = if dark {
-            app.theme.dark == id
-        } else {
-            app.theme.light == id
-        };
-        if ui.selectable_label(selected, label).clicked() {
-            if dark {
-                app.theme.dark = id.to_string();
-            } else {
-                app.theme.light = id.to_string();
-            }
-            app.settings.theme = app.theme.clone();
+    for mode in [Mode::Light, Mode::Dark, Mode::System] {
+        if ui
+            .selectable_label(app.theme == mode, mode.label())
+            .clicked()
+        {
+            app.set_theme(mode);
             let _ = pyde_core::settings::save(&app.settings);
         }
     }
-    ui.add_space(4.0);
-    ui.label(
-        RichText::new(format!(
-            "Accent — {}",
-            pyde_core::theme::accent_label(&app.theme.accent)
-        ))
-        .size(12.0),
-    );
-    egui::Grid::new("accents")
-        .num_columns(5)
-        .spacing([6.0, 6.0])
-        .show(ui, |ui| {
-            for accent in ACCENTS {
-                let colour =
-                    style::to_color32(pyde_core::theme::accent_of(app.palette.flavor, accent));
-                let selected = app.theme.accent == accent;
-                let (rect, response) =
-                    ui.allocate_exact_size(egui::emath::vec2(22.0, 22.0), egui::Sense::click());
-                ui.painter().circle_filled(rect.center(), 10.0, colour);
-                if selected {
-                    ui.painter().circle_stroke(
-                        rect.center(),
-                        11.0,
-                        egui::Stroke::new(2.0, style::to_color32(palette.foreground)),
-                    );
-                }
-                if response.clicked() {
-                    app.theme.accent = accent.to_string();
-                    app.settings.theme = app.theme.clone();
-                    let _ = pyde_core::settings::save(&app.settings);
-                }
-                response.on_hover_text(pyde_core::theme::accent_label(accent));
-            }
-        });
 }
 
 /// The File menu.

@@ -1,6 +1,6 @@
 # PyDE on GPUI: rebuild plan
 
-Status: approved 2026-12-04. Phases 0, 1 and 1b are done. Phase 2 is next.
+Status: approved 2026-12-04. Phases 0 to 2 are done. Phase 3 is next.
 Phase 1 results: [PARITY.md](PARITY.md) and [GPUI_SPIKE.md](GPUI_SPIKE.md).
 Phase 1b result: [DESIGN.md](DESIGN.md), the design every later phase builds to.
 
@@ -130,7 +130,7 @@ end of the plan to the start.
   `main`'s layout, captured next to `main`'s own screenshots.
 - [DESIGN.md](DESIGN.md): the design system that phases 3 to 7 follow.
 
-### Phase 2: core clean-up
+### Phase 2: core clean-up (done)
 
 - Cut `theme.rs` down to Light and Dark, with the token names above.
 - Read old settings files and move users to the new theme setting.
