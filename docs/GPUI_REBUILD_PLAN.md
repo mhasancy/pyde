@@ -1,6 +1,6 @@
 # PyDE on GPUI: rebuild plan
 
-Status: approved 2026-12-04. Phases 0 to 4 are done. Phase 5 is next.
+Status: approved 2026-12-04. Phases 0 to 5 are done. Phase 6 is next.
 Phase 1 results: [PARITY.md](PARITY.md) and [GPUI_SPIKE.md](GPUI_SPIKE.md).
 Phase 1b result: [DESIGN.md](DESIGN.md), the design every later phase builds to.
 
@@ -170,13 +170,27 @@ end of the plan to the start.
   Not yet checked: Print on a Mac, and the completion list against a real
   Python helper in the running app.
 
-### Phase 5: run, debug, assistant
+### Phase 5: run, debug, assistant (done)
 
 - Output panel with input, Shell, Run in terminal, program arguments, the debug
   bar, the current-line marker, and the Assistant panel with the explainer and
   the local tutor.
 - Done when: every example in `examples/` runs, debugs and explains the same
   way as on `main`.
+- Result: the Run menu works, except Record Values, Visualize and Configure
+  Interpreter (phase 6). The Output panel takes typed answers, Ctrl+D for
+  end of input, and Up and Down for earlier answers. The Shell is its own
+  `>>>` process, started when it is first shown. The debug bar matches
+  `main`: where the program waits, the values the line uses, and how Python
+  works the line out. Main's shortcuts are kept (Ctrl+F8 Run to Line,
+  Ctrl+F12 Continue, Ctrl+T Run in a Terminal Window off the Mac). One
+  addition: Step Over or Step Into with nothing running starts Debug
+  Slowly. The runner already passes program arguments; the view to type them
+  is phase 6 with the other views. Headless tests in
+  `crates/pyde-app/tests/run.rs` run both examples, answer `input()`, stop a
+  program, use the Shell, and step through the debugger with a real Python.
+  Screenshots: `docs/screenshots/app-windows-{error,debug}-*.png`. Not yet
+  checked: the local tutor against a running Ollama, and a Mac.
 
 ### Phase 6: views and tools
 

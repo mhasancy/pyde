@@ -12,7 +12,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Selectable as _, Sizable as _,
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::actions::RunProgram;
+use crate::actions::{RunProgram, StopProgram};
 use crate::appearance::BASE_SIZE;
 
 /// Body text.
@@ -31,17 +31,28 @@ pub fn u(design_px: f32) -> Rems {
 }
 
 /// The blue capsule that runs the program: the one primary action on screen.
-pub fn run_button() -> Button {
-    Button::new("run")
-        .primary()
+/// While the program runs, it stops it instead.
+pub fn run_button(running: bool) -> Button {
+    let button = Button::new("run")
         .rounded(ButtonRounded::Size(px(999.)))
         .h(u(26.))
         .px(u(12.))
-        .icon(Icon::new(IconName::Play).size(u(11.)))
-        .label("Run")
-        .font_weight(FontWeight::SEMIBOLD)
-        .tooltip_with_action("Run the program", &RunProgram, None)
-        .on_click(|_, window, cx| window.dispatch_action(Box::new(RunProgram), cx))
+        .font_weight(FontWeight::SEMIBOLD);
+    if running {
+        button
+            .danger()
+            .icon(Icon::new(IconName::Square).size(u(10.)))
+            .label("Stop")
+            .tooltip_with_action("Stop the program", &StopProgram, None)
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(StopProgram), cx))
+    } else {
+        button
+            .primary()
+            .icon(Icon::new(IconName::Play).size(u(11.)))
+            .label("Run")
+            .tooltip_with_action("Run the program", &RunProgram, None)
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(RunProgram), cx))
+    }
 }
 
 /// A quiet square icon button. `selected` tints it with the accent.

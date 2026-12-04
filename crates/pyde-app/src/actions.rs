@@ -87,6 +87,7 @@ actions!(
         RunInTerminal,
         StopProgram,
         StopShell,
+        EndInput,
         VisualizeProgram,
         ConfigureInterpreter,
         // Tools

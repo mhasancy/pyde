@@ -4,11 +4,12 @@
 //! The layout is the one in `docs/DESIGN.md`. Panels that later phases fill
 //! in (running, the Assistant's explanations) show a calm empty state now.
 //! The file commands are in `files`, the line commands and Go to Line in
-//! `editing`, and find and replace in `find`.
+//! `editing`, find and replace in `find`, and running and debugging in `run`.
 
 mod editing;
 mod files;
 mod find;
+mod run;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -18,7 +19,9 @@ use std::time::Duration;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::input::{Diagnostic, DiagnosticSeverity};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Editor, EditorState, InputEvent, Rope, RopeExt as _, TabSize};
+use gpui_kit::component::input::{
+    Editor, EditorState, InputEvent, InputState, Rope, RopeExt as _, TabSize,
+};
 use gpui_kit::component::menu::{AppMenuBar, DropdownMenu as _};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{
@@ -32,13 +35,15 @@ use pyde_core::theme::Mode;
 
 use crate::actions::*;
 use crate::appearance::{self, Prefs};
-use crate::components::{
-    BODY, LABEL, SMALL, empty_state, icon_button, rail_button, run_button, segmented, u,
-};
+use crate::assistant::Advice;
+use crate::components::{BODY, LABEL, SMALL, icon_button, rail_button, run_button, segmented, u};
+use crate::console::Console;
 use crate::document::{self, Document};
 use crate::{code_help, dialogs, platform};
 
 use find::Find;
+use run::RunState;
+pub use run::Status;
 
 /// The views' icon rail and the open view to its right.
 const RAIL_WIDTH: f32 = 40.;
@@ -78,6 +83,17 @@ pub struct Workspace {
     asking: bool,
     /// Kept while the Go to Line dialog is open.
     dialog_events: Option<Subscription>,
+    /// What the program printed, and the answers typed for it.
+    output: Console,
+    /// The interactive Python shell.
+    shell: Console,
+    run: RunState,
+    /// What the Assistant shows.
+    pub(crate) advice: Advice,
+    /// The program as it was last run, for the tutor.
+    last_source: String,
+    /// The words the program is given, as on a command line.
+    program_args: Vec<String>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -94,6 +110,29 @@ impl Workspace {
         ];
         subscriptions.extend(find_events);
 
+        let output = Console::new("Type your answer and press Enter", window, cx);
+        let shell = Console::new("Type a line of Python and press Enter", window, cx);
+        subscriptions.extend([
+            cx.subscribe_in(
+                &output.input,
+                window,
+                |this, _, event: &InputEvent, window, cx| {
+                    if let InputEvent::PressEnter { .. } = event {
+                        this.send_answer(window, cx);
+                    }
+                },
+            ),
+            cx.subscribe_in(
+                &shell.input,
+                window,
+                |this, _, event: &InputEvent, window, cx| {
+                    if let InputEvent::PressEnter { .. } = event {
+                        this.send_shell_line(window, cx);
+                    }
+                },
+            ),
+        ]);
+
         let mut this = Self {
             docs: Vec::new(),
             active: 0,
@@ -105,6 +144,12 @@ impl Workspace {
             python: PythonState::Looking,
             asking: false,
             dialog_events: None,
+            output,
+            shell,
+            run: RunState::default(),
+            advice: Advice::Idle,
+            last_source: String::new(),
+            program_args: Vec::new(),
             _subscriptions: subscriptions,
         };
 
@@ -273,6 +318,8 @@ impl Workspace {
             return;
         };
         let id = self.docs[index].id;
+        // The marked line may not be that line any more.
+        self.docs[index].set_marker(None, cx);
         // Typing marks the file at once; the check then says whether the text
         // is really different from the saved file (after an undo, say).
         if !self.docs[index].dirty {
@@ -416,6 +463,7 @@ impl Workspace {
         if appearance::persist(cx) {
             store_session(&self.session(cx), next_session_write());
         }
+        self.run.stop_everything();
         true
     }
 
@@ -434,6 +482,7 @@ impl Workspace {
                 if appearance::persist(cx) {
                     store_session(&session, next_session_write());
                 }
+                this.run.stop_everything();
                 if quit {
                     cx.quit();
                 } else {
@@ -572,7 +621,7 @@ impl Workspace {
             .gap(u(6.))
             .pr(u(8.))
             .child(self.theme_button(cx))
-            .child(run_button());
+            .child(run_button(self.program_running()));
 
         // The window buttons (Windows, Linux) fill part of the band over the
         // side panel; the rest stays empty so the actions line up.
@@ -701,21 +750,151 @@ impl Workspace {
             .child(new_file)
     }
 
+    /// Whether a program is running or waiting in the debugger.
+    pub fn program_running(&self) -> bool {
+        self.run
+            .program
+            .as_ref()
+            .is_some_and(|program| program.is_running())
+    }
+
+    /// What the program printed so far, for tests and copying.
+    pub fn output_text(&self) -> String {
+        self.output.text()
+    }
+
+    /// What the Shell shows so far.
+    pub fn shell_text(&self) -> String {
+        self.shell.text()
+    }
+
+    /// Whether the running program runs in the debugger.
+    pub fn debugging(&self) -> bool {
+        self.run
+            .program
+            .as_ref()
+            .is_some_and(|program| program.is_running() && program.debug.is_some())
+    }
+
+    /// Where the last program got to, if one ran.
+    pub fn program_status(&self) -> Option<&Status> {
+        self.run.program.as_ref().map(|program| &program.status)
+    }
+
+    /// What the Assistant shows.
+    pub fn advice(&self) -> &Advice {
+        &self.advice
+    }
+
+    /// The line where the learner types for the program, or for the Shell.
+    pub fn input_for(&self, shell: bool) -> &Entity<InputState> {
+        if shell {
+            &self.shell.input
+        } else {
+            &self.output.input
+        }
+    }
+
+    /// The line where the learner types for the program, or for the shell.
+    fn console_input(&self, shell: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let console = if shell { &self.shell } else { &self.output };
+        let entity = cx.entity().downgrade();
+        let prompt = if shell { "›" } else { "⏎" };
+        let theme = cx.theme();
+        let row = h_flex()
+            .id(if shell { "shell-input" } else { "output-input" })
+            .key_context("ConsoleInput")
+            .flex_shrink_0()
+            .px(u(8.))
+            .py(u(4.))
+            .gap(u(6.))
+            .items_center()
+            .border_t_1()
+            .border_color(theme.border)
+            .bg(theme.background)
+            .child(
+                div()
+                    .text_color(theme.muted_foreground)
+                    .text_size(u(LABEL))
+                    .child(prompt),
+            )
+            .child(
+                div().flex_1().child(
+                    gpui_kit::component::input::Input::new(&console.input)
+                        .small()
+                        .appearance(false),
+                ),
+            )
+            .when(!shell, |this| {
+                this.child(
+                    Button::new("end-input")
+                        .ghost()
+                        .xsmall()
+                        .label("End input")
+                        .tooltip_with_action(
+                            "Tell the program there is no more input",
+                            &EndInput,
+                            Some("ConsoleInput"),
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.end_input(cx))),
+                )
+            });
+        let row = row.on_action(cx.listener(|this, _: &EndInput, _, cx| this.end_input(cx)));
+        Console::history_keys(row, move |older, window, cx| {
+            entity
+                .update(cx, |this, cx| {
+                    let console = if shell {
+                        &mut this.shell
+                    } else {
+                        &mut this.output
+                    };
+                    console.recall(older, window, cx);
+                })
+                .ok();
+        })
+    }
+
     fn output_panel(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let this = cx.entity().downgrade();
         let switch = segmented(
             "output-switch",
             &["Output", "Shell"],
             usize::from(self.shell_selected),
-            move |index, _, cx| {
+            move |index, window, cx| {
                 this.update(cx, |this, cx| {
-                    this.shell_selected = index == 1;
-                    cx.notify();
+                    if index == 1 {
+                        this.show_shell(false, window, cx);
+                    } else {
+                        this.shell_selected = false;
+                        cx.notify();
+                    }
                 })
                 .ok();
             },
             cx,
         );
+        let shell = self.shell_selected;
+        let clear = icon_button("clear", IconName::Eraser, "Clear").on_click(cx.listener(
+            move |this, _, _, cx| {
+                if shell {
+                    this.shell.clear();
+                } else {
+                    this.output.clear();
+                }
+                cx.notify();
+            },
+        ));
+        let show_input = shell || self.program_running();
+        let input = show_input.then(|| self.console_input(shell, cx));
+        let console = if shell { &self.shell } else { &self.output };
+        let empty = console.log.borrow().is_empty();
+        let log = console.log_view();
+        let hint = if shell {
+            "Type a line of Python below and press Enter to try it at once."
+        } else {
+            "Press Run or F5. What your program prints appears here."
+        };
+        let font_size = appearance::settings(cx).font_size as f32 - 1.;
         let theme = cx.theme();
         let header = h_flex()
             .h(u(32.))
@@ -738,12 +917,25 @@ impl Workspace {
                     )
                     .child(switch),
             )
-            .child(icon_button("clear", IconName::Eraser, "Clear").disabled(true));
+            .child(clear);
 
-        let hint = if self.shell_selected {
-            "Type a line of Python here to try it at once. The shell is not ready yet."
+        let body = if empty {
+            div()
+                .px(u(12.))
+                .py(u(8.))
+                .text_size(u(BODY))
+                .text_color(theme.muted_foreground)
+                .child(hint)
+                .into_any_element()
         } else {
-            "Press Run or F5. What your program prints appears here."
+            log.size_full()
+                .px(u(12.))
+                .py(u(8.))
+                .font_family(theme.mono_font_family.clone())
+                // Points, as the editor's text size is, not interface units.
+                .text_size(px(font_size))
+                .line_height(px((font_size * 1.55).round()))
+                .into_any_element()
         };
         v_flex()
             .h(u(OUTPUT_HEIGHT))
@@ -753,17 +945,175 @@ impl Workspace {
                 div()
                     .id("output")
                     .flex_1()
-                    .overflow_y_scroll()
-                    .px(u(12.))
-                    .py(u(8.))
+                    .min_h_0()
                     .bg(theme.background)
-                    .text_size(u(BODY))
-                    .text_color(theme.muted_foreground)
-                    .child(hint),
+                    .child(body),
             )
+            .children(input)
+    }
+
+    /// The debugger's buttons, over the code while a program is debugged.
+    fn debug_bar(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let program = self.run.program.as_ref()?;
+        program.debug?;
+        if !program.is_running() {
+            return None;
+        }
+        let theme = cx.theme();
+        if let Some(message) = &program.debug_error {
+            return Some(
+                h_flex()
+                    .id("debug-bar")
+                    .flex_shrink_0()
+                    .h(u(32.))
+                    .px(u(12.))
+                    .items_center()
+                    .bg(theme.title_bar)
+                    .border_b_1()
+                    .border_color(theme.border)
+                    .text_size(u(LABEL))
+                    .text_color(theme.muted_foreground)
+                    .child(format!("The Debugger did not join the program: {message}"))
+                    .into_any_element(),
+            );
+        }
+        let (title, inside, values, steps) = match &program.status {
+            Status::Paused {
+                line,
+                inside,
+                values,
+                steps,
+            } => (
+                format!("Waiting at line {line}"),
+                inside.as_ref().map(|name| format!(", inside {name}")),
+                values.clone(),
+                steps.clone(),
+            ),
+            _ => ("Running…".to_string(), None, Vec::new(), Vec::new()),
+        };
+        let paused = matches!(program.status, Status::Paused { .. });
+        let mono = theme.mono_font_family.clone();
+        let chip = |(name, value): (String, String)| {
+            div()
+                .flex_shrink_0()
+                .px(u(6.))
+                .rounded(u(4.))
+                .bg(theme.muted)
+                .font_family(mono.clone())
+                .text_size(u(SMALL))
+                .child(format!("{name} = {value}"))
+        };
+        let chips: Vec<_> = values.into_iter().map(chip).collect();
+        // Like Thonny: how Python works the line out, innermost part first.
+        let steps_row = (steps.len() > 1).then(|| {
+            let last = steps.len() - 1;
+            h_flex()
+                .flex_wrap()
+                .gap_x(u(4.))
+                .px(u(12.))
+                .pb(u(6.))
+                .font_family(mono.clone())
+                .text_size(u(SMALL))
+                .children(steps.into_iter().enumerate().map(|(index, step)| {
+                    h_flex()
+                        .gap(u(4.))
+                        .when(index > 0, |this| {
+                            this.child(div().text_color(theme.muted_foreground).child("→"))
+                        })
+                        .child(
+                            div()
+                                .when(index == last, |this| this.text_color(theme.primary))
+                                .child(step),
+                        )
+                }))
+        });
+        let button =
+            |id: &'static str, icon: IconName, label: &'static str, action: Box<dyn Action>| {
+                Button::new(id)
+                    .ghost()
+                    .xsmall()
+                    .icon(Icon::new(icon).size(u(13.)))
+                    .label(label)
+                    .disabled(!paused)
+                    .tooltip_with_action(label, action.as_ref(), None)
+                    .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx))
+            };
+        let row = h_flex()
+            .h(u(32.))
+            .px(u(8.))
+            .gap(u(4.))
+            .items_center()
+            .child(
+                Icon::new(IconName::Bug)
+                    .size(u(14.))
+                    .text_color(theme.primary),
+            )
+            .child(
+                h_flex()
+                    .flex_shrink_0()
+                    .text_size(u(LABEL))
+                    .pr(u(6.))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+                    .children(
+                        inside.map(|inside| div().text_color(theme.muted_foreground).child(inside)),
+                    ),
+            )
+            .child(
+                h_flex()
+                    .id("debug-values")
+                    .flex_1()
+                    .min_w_0()
+                    .gap(u(4.))
+                    .overflow_x_scroll()
+                    .children(chips),
+            )
+            .child(button(
+                "step-over",
+                IconName::CornerDownRight,
+                "Step Over",
+                Box::new(StepOver),
+            ))
+            .child(button(
+                "step-into",
+                IconName::ArrowDownToLine,
+                "Step Into",
+                Box::new(StepInto),
+            ))
+            .child(button(
+                "step-out",
+                IconName::ArrowUpFromLine,
+                "Step Out",
+                Box::new(StepOut),
+            ))
+            .child(button(
+                "run-to-line",
+                IconName::ArrowDownToDot,
+                "Run to Line",
+                Box::new(RunToLine),
+            ))
+            .child(button(
+                "continue",
+                IconName::Play,
+                "Continue",
+                Box::new(Continue),
+            ));
+        Some(
+            v_flex()
+                .id("debug-bar")
+                .flex_shrink_0()
+                .bg(theme.title_bar)
+                .border_b_1()
+                .border_color(theme.border)
+                .child(row)
+                .children(steps_row)
+                .into_any_element(),
+        )
     }
 
     fn side_panel(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let content = self
+            .assistant_open
+            .then(|| crate::assistant::content(&self.advice, cx));
         let theme = cx.theme();
         let rail = v_flex()
             .w(u(RAIL_WIDTH))
@@ -785,7 +1135,7 @@ impl Workspace {
                 .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleAssistant), cx)),
             );
 
-        let panel = self.assistant_open.then(|| {
+        let panel = content.map(|content| {
             let header = h_flex()
                 .h(u(34.))
                 .flex_shrink_0()
@@ -809,13 +1159,15 @@ impl Workspace {
                 .border_l_1()
                 .border_color(theme.border)
                 .child(header)
-                .child(div().flex_1().p(u(14.)).child(empty_state(
-                    IconName::Lightbulb,
-                    "Nothing to explain yet",
-                    "Run your program. If it stops with an error, you will see here \
-                     what went wrong and how to fix it.",
-                    cx,
-                )))
+                .child(
+                    div()
+                        .id("assistant")
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .p(u(14.))
+                        .child(content),
+                )
         });
 
         h_flex()
@@ -839,10 +1191,18 @@ impl Workspace {
             rope.slice(line_start..offset).chars().count()
         };
         let problems = editor.diagnostics().map_or(0, |set| set.len());
-        let (dot, python) = match &self.python {
+        let (ready_dot, python) = match &self.python {
             PythonState::Looking => (theme.muted_foreground, "Looking for Python…".to_string()),
             PythonState::Found(version) => (theme.success, format!("Python {version}")),
             PythonState::Missing => (theme.danger, "Python not found".to_string()),
+        };
+        let (dot, state) = match self.run.program.as_ref().map(|program| &program.status) {
+            None => (ready_dot, "Ready".to_string()),
+            Some(Status::Running) => (theme.primary, "Running".to_string()),
+            Some(Status::Paused { line, .. }) => (theme.warning, format!("Waiting at line {line}")),
+            Some(Status::Finished) => (theme.success, "Finished".to_string()),
+            Some(Status::Failed) => (theme.danger, "Error".to_string()),
+            Some(Status::Stopped) => (theme.muted_foreground, "Stopped".to_string()),
         };
         let check = match problems {
             0 => "No problems found".to_string(),
@@ -878,7 +1238,7 @@ impl Workspace {
                             .gap(u(6.))
                             .items_center()
                             .child(div().size(u(7.)).rounded_full().bg(dot))
-                            .child("Ready"),
+                            .child(state),
                     )
                     .child(python)
                     .when(settings.live_check, |this| this.child(check)),
@@ -970,11 +1330,13 @@ fn store_session(session: &Session, order: u64) {
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let find_bar = self.find.open.then(|| self.find_bar(cx));
+        let debug_bar = self.debug_bar(cx);
         let editor_column = v_flex()
             .flex_1()
             .min_w_0()
             .h_full()
             .child(self.file_tabs(cx))
+            .children(debug_bar)
             .children(find_bar)
             .child(
                 div()
@@ -1008,6 +1370,7 @@ impl Render for Workspace {
             .map(|this| self.file_actions(this, cx))
             .map(|this| self.edit_actions(this, cx))
             .map(|this| self.find_actions(this, cx))
+            .map(|this| self.run_actions(this, cx))
             .child(title_bar)
             .child(
                 h_flex()
