@@ -1,0 +1,13 @@
+# A throwaway window that tests GPUI Kit before the real app is written.
+# It has its own workspace so it never slows down or breaks the main build.
+
+[package]
+name = "pyde-gpui-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+gpui-kit = { version = "=0.12.0", features = ["tree-sitter-python"] }
+
+[workspace]

@@ -1,6 +1,7 @@
 # PyDE on GPUI: rebuild plan
 
-Status: approved 2026-12-04. Phase 0 is done. Phase 1 is next.
+Status: approved 2026-12-04. Phases 0 and 1 are done. Phase 2 is next.
+Phase 1 results: [PARITY.md](PARITY.md) and [GPUI_SPIKE.md](GPUI_SPIKE.md).
 
 ## Goal
 
@@ -37,7 +38,9 @@ system, and match the features of `main` on GitHub (the Tauri and React app).
   - AccessKit accessibility, and UI tests in headless windows
 - Native file pickers and alerts come from GPUI itself (`prompt_for_paths`,
   `prompt_for_new_path`, `window.prompt`), so they are the system's own.
-- Rust 1.99 and edition 2024, as now.
+- Rust 1.100 or newer (GPUI needs it), edition 2024.
+- One tree-sitter for the whole app: `pyde-core` uses the same version as
+  GPUI Kit (0.26 now), because Cargo allows only one in a program.
 
 ## Native on each system
 
