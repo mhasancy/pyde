@@ -32,11 +32,9 @@ fn the_window_draws() {
 fn the_window_draws_in_every_theme() {
     for mode in [pyde_core::theme::Mode::Light, pyde_core::theme::Mode::Dark] {
         let mut app = PyDeApp::new();
-        app.theme.mode = mode;
-        app.settings.theme = app.theme.clone();
-        let dark = mode == pyde_core::theme::Mode::Dark;
-        app.system_dark = dark;
-        app.palette = pyde_app::app::build_palette(&app.theme, dark);
+        app.set_theme(mode);
+        assert_eq!(app.settings.theme, mode);
+        assert_eq!(app.palette.dark, mode == pyde_core::theme::Mode::Dark);
         let shapes = draw_once(&mut app, Vec2::new(1280.0, 800.0));
         assert!(shapes > 50, "the window drew {shapes} shapes");
     }

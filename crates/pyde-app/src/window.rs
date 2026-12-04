@@ -17,17 +17,17 @@ impl PyDeApp {
     pub fn draw(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         // The colours first, so nothing is painted in the wrong theme.
-        let dark = self.palette.flavor.dark;
+        let dark = self.palette.dark;
         style::apply(&ctx, ui, &self.palette, dark);
         let scale = style::ui_scale(self.settings.ui_scale);
         ctx.set_zoom_factor(scale);
 
         // In system mode the palette follows the computer's setting.
-        if self.theme.mode == pyde_core::theme::Mode::System {
+        if self.theme == pyde_core::theme::Mode::System {
             let system = app::dark_by_default();
             if system != self.system_dark {
                 self.system_dark = system;
-                self.palette = app::build_palette(&self.theme, system);
+                self.palette = app::build_palette(self.theme, system);
             }
         }
 
@@ -40,7 +40,7 @@ impl PyDeApp {
             self.run_check();
         }
 
-        let chrome = self.palette.chrome;
+        let chrome = self.palette.surface;
         egui::containers::Panel::top("menu")
             .frame(style::panel_frame(&self.palette, chrome))
             .show(ui, |ui| {
@@ -143,9 +143,9 @@ impl PyDeApp {
                 let fill = if selected {
                     style::to_color32(palette.background)
                 } else if response.hovered() {
-                    style::to_color32(palette.muted)
+                    style::to_color32(palette.control)
                 } else {
-                    style::to_color32(palette.chrome)
+                    style::to_color32(palette.surface)
                 };
                 ui.painter().rect_filled(rect, 6.0, fill);
                 if selected {
@@ -162,13 +162,13 @@ impl PyDeApp {
                     Align2::LEFT_CENTER,
                     name,
                     egui::FontId::proportional(12.5),
-                    style::to_color32(palette.foreground),
+                    style::to_color32(palette.text),
                 );
                 if dirty {
                     painter.circle_filled(
                         egui::Pos2::new(rect.right() - 20.0, rect.center().y),
                         2.5,
-                        style::to_color32(palette.primary),
+                        style::to_color32(palette.accent),
                     );
                 }
                 if selected {
@@ -183,7 +183,7 @@ impl PyDeApp {
                         Align2::CENTER_CENTER,
                         "×",
                         egui::FontId::proportional(14.0),
-                        style::to_color32(palette.muted_foreground),
+                        style::to_color32(palette.muted_text),
                     );
                     if close_response.clicked() {
                         self.close_document(index);
@@ -260,14 +260,14 @@ impl PyDeApp {
             ui.label(
                 RichText::new(format!("Paused at line {line}"))
                     .size(12.0)
-                    .color(style::to_color32(palette.primary)),
+                    .color(style::to_color32(palette.accent)),
             );
             if !where_.is_empty() {
                 ui.label(
                     RichText::new(where_)
                         .monospace()
                         .size(11.5)
-                        .color(style::to_color32(palette.muted_foreground)),
+                        .color(style::to_color32(palette.muted_text)),
                 );
             }
             ui.separator();
@@ -364,8 +364,8 @@ impl PyDeApp {
                 }
                 for segment in &segments {
                     let colour = match segment.kind {
-                        SegmentKind::Stdout => style::to_color32(palette.foreground),
-                        SegmentKind::Stderr => style::to_color32(palette.destructive),
+                        SegmentKind::Stdout => style::to_color32(palette.text),
+                        SegmentKind::Stderr => style::to_color32(palette.error),
                         SegmentKind::System => style::to_color32(palette.warning),
                         SegmentKind::Input => style::to_color32(palette.success),
                     };
@@ -398,7 +398,7 @@ impl PyDeApp {
             ui.painter().rect_stroke(
                 rect,
                 5.0,
-                Stroke::new(1.0, style::to_color32(palette.primary)),
+                Stroke::new(1.0, style::to_color32(palette.accent)),
                 egui::StrokeKind::Middle,
             );
         }
@@ -411,7 +411,7 @@ impl PyDeApp {
                 Align2::LEFT_CENTER,
                 "type your answer, then press Enter",
                 font.clone(),
-                style::to_color32(palette.muted_foreground),
+                style::to_color32(palette.muted_text),
             );
         } else {
             ui.painter().text(
@@ -431,7 +431,7 @@ impl PyDeApp {
                     egui::Pos2::new(x + width + 2.5, rect.bottom() - 4.0),
                 ),
                 0.0,
-                style::to_color32(palette.primary),
+                style::to_color32(palette.accent),
             );
         }
     }
@@ -441,10 +441,10 @@ impl PyDeApp {
         let palette = self.palette.clone();
         let state = self.script.state;
         let dot = match state {
-            RunState::Idle => palette.muted_foreground,
+            RunState::Idle => palette.muted_text,
             RunState::Starting | RunState::Running => palette.success,
             RunState::Finished => palette.success,
-            RunState::Failed => palette.destructive,
+            RunState::Failed => palette.error,
             RunState::Stopped => palette.warning,
         };
         ui.horizontal(|ui| {
@@ -458,14 +458,14 @@ impl PyDeApp {
                     ui.label(
                         RichText::new(format!("Python {}", info.version))
                             .size(11.5)
-                            .color(style::to_color32(palette.muted_foreground)),
+                            .color(style::to_color32(palette.muted_text)),
                     );
                 }
                 None => {
                     ui.label(
                         RichText::new("Python not found")
                             .size(11.5)
-                            .color(style::to_color32(palette.destructive)),
+                            .color(style::to_color32(palette.error)),
                     );
                 }
             }
@@ -475,24 +475,24 @@ impl PyDeApp {
                 ui.label(
                     RichText::new(path.display().to_string())
                         .size(11.5)
-                        .color(style::to_color32(palette.muted_foreground)),
+                        .color(style::to_color32(palette.muted_text)),
                 );
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(
                     RichText::new(format!("{}px", self.settings.font_size))
                         .size(11.5)
-                        .color(style::to_color32(palette.muted_foreground)),
+                        .color(style::to_color32(palette.muted_text)),
                 );
                 ui.label(
                     RichText::new(format!("Spaces: {}", self.settings.tab_size))
                         .size(11.5)
-                        .color(style::to_color32(palette.muted_foreground)),
+                        .color(style::to_color32(palette.muted_text)),
                 );
                 ui.label(
                     RichText::new(format!("{}:{}", self.cursor.0, self.cursor.1))
                         .size(11.5)
-                        .color(style::to_color32(palette.muted_foreground)),
+                        .color(style::to_color32(palette.muted_text)),
                 );
             });
         });

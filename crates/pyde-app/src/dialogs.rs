@@ -64,10 +64,11 @@ fn settings(ctx: &egui::Context, app: &mut PyDeApp) {
         ui.horizontal(|ui| {
             ui.label("Mode");
             for mode in [Mode::Light, Mode::Dark, Mode::System] {
-                let selected = app.theme.mode == mode;
-                if ui.selectable_label(selected, mode.label()).clicked() {
-                    app.theme.mode = mode;
-                    app.settings.theme = app.theme.clone();
+                if ui
+                    .selectable_label(app.theme == mode, mode.label())
+                    .clicked()
+                {
+                    app.set_theme(mode);
                 }
             }
         });
@@ -123,7 +124,7 @@ fn settings(ctx: &egui::Context, app: &mut PyDeApp) {
                 "Leave empty to let PyDE find Python. Choose Test and save to apply this change.",
             )
             .size(11.5)
-            .color(style::to_color32(palette.muted_foreground)),
+            .color(style::to_color32(palette.muted_text)),
         );
         if ui.button("Test and save").clicked() {
             app.python_cache.clear();
@@ -148,7 +149,7 @@ fn settings(ctx: &egui::Context, app: &mut PyDeApp) {
                 "The tutor runs on this computer with Ollama. Your code never leaves the computer.",
             )
             .size(12.0)
-            .color(style::to_color32(palette.muted_foreground)),
+            .color(style::to_color32(palette.muted_text)),
         );
         if ui.button("Look for local models").clicked() {
             let status = pyde_core::ai::status();
@@ -191,7 +192,7 @@ fn settings(ctx: &egui::Context, app: &mut PyDeApp) {
             ui.label(
                 RichText::new("Settings save automatically.")
                     .size(11.5)
-                    .color(style::to_color32(palette.muted_foreground)),
+                    .color(style::to_color32(palette.muted_text)),
             );
             if ui.button("Done").clicked() {
                 app.dialog = crate::dialogs::Dialog::None;
@@ -216,7 +217,7 @@ fn packages(ctx: &egui::Context, app: &mut PyDeApp) {
             ui.label(
                 RichText::new("The packages of the interpreter PyDE uses.")
                     .size(12.0)
-                    .color(style::to_color32(palette.muted_foreground)),
+                    .color(style::to_color32(palette.muted_text)),
             );
             ui.horizontal(|ui| {
                 ui.label("Install");
@@ -272,7 +273,7 @@ fn packages(ctx: &egui::Context, app: &mut PyDeApp) {
                                     ui.label(
                                         RichText::new(package.version.clone())
                                             .size(11.5)
-                                            .color(style::to_color32(palette.muted_foreground)),
+                                            .color(style::to_color32(palette.muted_text)),
                                     );
                                 });
                             }
@@ -303,7 +304,7 @@ fn interpreter(ctx: &egui::Context, app: &mut PyDeApp) {
             ui.label(
                 RichText::new("PyDE runs your program with this Python.")
                     .size(12.0)
-                    .color(style::to_color32(palette.muted_foreground)),
+                    .color(style::to_color32(palette.muted_text)),
             );
             ui.horizontal(|ui| {
                 ui.label("Path");
@@ -316,7 +317,7 @@ fn interpreter(ctx: &egui::Context, app: &mut PyDeApp) {
                 None => {
                     ui.label(
                         RichText::new("PyDE will find a Python by itself.")
-                            .color(style::to_color32(palette.muted_foreground)),
+                            .color(style::to_color32(palette.muted_text)),
                     );
                 }
             };
@@ -411,7 +412,7 @@ fn help(ctx: &egui::Context, app: &mut PyDeApp) {
                 ui.label(
                     RichText::new(name)
                         .size(12.0)
-                        .color(style::to_color32(palette.muted_foreground)),
+                        .color(style::to_color32(palette.muted_text)),
                 );
                 ui.label(RichText::new(keys).monospace().size(12.0));
                 ui.end_row();
@@ -442,12 +443,12 @@ fn about(ctx: &egui::Context, app: &mut PyDeApp) {
                 env!("CARGO_PKG_VERSION")
             ))
             .size(12.0)
-            .color(style::to_color32(palette.muted_foreground)),
+            .color(style::to_color32(palette.muted_text)),
         );
         ui.label(
             RichText::new("Works offline. Your code never leaves the computer.")
                 .size(12.0)
-                .color(style::to_color32(palette.muted_foreground)),
+                .color(style::to_color32(palette.muted_text)),
         );
         ui.add_space(10.0);
         if ui.button("Close").clicked() {

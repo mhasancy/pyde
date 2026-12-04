@@ -16,7 +16,7 @@ use pyde_core::python::{PythonCache, PythonInfo};
 use pyde_core::report::{ErrorReport, GlobalsSnapshot, TraceSnapshot};
 use pyde_core::runner::{DebugCommand, DebugEvent, DebugMode, RunEvent, RunId, RunRequest, Runs};
 use pyde_core::settings::Settings;
-use pyde_core::theme::{self, Palette, ThemeChoice};
+use pyde_core::theme::{self, Mode, Palette};
 
 use crate::dialogs::Dialog;
 use crate::editor::Editor;
@@ -114,7 +114,7 @@ pub struct PyDeApp {
     pub settings: Settings,
     pub palette: Palette,
     pub system_dark: bool,
-    pub theme: ThemeChoice,
+    pub theme: Mode,
 
     pub documents: Vec<Document>,
     pub active: usize,
@@ -173,8 +173,8 @@ impl PyDeApp {
     pub fn new() -> Self {
         let settings = pyde_core::settings::load();
         let system_dark = dark_by_default();
-        let theme = settings.theme.clone();
-        let palette = build_palette(&theme, system_dark);
+        let theme = settings.theme;
+        let palette = build_palette(theme, system_dark);
         let mut app = PyDeApp {
             settings,
             palette,
@@ -690,6 +690,13 @@ impl PyDeApp {
         }
     }
 
+    /// Change the theme and repaint with its colours at once.
+    pub fn set_theme(&mut self, mode: Mode) {
+        self.theme = mode;
+        self.settings.theme = mode;
+        self.palette = build_palette(mode, self.system_dark);
+    }
+
     /// A new, empty file.
     pub fn new_file(&mut self) {
         let mut editor = Editor::new("");
@@ -843,10 +850,9 @@ pub fn dark_by_default() -> bool {
         })
 }
 
-/// The colours for a theme choice.
-pub fn build_palette(choice: &ThemeChoice, system_dark: bool) -> Palette {
-    let (flavor, accent) = theme::resolve(choice, system_dark);
-    theme::build(flavor, &accent)
+/// The colours for a theme setting.
+pub fn build_palette(mode: Mode, system_dark: bool) -> Palette {
+    theme::palette(mode.is_dark(system_dark)).clone()
 }
 
 /// A small round button.
@@ -854,19 +860,17 @@ pub fn round_button(ui: &mut Ui, label: &str, active: bool, palette: &Palette) -
     let size = egui::emath::vec2(28.0, 24.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     let painter = ui.painter();
-    let fill = if active {
-        style::to_color32(palette.accent_surface)
-    } else if response.hovered() {
-        style::to_color32(palette.muted)
+    let fill = if active || response.hovered() {
+        style::to_color32(palette.control)
     } else {
-        style::to_color32(palette.chrome)
+        style::to_color32(palette.surface)
     };
     painter.rect_filled(rect, 6.0, fill);
     if response.hovered() {
         painter.rect_stroke(
             rect,
             6.0,
-            Stroke::new(1.0, style::to_color32(palette.primary)),
+            Stroke::new(1.0, style::to_color32(palette.accent)),
             egui::StrokeKind::Middle,
         );
     }
@@ -875,7 +879,7 @@ pub fn round_button(ui: &mut Ui, label: &str, active: bool, palette: &Palette) -
         egui::Align2::CENTER_CENTER,
         label,
         egui::FontId::proportional(12.0),
-        style::to_color32(palette.foreground),
+        style::to_color32(palette.text),
     );
     response
 }

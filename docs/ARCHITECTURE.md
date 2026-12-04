@@ -127,10 +127,9 @@ owns it while the program waits for an answer. The two never fight over it.
 
 ## The colours
 
-`theme.rs` holds eight palettes and fifteen accents, the same set the original
-used. Before a colour is used, it is mixed towards the text colour until it
-reaches a contrast of 4.5 to 1 against every surface it can sit on. A test
-checks all 120 combinations.
+`theme.rs` holds one Light and one Dark theme, with the values listed in
+[DESIGN.md](DESIGN.md). Tests check that text and code reach a contrast of
+4.5 to 1, and that the accent, which draws the focus ring, reaches 3 to 1.
 
 ## Security notes
 
