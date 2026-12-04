@@ -1,0 +1,172 @@
+//! The small parts every screen is built from, as `docs/DESIGN.md` sets them
+//! out: the Run capsule, quiet icon buttons, the segmented control and chips.
+//!
+//! Interactive parts are GPUI Kit buttons underneath, so they take keyboard
+//! focus, show the focus ring, and answer Enter and Space.
+
+use std::rc::Rc;
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonRounded, ButtonVariants as _};
+use gpui_kit::component::{ActiveTheme as _, Icon, Selectable as _, Sizable as _, h_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use crate::actions::RunProgram;
+use crate::appearance::BASE_SIZE;
+
+/// Body text.
+pub const BODY: f32 = 13.;
+/// Labels, tabs and buttons.
+pub const LABEL: f32 = 12.;
+/// Small print, such as the status bar.
+pub const SMALL: f32 = 11.5;
+/// Panel and dialog titles.
+pub const TITLE: f32 = 16.;
+
+/// A size from the design, in pixels at 100 %, that grows with the
+/// "Interface size" setting.
+pub fn u(design_px: f32) -> Rems {
+    rems(design_px / BASE_SIZE)
+}
+
+/// The blue capsule that runs the program: the one primary action on screen.
+pub fn run_button() -> Button {
+    Button::new("run")
+        .primary()
+        .rounded(ButtonRounded::Size(px(999.)))
+        .h(u(26.))
+        .px(u(12.))
+        .icon(Icon::new(IconName::Play).size(u(11.)))
+        .label("Run")
+        .font_weight(FontWeight::SEMIBOLD)
+        .tooltip_with_action("Run the program", &RunProgram, None)
+        .on_click(|_, window, cx| window.dispatch_action(Box::new(RunProgram), cx))
+}
+
+/// A quiet square icon button. `selected` tints it with the accent.
+pub fn icon_button(id: impl Into<ElementId>, icon: IconName, tooltip: &'static str) -> Button {
+    Button::new(id)
+        .ghost()
+        .small()
+        .rounded(ButtonRounded::Size(px(7.)))
+        .size(u(28.))
+        .icon(Icon::new(icon).size(u(15.)))
+        .tooltip(tooltip)
+}
+
+/// An icon button for a view on the rail; the open view is tinted blue.
+pub fn rail_button(
+    id: impl Into<ElementId>,
+    icon: IconName,
+    tooltip: &'static str,
+    selected: bool,
+) -> Button {
+    icon_button(id, icon, tooltip).selected(selected)
+}
+
+/// Two or more choices in one rounded track, the chosen one raised.
+pub fn segmented<F>(
+    id: &'static str,
+    labels: &[&'static str],
+    selected: usize,
+    on_select: F,
+    cx: &App,
+) -> impl IntoElement + use<F>
+where
+    F: Fn(usize, &mut Window, &mut App) + 'static,
+{
+    let theme = cx.theme();
+    let on_select = Rc::new(on_select);
+    h_flex()
+        .p(u(2.))
+        .gap(u(2.))
+        .rounded(u(8.))
+        .bg(theme.tab_bar_segmented)
+        .children(labels.iter().enumerate().map(|(index, label)| {
+            let chosen = index == selected;
+            let on_select = on_select.clone();
+            Button::new(SharedString::from(format!("{id}-{index}")))
+                .ghost()
+                .compact()
+                .rounded(ButtonRounded::Size(px(6.)))
+                .h(u(22.))
+                .px(u(10.))
+                .text_size(u(LABEL))
+                .font_weight(FontWeight::MEDIUM)
+                .label(*label)
+                .when(chosen, |this| {
+                    this.bg(theme.background)
+                        .shadow_xs()
+                        .text_color(theme.foreground)
+                })
+                .when(!chosen, |this| this.text_color(theme.muted_foreground))
+                .on_click(move |_, window, cx| on_select(index, window, cx))
+        }))
+}
+
+/// A small capsule label, such as the name of an error.
+pub fn chip(text: impl Into<SharedString>, background: Hsla, foreground: Hsla) -> Div {
+    div()
+        .h(u(20.))
+        .px(u(8.))
+        .flex()
+        .items_center()
+        .rounded_full()
+        .bg(background)
+        .text_color(foreground)
+        .text_size(u(11.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(text.into())
+}
+
+/// An empty state: an icon, a short title, and what to do next.
+pub fn empty_state(
+    icon: IconName,
+    title: &'static str,
+    hint: &'static str,
+    cx: &App,
+) -> impl IntoElement + use<> {
+    let theme = cx.theme();
+    h_flex()
+        .gap(u(10.))
+        .items_start()
+        .child(
+            Icon::new(icon)
+                .size(u(18.))
+                .text_color(theme.muted_foreground),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(u(2.))
+                .child(
+                    div()
+                        .text_size(u(BODY))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .text_size(u(LABEL))
+                        .text_color(theme.muted_foreground)
+                        .child(hint),
+                ),
+        )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    // `gpui_kit::*` brings GPUI's own `test` macro; these are plain tests.
+    use core::prelude::v1::test;
+
+    #[test]
+    fn design_sizes_scale_from_the_base() {
+        assert_eq!(u(BASE_SIZE), rems(1.));
+        assert_eq!(u(28.), rems(2.));
+    }
+}

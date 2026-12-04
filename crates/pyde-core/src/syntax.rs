@@ -8,39 +8,6 @@ use std::collections::{HashMap, HashSet};
 
 use tree_sitter::{Node, Parser, Tree};
 
-/// The kind of a piece of text, for colouring.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SyntaxKind {
-    Keyword,
-    Comment,
-    String,
-    Escape,
-    Number,
-    Constant,
-    FunctionName,
-    FunctionCall,
-    ClassName,
-    MethodCall,
-    Attribute,
-    Decorator,
-    Type,
-    Variable,
-    ModuleName,
-    Parameter,
-    Operator,
-    Punctuation,
-    Builtin,
-    Error,
-}
-
-/// One coloured piece of text.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Span {
-    pub start: usize,
-    pub end: usize,
-    pub kind: SyntaxKind,
-}
-
 /// How serious a problem is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Severity {
@@ -192,14 +159,6 @@ impl Parsed {
         self.tree.root_node()
     }
 
-    /// The coloured pieces of the file.
-    pub fn spans(&self) -> Vec<Span> {
-        let mut spans = Vec::new();
-        collect_spans(self.root(), &self.source, &mut spans);
-        spans.sort_by_key(|span| (span.start, span.end));
-        spans
-    }
-
     /// The problems the parser found.
     pub fn syntax_diagnostics(&self) -> Vec<Diagnostic> {
         let mut out = Vec::new();
@@ -248,181 +207,6 @@ fn parser() -> Option<Parser> {
 /// Parse and return the tree, for callers that need the raw tree.
 pub fn parse_tree(source: &str) -> Option<Tree> {
     parser()?.parse(source, None)
-}
-
-// --------------------------------------------------------------------------- //
-// Colouring
-// --------------------------------------------------------------------------- //
-
-fn collect_spans(node: Node<'_>, source: &str, spans: &mut Vec<Span>) {
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        if !child.is_named() {
-            let kind = child.kind();
-            if KEYWORDS.contains(&kind) {
-                spans.push(Span {
-                    start: child.start_byte(),
-                    end: child.end_byte(),
-                    kind: SyntaxKind::Keyword,
-                });
-            } else if is_operator(kind) {
-                spans.push(Span {
-                    start: child.start_byte(),
-                    end: child.end_byte(),
-                    kind: SyntaxKind::Operator,
-                });
-            } else if is_punctuation(kind) {
-                spans.push(Span {
-                    start: child.start_byte(),
-                    end: child.end_byte(),
-                    kind: SyntaxKind::Punctuation,
-                });
-            }
-        }
-    }
-    if let Some(kind) = classify(node, source) {
-        spans.push(Span {
-            start: node.start_byte(),
-            end: node.end_byte(),
-            kind,
-        });
-    }
-    // A definition or a call is coloured on its name, not on the whole line.
-    match node.kind() {
-        "function_definition" => {
-            if let Some(span) = name_span(node, source, SyntaxKind::FunctionName) {
-                spans.push(span);
-            }
-        }
-        "class_definition" => {
-            if let Some(span) = name_span(node, source, SyntaxKind::ClassName) {
-                spans.push(span);
-            }
-        }
-        "call" => {
-            if let Some(function) = node.child_by_field_name("function") {
-                let kind = match function.kind() {
-                    "attribute" => SyntaxKind::MethodCall,
-                    _ => SyntaxKind::FunctionCall,
-                };
-                let target = match function.kind() {
-                    "attribute" => function.child_by_field_name("attribute"),
-                    _ => Some(function),
-                };
-                if let Some(target) = target {
-                    spans.push(Span {
-                        start: target.start_byte(),
-                        end: target.end_byte(),
-                        kind,
-                    });
-                }
-            }
-        }
-        "attribute" => {
-            if let Some(attribute) = node.child_by_field_name("attribute") {
-                spans.push(Span {
-                    start: attribute.start_byte(),
-                    end: attribute.end_byte(),
-                    kind: SyntaxKind::Attribute,
-                });
-            }
-        }
-        "parameters" | "default_parameter" | "typed_parameter" => {
-            if let Some(name) = node.child_by_field_name("name") {
-                spans.push(Span {
-                    start: name.start_byte(),
-                    end: name.end_byte(),
-                    kind: SyntaxKind::Parameter,
-                });
-            }
-        }
-        _ => {}
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        collect_spans(child, source, spans);
-    }
-}
-
-fn classify(node: Node<'_>, source: &str) -> Option<SyntaxKind> {
-    let kind = node.kind();
-    Some(match kind {
-        "comment" => SyntaxKind::Comment,
-        "string" | "concatenated_string" => SyntaxKind::String,
-        "string_content" => SyntaxKind::String,
-        "escape_sequence" => SyntaxKind::Escape,
-        "interpolation" => SyntaxKind::String,
-        "integer" | "float" => SyntaxKind::Number,
-        "true" | "false" | "none" => SyntaxKind::Constant,
-        "decorator" => SyntaxKind::Decorator,
-        "type" => SyntaxKind::Type,
-        "identifier" => {
-            let text = node.utf8_text(source.as_bytes()).unwrap_or("");
-            if BUILTINS.contains(&text) {
-                SyntaxKind::Builtin
-            } else {
-                SyntaxKind::Variable
-            }
-        }
-        _ => return None,
-    })
-}
-
-/// The name of a definition or a call, coloured on its own.
-fn name_span(node: Node<'_>, _source: &str, kind: SyntaxKind) -> Option<Span> {
-    let name = node.child_by_field_name("name")?;
-    Some(Span {
-        start: name.start_byte(),
-        end: name.end_byte(),
-        kind,
-    })
-}
-
-fn is_operator(kind: &str) -> bool {
-    matches!(
-        kind,
-        "+" | "-"
-            | "*"
-            | "/"
-            | "//"
-            | "%"
-            | "**"
-            | "="
-            | "+="
-            | "-="
-            | "*="
-            | "/="
-            | "//="
-            | "%="
-            | "**="
-            | "=="
-            | "!="
-            | "<"
-            | ">"
-            | "<="
-            | ">="
-            | "and"
-            | "or"
-            | "not"
-            | "in"
-            | "is"
-            | "|"
-            | "&"
-            | "^"
-            | "<<"
-            | ">>"
-            | "~"
-            | "@"
-            | "->"
-            | ":="
-    )
-}
-
-fn is_punctuation(kind: &str) -> bool {
-    matches!(
-        kind,
-        "(" | ")" | "[" | "]" | "{" | "}" | "," | ":" | "." | ";" | "="
-    )
 }
 
 // --------------------------------------------------------------------------- //
@@ -1348,26 +1132,6 @@ mod tests {
         assert_eq!(tree[0].children.len(), 1);
         assert_eq!(tree[0].children[0].label, "if");
         assert_eq!(tree[0].children[0].children.len(), 1);
-    }
-
-    #[test]
-    fn colours_the_keywords() {
-        let parsed = Parsed::parse("def f():\n    return 1\n").expect("parses");
-        let spans = parsed.spans();
-        assert!(spans.iter().any(|span| span.kind == SyntaxKind::Keyword));
-        assert!(
-            spans
-                .iter()
-                .any(|span| span.kind == SyntaxKind::FunctionName)
-        );
-        assert!(spans.iter().any(|span| span.kind == SyntaxKind::Number));
-    }
-
-    #[test]
-    fn colours_the_comments() {
-        let parsed = Parsed::parse("# a note\nx = 1\n").expect("parses");
-        let spans = parsed.spans();
-        assert!(spans.iter().any(|span| span.kind == SyntaxKind::Comment));
     }
 
     #[test]

@@ -38,6 +38,14 @@ jobs:
           rustup toolchain install stable-x86_64-pc-windows-msvc
           rustup default stable-x86_64-pc-windows-msvc
 
+      # GPUI draws with Vulkan and talks to X11 and Wayland itself.
+      - name: Install the window libraries on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libwayland-dev libvulkan-dev libfontconfig-dev libfreetype-dev
+
       - uses: Swatinem/rust-cache@v2
 
       - name: Check the format
@@ -66,6 +74,14 @@ jobs:
         run: |
           rustup toolchain install stable-x86_64-pc-windows-msvc
           rustup default stable-x86_64-pc-windows-msvc
+
+      # GPUI draws with Vulkan and talks to X11 and Wayland itself.
+      - name: Install the window libraries on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libwayland-dev libvulkan-dev libfontconfig-dev libfreetype-dev
 
       - uses: Swatinem/rust-cache@v2
 

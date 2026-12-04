@@ -31,6 +31,12 @@ are all Rust. It runs on Windows, macOS and Linux and works fully offline.
   code come back after an unexpected close.
 
 > The app is early. Installers are unsigned, and the work is not finished.
+>
+> **The window is being rebuilt on [GPUI](https://www.gpui.rs/)**, with each
+> system's own window buttons and menus. The new shell opens, switches themes
+> and saves settings; editing files, running and the Assistant return in
+> phases 4 and 5 of [the rebuild plan](docs/GPUI_REBUILD_PLAN.md). Until then,
+> their menu items are greyed out.
 
 | The editor with a live check | The Assistant explaining a mistake |
 | ---------------------------- | --------------------------------- |
@@ -46,13 +52,13 @@ in Rust are better:
 | **Live check** | A Python subprocess parsed the file with `ast`; names were matched in a flat list | A Rust parser ([`tree-sitter`](https://tree-sitter.github.io/tree-sitter/)) reads the file. It understands **scopes**, so it can tell "used before it gets a value" from "never created", and it needs **no Python at all** |
 | **Debugger channel** | The agent printed its port on stdout, and the desktop filtered that line out of the learner's output — including the case where the line was split in half | The desktop owns the socket and passes the port to the agent, so nothing is ever printed |
 | **Standard library help** | A new Python process was started for every completion list | One long-lived helper answers every question |
-| **Editor** | CodeMirror 6 in a web view | A Rust editor: a rope buffer, its own undo history, and painted with `egui` |
+| **Editor** | CodeMirror 6 in a web view | GPUI Kit's Rust code editor, with tree-sitter highlighting, painted on the GPU by GPUI |
 | **Interface** | A web view with a JavaScript bundle, a renderer process and a GPU process | One native window. No browser, no JavaScript, no renderer |
 | **Output** | The newest 400,000 characters and 2,000 line breaks | The same limits, and a carriage return still rewrites the line |
 
 ## Install and run
 
-You need **Rust 1.90 or newer** and **Python 3.10 or newer**.
+You need **Rust 1.100 or newer** and **Python 3.10 or newer**.
 
 ```sh
 cargo run --release -p pyde-app

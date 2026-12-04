@@ -110,7 +110,7 @@ and parameter info.
 - **Kept:** `syntax_diagnostics` and `name_diagnostics` (the live check),
   `outline`, `parse_tree` and `program_tree` (views), and `todos`.
 - **Removed in phase 3:** `Parsed::spans` and its helpers. GPUI Kit colours the
-  code itself, and the egui app is the only caller.
+  code itself, and the egui app is the only caller. (Removed in phase 3.)
 
 The core and GPUI Kit share one tree-sitter (point 4 above), so parsing the
 file twice costs time but never causes a conflict.

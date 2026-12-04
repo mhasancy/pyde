@@ -10,8 +10,10 @@ repository.workspace = true
 
 [dependencies]
 pyde-core = { path = "../pyde-core" }
-egui = "0.37"
-eframe = "0.37"
-ropey.workspace = true
-rfd = "0.18"
-arboard = "3.7"
+# Exact pin: GPUI Kit is not at 1.0 and its API changes between releases.
+gpui-kit = { version = "=0.12.0", features = ["tree-sitter-python"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+# Headless windows for the interface tests.
+gpui-kit = { version = "=0.12.0", features = ["tree-sitter-python", "test-support"] }

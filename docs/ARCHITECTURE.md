@@ -1,13 +1,13 @@
 # How PyDE works
 
 ```
-┌────────────────────────── the window (egui) ──────────────────────────┐
-│  Menu bar · file tabs · debug bar · editor · output · views · status  │
-│                                                                         │
-│  app.rs     the state and the commands                                │
-│  window.rs  the layout                                                 │
-│  editor.rs  the code editor                                           │
-│  views.rs   the dock of views                                         │
+┌────────────────────────── the window (GPUI) ──────────────────────────┐
+│  Title band · file tabs · editor · output · views · status bar        │
+│                                                                       │
+│  workspace.rs  the main window and its layout                         │
+│  menus.rs      the menus and the shortcuts                            │
+│  platform/     everything that differs between systems                │
+│  appearance.rs the themes, the fonts and the settings                 │
 └───────────┬──────────────────────────────────────────┬─────────────────┘
             │                                          │
             ▼                                          ▼
@@ -110,17 +110,23 @@ directory, and the line before a syntax error.
 
 ## The interface
 
-`window.rs` draws the whole window:
+`workspace.rs` draws the main window, built with GPUI and GPUI Kit:
 
-- a menu bar with the Run button and the theme button,
+- the title band, with the menus (Windows and Linux), the Run button and the
+  theme button; macOS keeps its menus in the system menu bar,
 - the strip of open files,
-- the debug bar, while the debugger waits,
-- the editor,
+- the editor, GPUI Kit's code editor with tree-sitter highlighting,
 - the output panel, with the Output and Shell tabs,
-- the dock of views, with a rail of buttons on the left,
+- the rail of views and the open view (the Assistant first),
 - the status bar.
 
-Panels are egui's own, so they can be dragged and remembered.
+Everything that differs between macOS, Windows and Linux, such as where the
+window buttons sit, which menu holds Settings, and the order of dialog
+buttons, is answered by `platform/`. The rest of the app never asks.
+
+`components.rs` holds the small parts every screen uses. Their sizes are in
+`rem`, which follows the "Interface size" setting, so the whole window grows
+and shrinks together.
 
 The editor owns the keyboard while the code is being edited; the answer box
 owns it while the program waits for an answer. The two never fight over it.
@@ -128,7 +134,9 @@ owns it while the program waits for an answer. The two never fight over it.
 ## The colours
 
 `theme.rs` holds one Light and one Dark theme, with the values listed in
-[DESIGN.md](DESIGN.md). Tests check that text and code reach a contrast of
+[DESIGN.md](DESIGN.md). The window reads them from
+`crates/pyde-app/themes/pyde.json`, and a test checks that file against
+`theme.rs`, so the two never drift apart. Tests check that text and code reach a contrast of
 4.5 to 1, and that the accent, which draws the focus ring, reaches 3 to 1.
 
 ## Security notes
