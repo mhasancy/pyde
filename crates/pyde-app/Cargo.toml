@@ -1,0 +1,17 @@
+[package]
+name = "pyde-app"
+description = "The PyDE desktop application: a friendly Python IDE for beginners."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+pyde-core = { path = "../pyde-core" }
+egui = "0.37"
+eframe = "0.37"
+ropey.workspace = true
+rfd = "0.18"
+arboard = "3.7"
