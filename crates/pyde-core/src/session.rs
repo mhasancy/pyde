@@ -29,11 +29,11 @@ pub struct Session {
 }
 
 /// The program a new user sees.
-pub const STARTER_CODE: &str = r#"# Welcome to PyDE!
+pub const STARTER_CODE: &str = r#"# Welcome to PyDE.
 # Press F5 (or the Run button) to run this program.
 
 name = input("What is your name? ")
-print(f"Hello, {name}! 👋")
+print(f"Hello, {name}. 👋")
 
 age = input("How old are you? ")
 print("Next year you will be", int(age) + 1)
@@ -141,5 +141,11 @@ mod tests {
     #[test]
     fn the_starter_program_asks_a_question() {
         assert!(STARTER_CODE.contains("input("));
+    }
+
+    #[test]
+    fn the_starter_program_is_calm() {
+        // The first thing a learner reads follows the house style.
+        assert!(!STARTER_CODE.contains('!'));
     }
 }

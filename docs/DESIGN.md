@@ -54,6 +54,7 @@ Two layers of neutral surface: **content** (editor, output) and **chrome**
 | --- | --- | --- |
 | Content | `#ffffff` | `#1e1e1e` |
 | Chrome | `#f5f5f7` | `#2b2b2b` |
+| Menus | `#f5f5f7` | `#323232` |
 | Border | `#e5e5ea` | `#353535` |
 | Control fill | `#e5e5ea` | `#414141` |
 | Text | `#1d1d1f` | `#f5f5f7` |
@@ -68,6 +69,8 @@ Two layers of neutral surface: **content** (editor, output) and **chrome**
   rings and links. Everything else is neutral.
 - All text keeps at least 4.5:1 contrast on the surface it sits on. The
   values above are main's, after its contrast adjustment.
+- Dark menus sit a step lighter than the chrome. Their edge is only a faint
+  ring, which is lost against a surface of the same colour.
 
 ### Code colours
 
@@ -107,6 +110,13 @@ Light so they stay readable.
 
 Controls get a shallow shadow. Menus get a soft floating shadow. Dialogs get a
 wide shadow over a dimmed window.
+
+## Motion
+
+Little moves. The one loop is the Assistant's spinner while a program runs,
+so the window never looks stuck. When the system asks for less motion
+(Windows animation effects off, macOS Reduce motion, GNOME animations off),
+it stands still.
 
 ## Layout
 

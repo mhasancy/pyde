@@ -518,10 +518,10 @@ impl Workspace {
         match (code, report) {
             (_, Some(report)) => {
                 program.status = Status::Failed;
-                self.output.note(&format!(
-                    "✗ Exited with code {} after {took}",
-                    code.unwrap_or(1)
-                ));
+                // The exit code means nothing to a learner here; the error
+                // explains what happened.
+                self.output
+                    .note(&format!("✗ Stopped with an error after {took}"));
                 if let Some(line) = error_line(&report, &display) {
                     self.mark_line(doc_id, line, false, window, cx);
                 }
@@ -540,7 +540,7 @@ impl Workspace {
             (Some(code), None) => {
                 program.status = Status::Failed;
                 self.output
-                    .note(&format!("✗ Exited with code {code} after {took}"));
+                    .note(&format!("✗ Ended with exit code {code} after {took}"));
                 self.advice = Advice::Idle;
             }
         }
@@ -608,6 +608,31 @@ impl Workspace {
             self.run.runs.close_input(id).ok();
             self.output.note("(end of input)");
             cx.notify();
+        }
+    }
+
+    /// Shows the Output. While a program runs, its answer box takes the keys;
+    /// otherwise they go back to the code.
+    pub(super) fn show_output(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.shell_selected = false;
+        if self.program_running() {
+            self.output
+                .input
+                .update(cx, |input, cx| input.focus(window, cx));
+        } else {
+            self.focus_active(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Shows the Output or the Shell, as the switch above them does. The keys
+    /// follow the panel chosen, so what the learner types next never lands in
+    /// their program by mistake.
+    pub fn choose_console(&mut self, shell: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if shell {
+            self.show_shell(true, window, cx);
+        } else {
+            self.show_output(window, cx);
         }
     }
 

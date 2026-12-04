@@ -78,7 +78,8 @@ Each of these needs to be handled in the real app.
    menu bar is empty.
 6. **Mica does not show.** The window asks for the Mica backdrop, but the
    theme paints an opaque background over it. That is fine for an editor.
-   Whether the title bar should let Mica through is a phase 7 question.
+   Phase 7 kept it opaque: the chrome colours are checked for contrast
+   against solid surfaces, and Mica would change them with the wallpaper.
 7. **The default accent is near black.** The debugger band uses the theme's
    `primary` colour, which is neutral in the default theme. Our own Light and
    Dark themes set PyDE teal there.

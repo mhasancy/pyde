@@ -84,6 +84,7 @@ pub fn run() {
 /// says whether setting changes are saved; tests pass `false`.
 pub fn init(settings: pyde_core::settings::Settings, persist: bool, cx: &mut App) {
     gpui_kit::init(cx);
+    cx.set_reduce_motion(platform::reduce_motion());
     cx.bind_keys(menus::key_bindings());
     appearance::install(settings, persist, cx);
     recents::install(cx);

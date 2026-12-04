@@ -6,6 +6,7 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::text::TextView;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -102,8 +103,9 @@ impl Explained {
     }
 }
 
-/// The panel's content for what the Assistant has to say.
-pub fn content(advice: &Advice, cx: &mut Context<Workspace>) -> AnyElement {
+/// The panel's content for what the Assistant has to say. `asks` is true
+/// while the running program waits for an answer.
+pub fn content(advice: &Advice, asks: bool, cx: &mut Context<Workspace>) -> AnyElement {
     match advice {
         Advice::Idle => empty_state(
             IconName::Lightbulb,
@@ -113,8 +115,13 @@ pub fn content(advice: &Advice, cx: &mut Context<Workspace>) -> AnyElement {
             cx,
         )
         .into_any_element(),
-        Advice::Running => empty_state(
-            IconName::LoaderCircle,
+        Advice::Running if asks => running(
+            "Your program is asking you something",
+            "Type your answer in the box under the Output and press Enter.",
+            cx,
+        )
+        .into_any_element(),
+        Advice::Running => running(
             "Your program is running",
             "If it stops with an error, you will see here what went wrong and how to fix it.",
             cx,
@@ -123,6 +130,47 @@ pub fn content(advice: &Advice, cx: &mut Context<Workspace>) -> AnyElement {
         Advice::AllGood => all_good(cx).into_any_element(),
         Advice::Explained(explained) => explanation(explained, cx).into_any_element(),
     }
+}
+
+/// The running state. The spinner turns, so it never looks stuck, and stands
+/// still when the system asks for less motion.
+fn running(title: &'static str, hint: &'static str, cx: &App) -> impl IntoElement + use<> {
+    let theme = cx.theme();
+    h_flex()
+        .gap(u(10.))
+        .items_start()
+        .child(
+            // The same box as the other states' icons, so the words line up.
+            div()
+                .size(u(18.))
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    Spinner::new()
+                        .icon(Icon::new(IconName::LoaderCircle))
+                        .color(theme.primary),
+                ),
+        )
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .gap(u(2.))
+                .child(
+                    div()
+                        .text_size(u(BODY))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .text_size(u(LABEL))
+                        .text_color(theme.muted_foreground)
+                        .child(hint),
+                ),
+        )
 }
 
 fn all_good(cx: &App) -> impl IntoElement + use<> {
@@ -238,10 +286,13 @@ fn explanation(explained: &Explained, cx: &mut Context<Workspace>) -> impl IntoE
     let headline = v_flex()
         .gap(u(4.))
         .child(
-            div()
-                .text_size(u(TITLE))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(found.title.clone()),
+            // The titles name code too, such as `print`, so they are read as
+            // markdown like the rest; plain text would show the backticks.
+            div().font_weight(FontWeight::SEMIBOLD).child(
+                TextView::markdown("title", found.title.to_string())
+                    .selectable(true)
+                    .text_size(u(TITLE)),
+            ),
         )
         .child(
             div()
@@ -279,11 +330,36 @@ fn explanation(explained: &Explained, cx: &mut Context<Workspace>) -> impl IntoE
 
     let learn_more = found.learn_more.as_ref().map(|link| {
         let url = link.url.clone();
+        let label: SharedString = format!("Learn more: {}", link.label).into();
+        // A label on a button stays on one line and is cut off in the narrow
+        // panel, so the words are a child that wraps.
         Button::new("learn-more")
             .link()
             .small()
-            .label(format!("Learn more: {}", link.label))
-            .icon(Icon::new(IconName::ExternalLink).size(u(12.)))
+            .w_full()
+            .h_auto()
+            .justify_start()
+            .accessibility_label(label.clone())
+            .child(
+                h_flex()
+                    .w_full()
+                    .gap(u(4.))
+                    .items_start()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .whitespace_normal()
+                            .text_left()
+                            .child(label),
+                    )
+                    .child(
+                        Icon::new(IconName::ExternalLink)
+                            .size(u(12.))
+                            .flex_shrink_0()
+                            .mt(u(2.)),
+                    ),
+            )
             .on_click(move |_, _, cx| cx.open_url(&url))
     });
 
@@ -338,6 +414,7 @@ fn tutor_section(tutor: &Tutor, cx: &mut Context<Workspace>) -> impl IntoElement
         .ghost()
         .xsmall()
         .icon(Icon::new(IconName::RefreshCw).size(u(13.)))
+        .accessibility_label("Look for the tutor again")
         .tooltip("Look for the tutor again")
         .on_click(cx.listener(|this, _, _, cx| this.check_tutor(cx)));
     let theme = cx.theme();

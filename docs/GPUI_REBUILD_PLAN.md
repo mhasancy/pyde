@@ -1,6 +1,6 @@
 # PyDE on GPUI: rebuild plan
 
-Status: approved 2026-12-04. Phases 0 to 6 are done. Phase 7 is next.
+Status: approved 2026-12-04. Phases 0 to 7 are done. Phase 8 is next.
 Phase 1 results: [PARITY.md](PARITY.md) and [GPUI_SPIKE.md](GPUI_SPIKE.md).
 Phase 1b result: [DESIGN.md](DESIGN.md), the design every later phase builds to.
 
@@ -207,7 +207,7 @@ end of the plan to the start.
   package, the email and WhatsApp links, opening the system shell and the
   program folder, and a Mac. Panels cannot be resized by dragging yet.
 
-### Phase 7: polish pass
+### Phase 7: polish pass (done)
 
 The design itself is set in phase 1b, and every phase builds to it. This
 phase checks the finished app against it.
@@ -218,6 +218,21 @@ phase checks the finished app against it.
 - Spacing, type scale, empty states, motion that respects "reduce motion",
   screen reader names, keyboard order.
 - Done when: the critique's material findings are fixed, in both themes.
+- Result: the critique scored the app 29 of 40 and found 11 problems; all
+  are fixed. Choosing Shell or Output moves the keys there, so typing never
+  lands in the program by mistake. Output and Shell lines are drawn in the
+  code font, so a traceback's `^^^` sits under the right characters. Every
+  icon-only button has a name a screen reader can say. While a program waits
+  for `input()`, the answer box is outlined in the accent, the status bar
+  says "Waiting for your answer", and the Assistant says what to do. Its
+  spinner stands still when the system asks for less motion (read from
+  Windows, macOS and GNOME at start-up). Error titles show code as code, the
+  "Learn more" link wraps, the Options title has room, sizes read "15 px"
+  everywhere, the run note says "Stopped with an error" instead of an exit
+  code, the starter program has no exclamation marks, and dark menus sit a
+  step lighter than the chrome. Screenshots:
+  `docs/screenshots/app-windows-{error,input,shell,menu,options}-*.png`. Not
+  yet checked: a screen reader end to end, and a Mac.
 
 ### Phase 8: packaging and release
 

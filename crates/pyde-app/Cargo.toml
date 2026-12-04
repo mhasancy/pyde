@@ -18,6 +18,10 @@ futures = "0.3"
 # The editor's completion and hover providers speak these types.
 lsp-types = "0.97"
 
+[target."cfg(windows)".dependencies]
+# Reads the system's "Show animations" setting.
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
+
 [dev-dependencies]
 # Headless windows for the interface tests.
 gpui-kit = { version = "=0.12.0", features = ["tree-sitter-python", "test-support"] }

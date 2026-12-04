@@ -195,6 +195,19 @@ mod tests {
         }
     }
 
+    /// GPUI Kit edges a menu with a faint ring only. In the dark theme that
+    /// ring is lost against chrome of the same colour, so a menu sits a step
+    /// lighter than the title band and the views it opens over.
+    #[test]
+    fn dark_menus_stand_apart_from_the_chrome() {
+        let theme = theme("PyDE Dark");
+        let colors = &theme["colors"];
+        let menu = colors["popover.background"].as_str().unwrap();
+        assert_ne!(menu, hex(DARK.surface));
+        assert_ne!(menu, hex(DARK.background));
+        assert_ne!(menu, colors["secondary.background"].as_str().unwrap());
+    }
+
     /// The code colours of the editor come from the core's syntax tokens.
     #[test]
     fn the_code_colours_match_the_core_palette() {

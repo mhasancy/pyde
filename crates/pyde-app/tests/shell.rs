@@ -40,6 +40,13 @@ fn the_window_opens_with_the_editor_focused() {
 }
 
 #[test]
+fn the_app_moves_as_little_as_the_system_asks() {
+    let (_, mut cx) = open(Settings::default());
+    let reduced = cx.update(|_, cx| cx.reduce_motion());
+    assert_eq!(reduced, platform::reduce_motion());
+}
+
+#[test]
 fn the_theme_commands_switch_and_tick_the_theme() {
     let (_, mut cx) = open(Settings {
         theme: Mode::Light,
