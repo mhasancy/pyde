@@ -9,7 +9,7 @@ use gpui_kit::component::input::{
     Editor, EditorState, LineDecoration, LineDecorationCollection, LineDecorationProvider, TabSize,
 };
 use gpui_kit::component::menu::AppMenuBar;
-use gpui_kit::component::{ActiveTheme as _, Icon, TitleBar, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, TITLE_BAR_HEIGHT, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -39,6 +39,15 @@ const DIVIDE: &str = "print(10 / 0)\n";
 const BODY: f32 = 13.;
 const LABEL: f32 = 12.;
 const TITLE: f32 = 16.;
+
+/// The views' icon rail and the open view to its right.
+const RAIL_WIDTH: f32 = 40.;
+const PANEL_WIDTH: f32 = 272.;
+
+/// Everything right of the editor column: rail, panel and their two borders.
+fn side_panel_width() -> Pixels {
+    px(RAIL_WIDTH + 1. + PANEL_WIDTH + 1.)
+}
 
 /// Marks the line a program stopped on.
 struct ErrorLine;
@@ -107,7 +116,9 @@ impl Workspace {
             })
             .when_some(self.menu_bar.clone(), |this, bar| this.child(bar));
 
-        let right = h_flex()
+        // Run and the theme button belong to the code, so they end where the
+        // editor column ends, not at the window's edge.
+        let actions = h_flex()
             .h_full()
             .items_center()
             .gap(px(6.))
@@ -115,7 +126,25 @@ impl Workspace {
             .child(icon_button("theme", IconName::Palette, false, cx))
             .child(run_button(cx));
 
-        TitleBar::new().child(left).child(right)
+        // The window buttons (Windows, Linux) already fill part of the band over
+        // the side panel; the rest stays empty so the actions line up.
+        let controls = if cfg!(target_os = "macos") {
+            px(0.)
+        } else {
+            TITLE_BAR_HEIGHT * 3.
+        };
+        let over_side_panel = (side_panel_width() - controls).max(px(0.));
+
+        TitleBar::new().child(
+            h_flex()
+                .flex_1()
+                .h_full()
+                .items_center()
+                .child(left)
+                .child(div().flex_1())
+                .child(actions)
+                .child(div().w(over_side_panel).flex_shrink_0()),
+        )
     }
 
     fn file_tabs(&self, cx: &App) -> impl IntoElement {
@@ -236,7 +265,7 @@ impl Workspace {
     fn assistant(&self, cx: &App) -> impl IntoElement {
         let theme = cx.theme();
         let rail = v_flex()
-            .w(px(40.))
+            .w(px(RAIL_WIDTH))
             .h_full()
             .flex_shrink_0()
             .justify_start()
@@ -270,7 +299,7 @@ impl Workspace {
 
         h_flex().h_full().flex_shrink_0().child(rail).child(
             v_flex()
-                .w(px(272.))
+                .w(px(PANEL_WIDTH))
                 .h_full()
                 .bg(theme.sidebar)
                 .border_l_1()

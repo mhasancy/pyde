@@ -95,10 +95,11 @@ wide shadow over a dimmed window.
 
 From top to bottom:
 
-1. **Title band** (chrome). Windows: the menus on the left; the theme button,
-   Run and the window buttons on the right. macOS: the traffic lights and the
-   file name on the left; the theme button and Run on the right. The menus
-   live in the system menu bar.
+1. **Title band** (chrome). Windows: the menus on the left and the window
+   buttons at the far right. macOS: the traffic lights and the file name on
+   the left; the menus live in the system menu bar. On both, the theme button
+   and Run end where the editor column ends, over the code they act on. The
+   band above the side panel holds nothing else.
 2. **File tab strip** (chrome). Each file is a raised rounded tab, with its
    icon, its name, a dot when unsaved, and a close button.
 3. **Editor** (content), with Output and Shell below it. The Output header is
