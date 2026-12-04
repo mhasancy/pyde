@@ -1,4 +1,5 @@
 /target
+/spike/*/target
 **/*.rs.bk
 *.pdb
 *.ilk
