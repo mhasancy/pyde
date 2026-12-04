@@ -69,12 +69,20 @@ pub fn confirm_button_first() -> bool {
 
 /// The system's own interface font.
 pub fn ui_font() -> &'static str {
-    if IS_MAC {
-        ".SystemUIFont"
-    } else if IS_WINDOWS {
-        "Segoe UI Variable Text"
-    } else {
-        // Linux has no one system font; GPUI picks the desktop's.
+    #[cfg(target_os = "linux")]
+    {
+        // GPUI's Linux alias is a fixed family. Fontconfig resolves the
+        // desktop's UI alias to a family the text engine can actually load.
+        static FAMILY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        FAMILY.get_or_init(|| {
+            read_setting("fc-match", &["-f", "%{family[0]}", "system-ui"])
+                .filter(|name| !name.is_empty())
+                .unwrap_or_else(|| ".SystemUIFont".into())
+        })
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        // DirectWrite and Core Text resolve the user's system font.
         ".SystemUIFont"
     }
 }
@@ -155,6 +163,7 @@ pub fn caption_buttons_width() -> Pixels {
 /// the app draws into, and Mica behind the chrome on Windows 11.
 pub fn main_window_options(cx: &App) -> WindowOptions {
     WindowOptions {
+        app_id: Some("io.pyde.PyDE".into()),
         window_bounds: Some(WindowBounds::centered(None, size(px(1282.), px(760.)), cx)),
         window_min_size: Some(size(px(720.), px(460.))),
         window_background: if IS_WINDOWS {
@@ -169,6 +178,7 @@ pub fn main_window_options(cx: &App) -> WindowOptions {
 /// The options for the settings window: small, fixed, and centred.
 pub fn settings_window_options(cx: &App) -> WindowOptions {
     WindowOptions {
+        app_id: Some("io.pyde.PyDE".into()),
         window_bounds: Some(WindowBounds::centered(None, size(px(560.), px(620.)), cx)),
         window_min_size: Some(size(px(480.), px(420.))),
         is_resizable: false,

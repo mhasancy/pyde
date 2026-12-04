@@ -19,6 +19,7 @@ use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::input::{Diagnostic, DiagnosticSeverity};
+use gpui_kit::base::{Tab, Tabs};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{
     Editor, EditorState, InputEvent, InputState, Rope, RopeExt as _, TabSize,
@@ -37,7 +38,7 @@ use pyde_core::theme::Mode;
 use crate::actions::*;
 use crate::appearance::{self, Prefs};
 use crate::assistant::Advice;
-use crate::components::{BODY, LABEL, SMALL, icon_button, run_button, segmented, u};
+use crate::components::{BAR_HEIGHT, BODY, LABEL, SMALL, icon_button, run_button, segmented, u};
 use crate::console::{Console, LogFont};
 use crate::document::{self, Document, Structure};
 use crate::panels::{self, Panels};
@@ -75,6 +76,7 @@ enum Choice {
 pub struct Workspace {
     /// The open files, in tab order. There is always at least one.
     docs: Vec<Document>,
+    tab_scroll: ScrollHandle,
     active: usize,
     next_id: u64,
     find: Find,
@@ -153,6 +155,7 @@ impl Workspace {
 
         let mut this = Self {
             docs: Vec::new(),
+            tab_scroll: ScrollHandle::new(),
             active: 0,
             next_id: 0,
             find,
@@ -297,6 +300,7 @@ impl Workspace {
     }
 
     fn focus_active(&self, window: &mut Window, cx: &mut App) {
+        self.tab_scroll.scroll_to_item(self.active);
         self.active()
             .editor
             .read(cx)
@@ -634,20 +638,20 @@ impl Workspace {
 
     /// Everything right of the editor column: the views, or Output when the
     /// two have changed places.
-    fn side_width(&self, cx: &App) -> Rems {
+    fn side_width(&self, window: &Window, cx: &App) -> Pixels {
         let layout = panels::layout(cx);
-        if layout.swapped {
-            return u(if layout.output_open { OUTPUT_WIDTH } else { 0. });
-        }
-        if panels::open_views(layout).is_empty() {
-            return u(0.);
-        }
-        let panel = if panels::active(layout).is_some() {
-            PANEL_WIDTH + 1.
-        } else {
+        let preferred = if layout.swapped {
+            if layout.output_open { OUTPUT_WIDTH } else { 0. }
+        } else if panels::open_views(layout).is_empty() {
             0.
+        } else if panels::active(layout).is_some() {
+            RAIL_WIDTH + PANEL_WIDTH
+        } else {
+            RAIL_WIDTH
         };
-        u(RAIL_WIDTH + 1. + panel)
+        u(preferred)
+            .to_pixels(window.rem_size())
+            .min(window.viewport_size().width * 0.42)
     }
 
     fn title_bar(&self, window: &Window, cx: &App) -> impl IntoElement + use<> {
@@ -682,12 +686,16 @@ impl Workspace {
 
         // The window buttons (Windows, Linux) fill part of the band over the
         // side panel; the rest stays empty so the actions line up.
-        let side = self.side_width(cx).to_pixels(window.rem_size());
-        let over_side_panel = (side - platform::caption_buttons_width()).max(px(0.));
+        let side = self.side_width(window, cx);
+        let space_after_actions =
+            window.viewport_size().width - u(460.).to_pixels(window.rem_size());
+        let over_side_panel =
+            (side.min(space_after_actions) - platform::caption_buttons_width()).max(px(0.));
 
         // Linux draws its own close button; it must ask about unsaved work
         // like the system's close does on Windows and macOS.
         TitleBar::new()
+            .h(u(BAR_HEIGHT))
             .on_close_window(|_, window, cx| window.dispatch_action(Box::new(CloseWindow), cx))
             .child(
                 h_flex()
@@ -738,9 +746,12 @@ impl Workspace {
                 this.close_document(id, window, cx);
             }));
         let theme = cx.theme();
-        h_flex()
-            .id(("tab", id))
-            .h(u(24.))
+        Tab::new(("tab", id))
+            .accessibility_label(doc.name.clone())
+            .selected(active)
+            .set_position(index + 1, self.docs.len())
+            .when(doc.dirty, |this| this.aria_description("Unsaved changes"))
+            .h(u(30.))
             .flex_shrink_0()
             .pl(u(8.))
             .pr(u(2.))
@@ -762,6 +773,7 @@ impl Workspace {
                     .text_color(theme.muted_foreground)
                     .hover(|style| style.bg(theme.secondary_hover))
             })
+            .focus_visible(|style| style.border_color(theme.ring))
             .child(
                 Icon::new(IconName::FileCode)
                     .size(u(13.))
@@ -788,21 +800,24 @@ impl Workspace {
             .on_click(|_, window, cx| window.dispatch_action(Box::new(NewFile), cx));
         let theme = cx.theme();
         h_flex()
-            .h(u(34.))
+            .h(u(BAR_HEIGHT))
             .flex_shrink_0()
-            .px(u(6.))
+            .px(u(10.))
             .gap(u(4.))
             .items_center()
             .bg(theme.tab_bar)
             .border_b_1()
             .border_color(theme.border)
             .child(
-                h_flex()
-                    .id("tabs")
+                Tabs::new("tabs")
+                    .aria_label("Open files")
+                    .flex()
+                    .flex_row()
                     .min_w_0()
                     .gap(u(4.))
                     .items_center()
                     .overflow_x_scroll()
+                    .track_scroll(&self.tab_scroll)
                     .children(tabs),
             )
             .child(new_file)
@@ -870,6 +885,11 @@ impl Workspace {
         };
         // A program waiting for an answer draws the eye to where it goes.
         let asks = !shell && self.waiting_for_answer();
+        let submit_label = if shell {
+            "Run this line"
+        } else {
+            "Send answer"
+        };
         let theme = cx.theme();
         let row = h_flex()
             .id(if shell { "shell-input" } else { "output-input" })
@@ -879,15 +899,18 @@ impl Workspace {
             .py(u(4.))
             .gap(u(6.))
             .items_center()
-            .border_t_1()
-            .border_color(theme.border)
+            .mx(u(10.))
+            .my(u(6.))
+            .rounded(u(12.))
+            .border_1()
+            .border_color(theme.input)
             .bg(theme.background)
             .when(asks, |this| {
                 this.border_1()
                     .border_color(theme.primary)
                     .bg(theme.primary.opacity(0.06))
             })
-            .child(Icon::new(prompt).size(u(13.)).text_color(if asks {
+            .child(Icon::new(prompt).size(u(16.)).text_color(if asks {
                 theme.primary
             } else {
                 theme.muted_foreground
@@ -912,7 +935,23 @@ impl Workspace {
                         )
                         .on_click(cx.listener(|this, _, _, cx| this.end_input(cx))),
                 )
-            });
+            })
+            .child(
+                icon_button("submit-line", IconName::ArrowUp, submit_label)
+                    .primary()
+                    .rounded_full()
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        if shell {
+                            this.send_shell_line(window, cx);
+                        } else {
+                            this.send_answer(window, cx);
+                        }
+                        this.input_for(shell)
+                            .read(cx)
+                            .focus_handle(cx)
+                            .focus(window, cx);
+                    })),
+            );
         let row = row.on_action(cx.listener(|this, _: &EndInput, _, cx| this.end_input(cx)));
         Console::history_keys(row, move |older, window, cx| {
             entity
@@ -928,7 +967,11 @@ impl Workspace {
         })
     }
 
-    fn output_panel(&self, side: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn output_panel(
+        &self,
+        width: Option<Pixels>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let this = cx.entity().downgrade();
         let switch = segmented(
             "output-switch",
@@ -969,7 +1012,7 @@ impl Workspace {
         };
         let theme = cx.theme();
         let header = h_flex()
-            .h(u(32.))
+            .h(u(BAR_HEIGHT))
             .flex_shrink_0()
             .px(u(8.))
             .gap(u(8.))
@@ -1004,9 +1047,11 @@ impl Workspace {
         };
         v_flex()
             .flex_shrink_0()
-            .when(!side, |this| this.h(u(OUTPUT_HEIGHT)))
-            .when(side, |this| {
-                this.w(u(OUTPUT_WIDTH))
+            .when(width.is_none(), |this| {
+                this.h(u(OUTPUT_HEIGHT)).max_h(relative(0.44))
+            })
+            .when_some(width, |this, width| {
+                this.w(width)
                     .h_full()
                     .border_l_1()
                     .border_color(theme.border)
@@ -1333,6 +1378,7 @@ impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_views(window, cx);
         let layout = panels::layout(cx).clone();
+        let side_width = self.side_width(window, cx);
         let find_bar = self.find.open.then(|| self.find_bar(cx));
         let debug_bar = self.debug_bar(cx);
         let editor_column = v_flex()
@@ -1352,21 +1398,21 @@ impl Render for Workspace {
             // places.
             .children(
                 (!layout.swapped && layout.output_open)
-                    .then(|| self.output_panel(false, cx).into_any_element()),
+                    .then(|| self.output_panel(None, cx).into_any_element()),
             )
             .children(
                 layout
                     .swapped
-                    .then(|| self.views_dock(true, cx))
+                    .then(|| self.views_dock(None, cx))
                     .flatten()
                     .map(IntoElement::into_any_element),
             );
         let side_panel = if layout.swapped {
             layout
                 .output_open
-                .then(|| self.output_panel(true, cx).into_any_element())
+                .then(|| self.output_panel(Some(side_width), cx).into_any_element())
         } else {
-            self.views_dock(false, cx)
+            self.views_dock(Some(side_width), cx)
                 .map(IntoElement::into_any_element)
         };
         let title_bar = self.title_bar(window, cx);

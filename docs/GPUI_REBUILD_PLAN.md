@@ -231,8 +231,29 @@ phase checks the finished app against it.
   everywhere, the run note says "Stopped with an error" instead of an exit
   code, the starter program has no exclamation marks, and dark menus sit a
   step lighter than the chrome. Screenshots:
-  `docs/screenshots/app-windows-{error,input,shell,menu,options}-*.png`. Not
-  yet checked: a screen reader end to end, and a Mac.
+  `docs/screenshots/app-windows-{error,input,shell,menu,options}-*.png`.
+- File tabs expose their names, selection and unsaved changes. From the
+  editor, Ctrl+Tab and Ctrl+Shift+Tab switch files. With a tab focused,
+  the arrow keys move between tabs and Enter opens the file for editing.
+  Windows UI Automation found three named file tabs, read the selection and
+  selected another file in both Light and Dark. A full screen-reader
+  walkthrough and a Mac check are still open.
+- A second pass gave the app the feel of a current professional app (the
+  request: "like WhatsApp, Claude, ChatGPT"). The type scale grew one step
+  (body 14, labels 13, small 12, titles 18) on a 21 px prose line; the title
+  band, tab strip, Output header and view headers share one 42 px height;
+  icon buttons grew to 32 px. The answer box became a rounded composer with
+  a round send button, outlined in the accent while a program waits. The
+  side panel takes at most 42 % of the window. Empty states lead with a
+  tinted icon and a calm title ("Run your program", "Your program
+  finished"). The interface font is the system's own on all three systems:
+  DirectWrite and Core Text resolve `.SystemUIFont`, and Linux resolves the
+  desktop's `system-ui` through fontconfig. The live check now accepts every
+  built-in name, including the exceptions and `__name__`-style names, so it
+  no longer underlines correct code. `examples/check_desktop.rs` opens a
+  real window, checks both themes and the file tabs, and saves screenshots;
+  CI can run it on each system's own renderer. DESIGN.md and the two
+  reference screenshots (`app-windows-{light,dark}.png`) show the new look.
 
 ### Phase 8: packaging and release
 

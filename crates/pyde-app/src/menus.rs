@@ -149,6 +149,9 @@ fn file_menu(recent: &[PathBuf]) -> Menu {
         ready("Move / Rename…", MoveRename),
         MenuItem::separator(),
         ready("Print…", Print),
+        MenuItem::separator(),
+        ready("Next File", NextFile),
+        ready("Previous File", PreviousFile),
     ]);
     // Windows and Linux close the app from the File menu; macOS uses the app menu.
     if !IS_MAC {
@@ -300,6 +303,8 @@ pub fn key_bindings() -> Vec<KeyBinding> {
         // File
         KeyBinding::new(primary!("n"), NewFile, None),
         KeyBinding::new(primary!("o"), Open, None),
+        KeyBinding::new("ctrl-tab", NextFile, None),
+        KeyBinding::new("ctrl-shift-tab", PreviousFile, None),
         KeyBinding::new(primary!("w"), CloseFile, None),
         KeyBinding::new(primary!("s"), Save, None),
         KeyBinding::new(primary!("shift-s"), SaveAs, None),
