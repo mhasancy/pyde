@@ -19,34 +19,34 @@ is in place from phase 3; one that is not built yet is greyed out.
 
 | Feature | Core | GPUI Kit | Phase | Done |
 | --- | --- | --- | --- | --- |
-| New File (and New Tab on macOS) | Yes (`session`) | `Tab` | 4 | |
-| Open… | Yes (`files::read_text`) | GPUI `prompt_for_paths` (native) | 4 | |
-| Recent Files | Yes (`session::load_recents`) | `menu` submenu | 4 | |
-| Close File, Close All Files, Close Window | Yes | `Tab` | 4 | |
-| Save, Save All Files | Yes (`files::write_text`) | | 4 | |
-| Save As…, Save Copy… | Yes | GPUI `prompt_for_new_path` (native) | 4 | |
-| Move / Rename… | Yes (`files::rename`) | native save dialog | 4 | |
-| Print… | **No** | none in GPUI | 4 | |
+| New File (and New Tab on macOS) | Yes (`session`) | `Tab` | 4 | Yes |
+| Open… | Yes (`files::read_text`) | GPUI `prompt_for_paths` (native) | 4 | Yes |
+| Recent Files | Yes (`session::load_recents`) | `menu` submenu | 4 | Yes |
+| Close File, Close All Files, Close Window | Yes | `Tab` | 4 | Yes |
+| Save, Save All Files | Yes (`files::write_text`) | | 4 | Yes |
+| Save As…, Save Copy… | Yes | GPUI `prompt_for_new_path` (native) | 4 | Yes |
+| Move / Rename… | Yes (`files::rename`) | native save dialog | 4 | Yes |
+| Print… | Yes (`print`) | none in GPUI: a coloured HTML page the browser prints | 4 | Yes |
 | Quit PyDE (macOS) / Exit (Windows) | Yes | app menu / File menu | 3 | Yes |
-| Ask before closing with unsaved changes | Yes | GPUI `window.prompt` (native) | 4 | |
-| Reopen last session on start | Yes (`session`) | | 4 | |
-| Open a `.py` file named on the command line | Yes | | 4 | |
+| Ask before closing with unsaved changes | Yes | GPUI `window.prompt` (native) | 4 | Yes |
+| Reopen last session on start | Yes (`session`) | | 4 | Yes |
+| Open a `.py` file named on the command line | Yes | | 4 | Yes |
 | Open a `.py` file from Finder or Explorer | **No** | GPUI `on_open_urls` | 8 | |
 
 ## Edit menu
 
 | Feature | Core | GPUI Kit | Phase | Done |
 | --- | --- | --- | --- | --- |
-| Undo, Redo, Cut, Copy, Paste, Select All | n/a | `Editor` | 4 | |
-| Indent, Dedent Selected Lines | n/a | `Editor` (`TabSize`) | 4 | |
-| Replace Tabs with Spaces | n/a | `Editor` | 4 | |
-| Toggle Comment, Comment Out, Uncomment | n/a | own action on `EditorState` | 4 | |
-| Go to Line… | n/a | `Editor` (`set_selected_range`) | 4 | |
-| Auto-complete | Yes (agent `members`, `runner::ask`) | `CompletionProvider` | 4 | |
-| Show Parameter Info | Yes (agent `signature`) | `HoverProvider` or a popover | 4 | |
-| Find & Replace… | n/a | `Editor` search, **plus our own** for regex and whole word | 4 | |
+| Undo, Redo, Cut, Copy, Paste, Select All | n/a | `Editor` | 4 | Yes |
+| Indent, Dedent Selected Lines | n/a | `Editor` (`TabSize`) | 4 | Yes |
+| Replace Tabs with Spaces | Yes (`edit`) | `Editor` | 4 | Yes |
+| Toggle Comment, Comment Out, Uncomment | Yes (`edit`) | own action on `EditorState` | 4 | Yes |
+| Go to Line… | n/a | `Dialog`, `Editor` (`set_cursor_position`) | 4 | Yes |
+| Auto-complete | Yes (`complete`, agent `members`) | `CompletionProvider` | 4 | Yes |
+| Show Parameter Info | Yes (`complete`, agent `signature`) | `HoverProvider` | 4 | Yes |
+| Find & Replace… | Yes (`search`) | our own find bar, matches painted with `RangeDecoration` | 4 | Yes |
 | Clear Shell | n/a | | 5 | |
-| Underline mistakes while typing (live check) | Yes (`analysis`, `syntax`) | `Diagnostic` on `EditorState` | 4 | |
+| Underline mistakes while typing (live check) | Yes (`analysis`, `syntax`) | `Diagnostic` on `EditorState` | 4 | Yes |
 
 ## View menu
 
@@ -116,8 +116,8 @@ is in place from phase 3; one that is not built yet is greyed out.
 | Theme: Light, Dark, Same as my computer | Yes (`theme`) | 2 | Yes |
 | Text size | Yes | 3 | Yes |
 | Interface size (100 to 200 %) | Yes | 3 | Yes |
-| Spaces per indent (2, 4, 8) | Yes | 3 | Saved; new files use it in phase 4 |
-| Underline mistakes while I type | Yes | 3 | Saved; the check itself is phase 4 |
+| Spaces per indent (2, 4, 8) | Yes | 3 | Yes |
+| Underline mistakes while I type | Yes | 3 | Yes |
 | Path to Python, with Test and save | Yes | 3 | Yes |
 | Local model for the tutor | Yes | 3 | Saved; the tutor is phase 5 |
 
@@ -132,8 +132,5 @@ These are on `main`, but the rebuild leaves them out on purpose:
 
 ## Open questions
 
-- **Print.** GPUI cannot print. The simplest answer is to write the file as
-  HTML with highlighting and open it in the browser, which then prints it.
-  Decide in phase 4.
 - **Check for Updates.** `main` installs signed updates through Tauri. The
   rebuild needs its own way, decided with the installers in phase 8.

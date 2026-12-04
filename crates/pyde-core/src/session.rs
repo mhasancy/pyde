@@ -33,7 +33,7 @@ pub const STARTER_CODE: &str = r#"# Welcome to PyDE!
 # Press F5 (or the Run button) to run this program.
 
 name = input("What is your name? ")
-print(f"Hello, {name}!")
+print(f"Hello, {name}! 👋")
 
 age = input("How old are you? ")
 print("Next year you will be", int(age) + 1)
@@ -110,7 +110,8 @@ pub fn starter_session() -> Session {
             path: None,
             name: "untitled.py".into(),
             text: STARTER_CODE.into(),
-            saved_text: String::new(),
+            // The welcome program, untouched, is not work the learner could lose.
+            saved_text: STARTER_CODE.into(),
         }],
         active_index: 0,
     }

@@ -106,6 +106,41 @@ pub fn parent_of(path: &Path) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
+/// The folder a save dialog opens in when the file has none yet: the user's
+/// Documents folder, or their home folder.
+pub fn default_folder() -> PathBuf {
+    directories::UserDirs::new()
+        .and_then(|dirs| {
+            dirs.document_dir()
+                .map(Path::to_path_buf)
+                .or_else(|| Some(dirs.home_dir().to_path_buf()))
+        })
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// The path with `.py` added when it has no extension, because a learner
+/// typing a name in a save dialog rarely types one.
+pub fn with_py_extension(path: PathBuf) -> PathBuf {
+    if path.extension().is_some() {
+        path
+    } else {
+        path.with_extension("py")
+    }
+}
+
+/// A name for a new file that no open file uses: `untitled.py`, then
+/// `untitled 2.py`, and so on.
+pub fn untitled_name<'a>(taken: impl IntoIterator<Item = &'a str>) -> String {
+    let taken: Vec<&str> = taken.into_iter().collect();
+    (1..)
+        .map(|number| match number {
+            1 => "untitled.py".to_string(),
+            number => format!("untitled {number}.py"),
+        })
+        .find(|name| !taken.contains(&name.as_str()))
+        .expect("there is always a free name")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -147,5 +182,28 @@ mod tests {
         let path = dir.path().join("bom.py");
         fs::write(&path, "\u{FEFF}print(1)\n").expect("writes");
         assert_eq!(read_text(&path).expect("reads"), "print(1)\n");
+    }
+
+    #[test]
+    fn a_name_without_an_extension_gets_py() {
+        assert_eq!(
+            with_py_extension(PathBuf::from("game")),
+            PathBuf::from("game.py")
+        );
+        assert_eq!(
+            with_py_extension(PathBuf::from("a.txt")),
+            PathBuf::from("a.txt")
+        );
+    }
+
+    #[test]
+    fn new_files_get_a_free_name() {
+        assert_eq!(untitled_name([]), "untitled.py");
+        assert_eq!(untitled_name(["untitled.py"]), "untitled 2.py");
+        assert_eq!(
+            untitled_name(["untitled.py", "untitled 2.py"]),
+            "untitled 3.py"
+        );
+        assert_eq!(untitled_name(["untitled 2.py"]), "untitled.py");
     }
 }

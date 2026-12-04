@@ -2,8 +2,17 @@
 //!
 //! The list matches `docs/PARITY.md`. A command that is not built yet still
 //! has its action, so its menu item and shortcut are in place, greyed out.
+//! Indenting, completion and the parameter hint use the editor's own actions
+//! (`Indent`, `Outdent`, `ShowCompletions`, `ShowHover`).
 
-use gpui_kit::actions;
+use gpui_kit::{Action, SharedString, actions};
+
+/// Opens one of the recently opened files.
+#[derive(Clone, Debug, PartialEq, Action)]
+#[action(namespace = pyde, no_json)]
+pub struct OpenRecent {
+    pub path: SharedString,
+}
 
 actions!(
     pyde,
@@ -29,17 +38,17 @@ actions!(
         SaveCopy,
         MoveRename,
         Print,
+        ClearRecentFiles,
         // Edit
-        IndentLines,
-        DedentLines,
         ReplaceTabs,
         ToggleComment,
         CommentOut,
         Uncomment,
         GoToLine,
-        AutoComplete,
-        ParameterInfo,
         FindReplace,
+        FindNext,
+        FindPrevious,
+        CloseFind,
         ClearShell,
         // View
         UseLight,

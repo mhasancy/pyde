@@ -1,0 +1,209 @@
+//! One open file: its editor, where it lives, and the text last saved.
+
+use std::ops::Range;
+use std::path::{Path, PathBuf};
+
+use gpui_kit::component::input::{EditorState, RangeDecorationCollection, TabSize};
+use gpui_kit::*;
+use pyde_core::analysis::CodeProblem;
+use pyde_core::session::StoredDocument;
+
+use crate::{appearance, code_help};
+
+pub struct Document {
+    /// Stays the same while the file is open, so its tab keeps its identity.
+    pub id: u64,
+    pub editor: Entity<EditorState>,
+    pub path: Option<PathBuf>,
+    /// The name on the tab: the file name, or `untitled.py` before a save.
+    pub name: String,
+    pub saved_text: String,
+    /// Whether the text differs from the text last saved. The check keeps it
+    /// exact; typing sets it at once.
+    pub dirty: bool,
+    /// The find matches, painted behind the text.
+    pub highlights: RangeDecorationCollection,
+    /// The pending live check, dropped when a newer one starts.
+    pub check: Task<()>,
+    /// The workspace's view of the editor; dropped with the document.
+    pub events: Vec<Subscription>,
+}
+
+impl Document {
+    pub fn new(
+        id: u64,
+        text: &str,
+        path: Option<PathBuf>,
+        name: String,
+        saved_text: String,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self {
+        let tab_size = appearance::settings(cx).tab_size as usize;
+        let text = text.to_string();
+        let editor = cx.new(|cx| {
+            let mut state = EditorState::new(window, cx)
+                .language("python")
+                .line_number(true)
+                .indent_guides(false)
+                .tab_size(TabSize {
+                    tab_size,
+                    hard_tabs: false,
+                })
+                .default_value(text);
+            code_help::attach(&mut state);
+            state
+        });
+        let highlights = editor.update(cx, |state, cx| {
+            state.create_range_decorations_collection(vec![], cx)
+        });
+        let dirty = editor.read(cx).value().as_ref() != saved_text;
+        Self {
+            id,
+            editor,
+            path,
+            name,
+            saved_text,
+            dirty,
+            highlights,
+            check: Task::ready(()),
+            events: Vec::new(),
+        }
+    }
+
+    /// The document as the session stores it.
+    pub fn stored(&self, cx: &App) -> StoredDocument {
+        StoredDocument {
+            path: self.path.as_ref().map(|path| path.display().to_string()),
+            name: self.name.clone(),
+            text: self.text(cx),
+            saved_text: self.saved_text.clone(),
+        }
+    }
+
+    pub fn text(&self, cx: &App) -> String {
+        self.editor.read(cx).value().to_string()
+    }
+
+    /// Whether this is the file at `path`.
+    pub fn is_at(&self, path: &Path) -> bool {
+        self.path.as_deref().is_some_and(|own| same_file(own, path))
+    }
+
+    /// A new, empty file has nothing in it and no place on disk.
+    pub fn is_blank(&self, cx: &App) -> bool {
+        self.path.is_none() && !self.dirty && self.text(cx).is_empty()
+    }
+
+    /// Records that the text on screen is now the text on disk.
+    pub fn mark_saved(&mut self, path: PathBuf, text: String) {
+        self.name = file_name(&path);
+        self.path = Some(path);
+        self.saved_text = text;
+        self.dirty = false;
+    }
+}
+
+/// The name shown for a path.
+pub fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.display().to_string())
+}
+
+/// The byte offset of a one-based line and byte column, kept inside the line.
+fn byte_at(text: &str, line: u32, column: u32) -> usize {
+    let mut start = 0;
+    for _ in 1..line.max(1) {
+        match text[start..].find('\n') {
+            Some(index) => start += index + 1,
+            None => return text.len(),
+        }
+    }
+    let line_end = text[start..]
+        .find('\n')
+        .map_or(text.len(), |index| start + index);
+    let mut offset = (start + column.max(1) as usize - 1).min(line_end);
+    while !text.is_char_boundary(offset) {
+        offset -= 1;
+    }
+    offset
+}
+
+/// The bytes a problem of the live check underlines. An empty span cannot be
+/// seen, so it takes in the character there, or the one before at a line end.
+pub fn problem_span(text: &str, problem: &CodeProblem) -> Range<usize> {
+    let mut start = byte_at(text, problem.line, problem.column);
+    let mut end = byte_at(text, problem.end_line, problem.end_column).max(start);
+    if end == start {
+        match text[start..].chars().next() {
+            Some(next) if next != '\n' => end = start + next.len_utf8(),
+            _ => {
+                if let Some(before) = text[..start].chars().next_back().filter(|c| *c != '\n') {
+                    start -= before.len_utf8();
+                }
+            }
+        }
+    }
+    start..end
+}
+
+/// Two paths name the same file when they resolve to the same place; a path
+/// that cannot be resolved (not on disk yet) is compared as written.
+pub fn same_file(a: &Path, b: &Path) -> bool {
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    // `gpui_kit::*` brings GPUI's own `test` macro; these are plain tests.
+    use core::prelude::v1::test;
+
+    #[test]
+    fn a_path_shows_its_file_name() {
+        assert_eq!(
+            file_name(&PathBuf::from("lessons").join("loops.py")),
+            "loops.py"
+        );
+    }
+
+    fn problem(line: u32, column: u32, end_line: u32, end_column: u32) -> CodeProblem {
+        CodeProblem {
+            line,
+            column,
+            end_line,
+            end_column,
+            severity: "error".into(),
+            message: String::new(),
+            kind: String::new(),
+            name: None,
+            suggestion: None,
+        }
+    }
+
+    #[test]
+    fn a_problem_underlines_the_right_bytes() {
+        let text = "x = 1\nprint(nme)\n";
+        assert_eq!(&text[problem_span(text, &problem(2, 7, 2, 10))], "nme");
+        // An empty span at the end of a line takes the character before it.
+        assert_eq!(&text[problem_span(text, &problem(1, 6, 1, 6))], "1");
+        // A span past the end of the text stays inside it.
+        let span = problem_span(text, &problem(9, 1, 9, 4));
+        assert!(span.end <= text.len());
+    }
+
+    #[test]
+    fn the_same_file_written_two_ways_is_one_file() {
+        let dir = std::env::temp_dir();
+        let a = dir.join("pyde-same-file.py");
+        std::fs::write(&a, "x = 1\n").unwrap();
+        let b = dir.join(".").join("pyde-same-file.py");
+        assert!(same_file(&a, &b));
+        assert!(!same_file(&a, &dir.join("pyde-other-file.py")));
+        std::fs::remove_file(&a).ok();
+    }
+}

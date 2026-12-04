@@ -3,13 +3,23 @@
 //! Every item from `main` is here. One that is not built yet is greyed out,
 //! so the learner sees the whole app from the start and nothing moves later.
 
-use gpui_kit::component::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
+use std::path::PathBuf;
+
+use gpui_kit::component::GlobalState;
+use gpui_kit::component::input::{
+    Copy, Cut, Indent, Outdent, Paste, Redo, SelectAll, ShowCompletions, ShowHover, Undo,
+};
 use gpui_kit::*;
 use pyde_core::theme::Mode;
 
 use crate::actions::*;
 use crate::platform::{self, IS_MAC};
-use crate::primary;
+use crate::{appearance, primary, recents};
+
+/// The key context of the code editor and of every text field. Shortcuts the
+/// editor would otherwise take for itself are bound here too, after GPUI
+/// Kit's own, so PyDE's win.
+const INPUT: Option<&str> = Some("Input");
 
 /// A menu item for a command that works now.
 fn ready(name: &'static str, action: impl Action) -> MenuItem {
@@ -29,14 +39,25 @@ fn menu(name: &'static str, items: Vec<MenuItem>) -> Menu {
     }
 }
 
+/// Sets the menus from the current theme and recent files. The drawn menu
+/// bar on Windows and Linux reads the same list as the system menu bar on
+/// macOS.
+pub fn install(cx: &mut App) {
+    let theme = appearance::settings(cx).theme;
+    let recent = recents::list(cx).to_vec();
+    cx.set_menus(menus(theme, &recent));
+    let owned = cx.get_menus().unwrap_or_default();
+    GlobalState::global_mut(cx).set_app_menus(owned);
+}
+
 /// The app's menus for this system, with the theme choice ticked.
-pub fn menus(theme: Mode) -> Vec<Menu> {
+pub fn menus(theme: Mode, recent: &[PathBuf]) -> Vec<Menu> {
     let mut all = Vec::new();
     if IS_MAC {
         all.push(app_menu());
     }
     all.extend([
-        file_menu(),
+        file_menu(recent),
         edit_menu(),
         view_menu(theme),
         run_menu(),
@@ -66,29 +87,65 @@ fn app_menu() -> Menu {
     )
 }
 
-fn file_menu() -> Menu {
-    let mut items = vec![later("New File", NewFile)];
-    if IS_MAC {
-        items.push(later("New Tab", NewTab));
-    }
-    items.extend([
-        later("Open…", Open),
-        MenuItem::submenu(menu(
+/// The Recent Files submenu: each file by name, with its folder.
+fn recent_menu(recent: &[PathBuf]) -> Menu {
+    if recent.is_empty() {
+        return menu(
             "Recent Files",
             vec![later("No Recent Files", NoRecentFiles)],
-        )),
+        );
+    }
+    let mut items: Vec<MenuItem> = recent
+        .iter()
+        .map(|path| {
+            let name = path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_else(|| path.display().to_string());
+            let folder = path
+                .parent()
+                .map(|folder| folder.display().to_string())
+                .unwrap_or_default();
+            let label = if folder.is_empty() {
+                name
+            } else {
+                format!("{name}  ({folder})")
+            };
+            MenuItem::action(
+                label,
+                OpenRecent {
+                    path: path.display().to_string().into(),
+                },
+            )
+        })
+        .collect();
+    items.extend([
         MenuItem::separator(),
-        later("Close File", CloseFile),
-        later("Close All Files", CloseAllFiles),
+        ready("Clear Recent Files", ClearRecentFiles),
+    ]);
+    menu("Recent Files", items)
+}
+
+fn file_menu(recent: &[PathBuf]) -> Menu {
+    let mut items = vec![ready("New File", NewFile)];
+    if IS_MAC {
+        items.push(ready("New Tab", NewTab));
+    }
+    items.extend([
+        ready("Open…", Open),
+        MenuItem::submenu(recent_menu(recent)),
+        MenuItem::separator(),
+        ready("Close File", CloseFile),
+        ready("Close All Files", CloseAllFiles),
         ready("Close Window", CloseWindow),
         MenuItem::separator(),
-        later("Save", Save),
-        later("Save As…", SaveAs),
-        later("Save Copy…", SaveCopy),
-        later("Save All Files", SaveAll),
-        later("Move / Rename…", MoveRename),
+        ready("Save", Save),
+        ready("Save As…", SaveAs),
+        ready("Save Copy…", SaveCopy),
+        ready("Save All Files", SaveAll),
+        ready("Move / Rename…", MoveRename),
         MenuItem::separator(),
-        later("Print…", Print),
+        ready("Print…", Print),
     ]);
     // Windows and Linux close the app from the File menu; macOS uses the app menu.
     if !IS_MAC {
@@ -110,17 +167,17 @@ fn edit_menu() -> Menu {
             MenuItem::os_action("Paste", Paste, OsAction::Paste),
             MenuItem::os_action("Select All", SelectAll, OsAction::SelectAll),
             MenuItem::separator(),
-            later("Indent Selected Lines", IndentLines),
-            later("Dedent Selected Lines", DedentLines),
-            later("Replace Tabs with Spaces", ReplaceTabs),
-            later("Toggle Comment", ToggleComment),
-            later("Comment Out", CommentOut),
-            later("Uncomment", Uncomment),
+            ready("Indent Selected Lines", Indent),
+            ready("Dedent Selected Lines", Outdent),
+            ready("Replace Tabs with Spaces", ReplaceTabs),
+            ready("Toggle Comment", ToggleComment),
+            ready("Comment Out", CommentOut),
+            ready("Uncomment", Uncomment),
             MenuItem::separator(),
-            later("Go to Line…", GoToLine),
-            later("Find & Replace…", FindReplace),
-            later("Auto-complete", AutoComplete),
-            later("Show Parameter Info", ParameterInfo),
+            ready("Go to Line…", GoToLine),
+            ready("Find & Replace…", FindReplace),
+            ready("Auto-complete", ShowCompletions),
+            ready("Show Parameter Info", ShowHover),
             MenuItem::separator(),
             later("Clear Shell", ClearShell),
         ],
@@ -244,14 +301,18 @@ pub fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new(primary!("shift-s"), SaveAs, None),
         KeyBinding::new(primary!("alt-s"), SaveAll, None),
         KeyBinding::new(primary!("p"), Print, None),
-        // Edit
-        KeyBinding::new(primary!("]"), IndentLines, None),
-        KeyBinding::new(primary!("["), DedentLines, None),
+        // Edit. Indent and Dedent are the editor's own Ctrl+] and Ctrl+[.
         KeyBinding::new(primary!("/"), ToggleComment, None),
+        KeyBinding::new("alt-3", CommentOut, None),
+        KeyBinding::new("alt-4", Uncomment, None),
         KeyBinding::new(primary!("g"), GoToLine, None),
         KeyBinding::new(primary!("f"), FindReplace, None),
-        KeyBinding::new("ctrl-space", AutoComplete, None),
-        KeyBinding::new(primary!("shift-space"), ParameterInfo, None),
+        KeyBinding::new(primary!("f"), FindReplace, INPUT),
+        KeyBinding::new("ctrl-space", ShowCompletions, INPUT),
+        KeyBinding::new(primary!("shift-space"), ShowHover, INPUT),
+        KeyBinding::new("f3", FindNext, None),
+        KeyBinding::new("shift-f3", FindPrevious, None),
+        KeyBinding::new("escape", CloseFind, Some("FindBar > Input")),
         // View
         KeyBinding::new(primary!("="), IncreaseTextSize, None),
         KeyBinding::new(primary!("-"), DecreaseTextSize, None),
@@ -279,6 +340,8 @@ pub fn key_bindings() -> Vec<KeyBinding> {
     } else {
         keys.extend([
             KeyBinding::new("alt-f4", Quit, None),
+            // The editor would open its own plain search on Ctrl+H.
+            KeyBinding::new("ctrl-h", FindReplace, INPUT),
             KeyBinding::new("ctrl-shift-w", CloseWindow, None),
             KeyBinding::new("f11", ToggleFullScreen, None),
         ]);
@@ -323,7 +386,7 @@ mod tests {
 
     #[test]
     fn every_feature_of_main_has_a_menu_item() {
-        let names = names(&menus(Mode::System));
+        let names = names(&menus(Mode::System, &[]));
         let expected = [
             "New File",
             "Open…",
@@ -408,7 +471,7 @@ mod tests {
 
     #[test]
     fn each_system_puts_quit_and_settings_in_its_own_place() {
-        let menus = menus(Mode::System);
+        let menus = menus(Mode::System, &[]);
         let items = flatten(&menus);
         let place = |name: &str| {
             items
@@ -435,7 +498,7 @@ mod tests {
     #[test]
     fn only_the_chosen_theme_is_ticked() {
         for mode in [Mode::Light, Mode::Dark, Mode::System] {
-            let ticked: Vec<_> = flatten(&menus(mode))
+            let ticked: Vec<_> = flatten(&menus(mode, &[]))
                 .into_iter()
                 .filter(|item| item.3)
                 .map(|item| item.1)
@@ -445,15 +508,37 @@ mod tests {
     }
 
     #[test]
-    fn the_shell_commands_work_and_later_ones_are_greyed_out() {
-        let items = flatten(&menus(Mode::System));
+    fn the_built_commands_work_and_later_ones_are_greyed_out() {
+        let items = flatten(&menus(Mode::System, &[]));
         let greyed = |name: &str| items.iter().find(|item| item.1 == name).unwrap().2;
-        for name in ["Close Window", "Increase Text Size", "Light", "Copy"] {
+        let built = [
+            "Close Window",
+            "Increase Text Size",
+            "Light",
+            "Copy",
+            "Save",
+            "Print…",
+            "Find & Replace…",
+            "Auto-complete",
+        ];
+        for name in built {
             assert!(!greyed(name), "{name} should work");
         }
-        for name in ["Save", "Run Current Script", "Manage Packages…", "Print…"] {
+        for name in ["Run Current Script", "Manage Packages…", "No Recent Files"] {
             assert!(greyed(name), "{name} is not built yet");
         }
+    }
+
+    #[test]
+    fn recent_files_are_listed_with_a_way_to_clear_them() {
+        let recent = [PathBuf::from("lessons").join("loops.py")];
+        let items = flatten(&menus(Mode::System, &recent));
+        let in_recent: Vec<_> = items
+            .iter()
+            .filter(|item| item.0.ends_with("Recent Files"))
+            .map(|item| item.1.as_str())
+            .collect();
+        assert_eq!(in_recent, ["loops.py  (lessons)", "Clear Recent Files"]);
     }
 
     #[test]
@@ -461,7 +546,7 @@ mod tests {
         let keys = key_bindings();
         let mut seen = std::collections::HashSet::new();
         for binding in &keys {
-            let text = format!("{:?}", binding.keystrokes());
+            let text = format!("{:?} in {:?}", binding.keystrokes(), binding.predicate());
             assert!(seen.insert(text.clone()), "{text} is bound twice");
         }
     }

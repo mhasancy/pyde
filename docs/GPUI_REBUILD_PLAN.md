@@ -1,6 +1,6 @@
 # PyDE on GPUI: rebuild plan
 
-Status: approved 2026-12-04. Phases 0 to 3 are done. Phase 4 is next.
+Status: approved 2026-12-04. Phases 0 to 4 are done. Phase 5 is next.
 Phase 1 results: [PARITY.md](PARITY.md) and [GPUI_SPIKE.md](GPUI_SPIKE.md).
 Phase 1b result: [DESIGN.md](DESIGN.md), the design every later phase builds to.
 
@@ -154,12 +154,21 @@ end of the plan to the start.
   Assistant toggle, About and Options. Not yet checked: a Mac, and the Snap
   Layouts flyout over Maximise.
 
-### Phase 4: editor and files
+### Phase 4: editor and files (done)
 
 - Editor tabs, live check, find and replace, go to line, edit commands,
   completion, session restore, unsaved-changes guard, recent files, print.
 - Done when: a learner can open, edit, check and save files, and close the app
   without losing work.
+- Result: the File and Edit menus work, except Clear Shell (phase 5). New
+  core modules: `complete` (names and signatures), `edit` (comment and tab
+  line commands), `search` (find with whole words and regular expressions)
+  and `print` (the program as a coloured HTML page that the browser prints).
+  Headless tests in `crates/pyde-app/tests/files.rs` cover opening, saving,
+  Save As, closing with unsaved changes, the live check, comments, Go to Line,
+  find and Replace All. Screenshots: `docs/screenshots/app-windows-editor-*.png`.
+  Not yet checked: Print on a Mac, and the completion list against a real
+  Python helper in the running app.
 
 ### Phase 5: run, debug, assistant
 
