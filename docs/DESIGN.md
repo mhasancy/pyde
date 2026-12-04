@@ -9,8 +9,23 @@ GPUI. Two things change on purpose:
   every system. Here, Windows gets Windows buttons and macOS gets the real
   traffic lights.
 
-The working reference is the mock in `spike/gpui/src/mock.rs`, with the
-themes in `spike/gpui/themes/pyde.json`. Run it with:
+The app itself follows this design from phase 3, with the themes in
+`crates/pyde-app/themes/pyde.json`:
+
+| Dark | Light | Options |
+| --- | --- | --- |
+| ![](screenshots/app-windows-dark.png) | ![](screenshots/app-windows-light.png) | ![](screenshots/app-windows-options-light.png) |
+
+`--theme light` or `--theme dark` starts the app in that theme for one run,
+without changing the settings:
+
+```powershell
+.\tools\build.ps1 run -p pyde-app -- --theme dark
+```
+
+The mock in `spike/gpui/src/mock.rs` still shows the parts the app cannot
+show yet: a finished run and an explained error. It stays until phase 5
+builds them. Run it with:
 
 ```powershell
 .\tools\build.ps1 run --manifest-path spike/gpui/Cargo.toml -- --scene error --theme light

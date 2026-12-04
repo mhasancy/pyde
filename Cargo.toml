@@ -5,7 +5,7 @@ members = ["crates/pyde-core", "crates/pyde-app"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.100"
 license = "MIT"
 authors = ["PyDE Rust contributors"]
 repository = "https://github.com/mhasancy/pyde"
@@ -13,7 +13,6 @@ repository = "https://github.com/mhasancy/pyde"
 [workspace.dependencies]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-ropey = "1.6"
 ureq = { version = "3.5", default-features = false, features = ["json"] }
 tree-sitter = "0.26"
 tree-sitter-python = "0.23"

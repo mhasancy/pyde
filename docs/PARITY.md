@@ -12,7 +12,8 @@ What the columns mean:
 - **GPUI Kit**: the component the interface will be built from.
 - **Phase**: the phase of [the rebuild plan](GPUI_REBUILD_PLAN.md) that builds it.
 
-The `Done` column is filled in as each feature is finished.
+The `Done` column is filled in as each feature is finished. Every menu item
+is in place from phase 3; one that is not built yet is greyed out.
 
 ## File menu
 
@@ -26,7 +27,7 @@ The `Done` column is filled in as each feature is finished.
 | Save As…, Save Copy… | Yes | GPUI `prompt_for_new_path` (native) | 4 | |
 | Move / Rename… | Yes (`files::rename`) | native save dialog | 4 | |
 | Print… | **No** | none in GPUI | 4 | |
-| Quit PyDE (macOS) / Exit (Windows) | Yes | app menu / File menu | 3 | |
+| Quit PyDE (macOS) / Exit (Windows) | Yes | app menu / File menu | 3 | Yes |
 | Ask before closing with unsaved changes | Yes | GPUI `window.prompt` (native) | 4 | |
 | Reopen last session on start | Yes (`session`) | | 4 | |
 | Open a `.py` file named on the command line | Yes | | 4 | |
@@ -54,10 +55,10 @@ The `Done` column is filled in as each feature is finished.
 | Views dock, each view shown or hidden | n/a | `Dock` | 6 | |
 | Output and Shell panel | Yes | `Dock`, `Tab` | 5 | |
 | Output on the right, views at the bottom (swap) | n/a | `Dock` layout | 6 | |
-| Increase, Decrease Text Size | Yes (`settings::FONT_SIZES`) | `Theme::font_size` | 3 | |
+| Increase, Decrease Text Size | Yes (`settings::FONT_SIZES`) | `Theme::font_size` | 3 | Yes |
 | Focus Editor, Focus Shell | n/a | GPUI focus handles | 5 | |
-| Enter / Exit Full Screen | n/a | GPUI `toggle_fullscreen` | 3 | |
-| Minimize | n/a | GPUI `minimize_window` | 3 | |
+| Enter / Exit Full Screen | n/a | GPUI `toggle_fullscreen` | 3 | Yes |
+| Minimize | n/a | GPUI `minimize_window` | 3 | Yes |
 
 ## Views
 
@@ -100,25 +101,25 @@ The `Done` column is filled in as each feature is finished.
 | Manage Packages… (pip) | Yes (`pip_list`, `pip_change`) | `Dialog`, `Table` | 6 | |
 | Open System Shell… | Yes (`terminal::open_system_terminal`) | | 6 | |
 | Open PyDE Program Folder… | Yes (`terminal::reveal_path`) | | 6 | |
-| Settings (macOS) / Options (Windows) | Yes (`settings`) | `setting` | 3 | |
+| Settings (macOS) / Options (Windows) | Yes (`settings`) | `setting` | 3 | Yes |
 | Local tutor (Ollama) | Yes (`ai`) | `Select`, `text` | 5 | |
 | PyDE Help | n/a | `Dialog`, `text` | 6 | |
 | Version History | Yes (`versions`) | `Dialog` | 6 | |
 | Check for Updates… | **No**: `main` uses the Tauri updater | `Notification` | 8 | |
 | Send Feedback… (pre-filled GitHub issue) | Yes (`report`) | | 6 | |
-| About PyDE | n/a | `Dialog` (Windows), app menu (macOS) | 3 | |
+| About PyDE | n/a | `Dialog` (Windows), app menu (macOS) | 3 | Yes (a dialog on both for now) |
 
 ## Settings
 
 | Setting | Core | Phase | Done |
 | --- | --- | --- | --- |
-| Theme: Light, Dark, Same as my computer | Yes (`theme`) | 2 | Core |
-| Text size | Yes | 3 | |
-| Interface size (100 to 200 %) | Yes | 3 | |
-| Spaces per indent (2, 4, 8) | Yes | 3 | |
-| Underline mistakes while I type | Yes | 3 | |
-| Path to Python, with Test and save | Yes | 3 | |
-| Local model for the tutor | Yes | 3 | |
+| Theme: Light, Dark, Same as my computer | Yes (`theme`) | 2 | Yes |
+| Text size | Yes | 3 | Yes |
+| Interface size (100 to 200 %) | Yes | 3 | Yes |
+| Spaces per indent (2, 4, 8) | Yes | 3 | Saved; new files use it in phase 4 |
+| Underline mistakes while I type | Yes | 3 | Saved; the check itself is phase 4 |
+| Path to Python, with Test and save | Yes | 3 | Yes |
+| Local model for the tutor | Yes | 3 | Saved; the tutor is phase 5 |
 
 ## Not carried over
 

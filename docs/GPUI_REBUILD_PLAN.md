@@ -1,6 +1,6 @@
 # PyDE on GPUI: rebuild plan
 
-Status: approved 2026-12-04. Phases 0 to 2 are done. Phase 3 is next.
+Status: approved 2026-12-04. Phases 0 to 3 are done. Phase 4 is next.
 Phase 1 results: [PARITY.md](PARITY.md) and [GPUI_SPIKE.md](GPUI_SPIKE.md).
 Phase 1b result: [DESIGN.md](DESIGN.md), the design every later phase builds to.
 
@@ -124,7 +124,8 @@ passing, a `code-review` pass, and a commit on the `gpui-rebuild` branch.
 Added after the first spike looked plain next to `main`. Design moved from the
 end of the plan to the start.
 
-- `spike/gpui/themes/pyde.json`: PyDE Light and PyDE Dark, with `main`'s
+- `spike/gpui/themes/pyde.json` (now `crates/pyde-app/themes/pyde.json`):
+  PyDE Light and PyDE Dark, with `main`'s
   colours, code colours and radii.
 - `spike/gpui/src/mock.rs`: a still picture of the whole workspace, built to
   `main`'s layout, captured next to `main`'s own screenshots.
@@ -137,7 +138,7 @@ end of the plan to the start.
 - Add what the audit found missing in the core.
 - Done when: the core has tests for each change and no knowledge of egui.
 
-### Phase 3: app shell
+### Phase 3: app shell (done)
 
 - Replace `pyde-app` with the GPUI app: window, the `platform` module, title bar,
   menus, shortcuts, status bar, theme switching, Settings or Options.
@@ -147,6 +148,11 @@ end of the plan to the start.
 - Done when: the empty app opens on Windows with a native look, matches the
   mock's screenshots, every menu item is present (disabled if not built yet),
   and keyboard focus is always visible.
+- Result: `crates/pyde-app` is the GPUI app and the egui app is gone.
+  Screenshots: `docs/screenshots/app-windows-*.png`. Headless window tests in
+  `crates/pyde-app/tests/shell.rs` cover the themes, text size, the
+  Assistant toggle, About and Options. Not yet checked: a Mac, and the Snap
+  Layouts flyout over Maximise.
 
 ### Phase 4: editor and files
 

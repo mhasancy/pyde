@@ -386,7 +386,7 @@ fn main() {
 fn use_pyde_themes(cx: &mut App) {
     let registry = ThemeRegistry::global_mut(cx);
     registry
-        .load_themes_from_str(include_str!("../themes/pyde.json"))
+        .load_themes_from_str(include_str!("../../../crates/pyde-app/themes/pyde.json"))
         .expect("the PyDE themes parse");
     let light = registry.themes()["PyDE Light"].clone();
     let dark = registry.themes()["PyDE Dark"].clone();
