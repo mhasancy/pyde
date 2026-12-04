@@ -1,7 +1,8 @@
 # PyDE on GPUI: rebuild plan
 
-Status: approved 2026-12-04. Phases 0 and 1 are done. Phase 2 is next.
+Status: approved 2026-12-04. Phases 0, 1 and 1b are done. Phase 2 is next.
 Phase 1 results: [PARITY.md](PARITY.md) and [GPUI_SPIKE.md](GPUI_SPIKE.md).
+Phase 1b result: [DESIGN.md](DESIGN.md), the design every later phase builds to.
 
 ## Goal
 
@@ -12,7 +13,8 @@ system, and match the features of `main` on GitHub (the Tauri and React app).
   Windows app. Neither borrows the other's controls.
 - There are two themes: one Light and one Dark. A "Same as my computer"
   setting picks between those two.
-- The app looks professional and stays easy for a learner.
+- The app looks at least as polished as `main` v0.3.3 and stays easy for a
+  learner. [DESIGN.md](DESIGN.md) is the reference for every screen.
 
 ## What we keep, what we replace
 
@@ -61,7 +63,8 @@ app never asks "which system is this?" itself.
 
 - **Light** and **Dark**, one each, plus **Same as my computer**, which follows
   the system setting and switches live.
-- One accent colour, PyDE teal. It is checked for contrast in both themes.
+- One accent colour, PyDE blue, as in `main`: `#0360c7` in Light and
+  `#6db2fe` in Dark. It is checked for contrast in both themes.
 - Every colour comes from one set of named tokens: background, surface,
   border, text, muted text, accent, error, warning, success. The editor's
   syntax colours are part of the same set, so the code and the window always
@@ -116,6 +119,17 @@ passing, a `code-review` pass, and a commit on the `gpui-rebuild` branch.
 - Decide what happens to `syntax.rs`.
 - Done when: the spike runs, and `PARITY.md` and the editor gap list are written.
 
+### Phase 1b: design foundation (done)
+
+Added after the first spike looked plain next to `main`. Design moved from the
+end of the plan to the start.
+
+- `spike/gpui/themes/pyde.json`: PyDE Light and PyDE Dark, with `main`'s
+  colours, code colours and radii.
+- `spike/gpui/src/mock.rs`: a still picture of the whole workspace, built to
+  `main`'s layout, captured next to `main`'s own screenshots.
+- [DESIGN.md](DESIGN.md): the design system that phases 3 to 7 follow.
+
 ### Phase 2: core clean-up
 
 - Cut `theme.rs` down to Light and Dark, with the token names above.
@@ -127,8 +141,12 @@ passing, a `code-review` pass, and a commit on the `gpui-rebuild` branch.
 
 - Replace `pyde-app` with the GPUI app: window, the `platform` module, title bar,
   menus, shortcuts, status bar, theme switching, Settings or Options.
-- Done when: the empty app opens on Windows with a native look, every menu item
-  is present (disabled if not built yet), and keyboard focus is always visible.
+- Start from the mock: its themes, its layout and its small parts (Run
+  capsule, icon buttons, segmented control, chips) become shared components.
+- Bundle JetBrains Mono, and turn ligatures off in the editor too.
+- Done when: the empty app opens on Windows with a native look, matches the
+  mock's screenshots, every menu item is present (disabled if not built yet),
+  and keyboard focus is always visible.
 
 ### Phase 4: editor and files
 
@@ -151,7 +169,10 @@ passing, a `code-review` pass, and a commit on the `gpui-rebuild` branch.
   help, version history, bug report, About, update check.
 - Done when: every line of `PARITY.md` is marked done.
 
-### Phase 7: design and UX pass
+### Phase 7: polish pass
+
+The design itself is set in phase 1b, and every phase builds to it. This
+phase checks the finished app against it.
 
 - Run the `impeccable` skill as a design critique of screenshots, against this
   plan's platform table. GPUI Kit is not its home ground, so we use it for
@@ -180,7 +201,7 @@ Switch with `/model` in the message box and the effort control in the app.
 | 4. Editor and files | Opus 5.5 | xhigh | The hardest and most-used part |
 | 5. Run, debug, assistant | Opus 5.5 | high | Concurrency and process control |
 | 6. Views and tools | Sonnet 5.5 | high | Many similar screens on a settled pattern |
-| 7. Design and UX pass | Opus 5.5 | high | Judgement and taste |
+| 7. Polish pass | Opus 5.5 | high | Judgement and taste |
 | 8. Packaging and CI | Sonnet 5.5 | medium | Configuration |
 | Reviews after each phase | Sonnet 5.5 | medium | `code-review` skill; use Opus 5.5 high for phases 4 and 5 |
 
@@ -198,6 +219,7 @@ Switch with `/model` in the message box and the effort control in the app.
 ## Decisions (confirmed 2026-12-04)
 
 1. Keep "Same as my computer" as a third choice, next to Light and Dark.
-2. One fixed accent colour, PyDE teal. There is no accent picker.
+2. One fixed accent colour, PyDE blue, as in `main`. There is no accent
+   picker. (Changed from teal on 2026-12-04, to keep `main`'s look.)
 3. Linux stays "best effort": built and tested in CI, not polished.
 4. The old egui app is deleted in phase 3, not kept alongside.
