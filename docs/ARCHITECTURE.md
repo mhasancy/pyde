@@ -4,7 +4,9 @@
 ┌────────────────────────── the window (GPUI) ──────────────────────────┐
 │  Title band · file tabs · editor · output · views · status bar        │
 │                                                                       │
-│  workspace.rs  the main window and its layout                         │
+│  workspace/    the main window, its layout and its views              │
+│  panels.rs     which views are open and where the panels sit          │
+│  tools.rs      the Tools and Help dialogs                             │
 │  menus.rs      the menus and the shortcuts                            │
 │  platform/     everything that differs between systems                │
 │  appearance.rs the themes, the fonts and the settings                 │

@@ -1,6 +1,6 @@
 # PyDE on GPUI: rebuild plan
 
-Status: approved 2026-12-04. Phases 0 to 5 are done. Phase 6 is next.
+Status: approved 2026-12-04. Phases 0 to 6 are done. Phase 7 is next.
 Phase 1 results: [PARITY.md](PARITY.md) and [GPUI_SPIKE.md](GPUI_SPIKE.md).
 Phase 1b result: [DESIGN.md](DESIGN.md), the design every later phase builds to.
 
@@ -192,11 +192,20 @@ end of the plan to the start.
   Screenshots: `docs/screenshots/app-windows-{error,debug}-*.png`. Not yet
   checked: the local tutor against a running Ollama, and a Mac.
 
-### Phase 6: views and tools
+### Phase 6: views and tools (done)
 
 - The views dock and its 13 views. Manage packages, Configure interpreter,
   help, version history, bug report, About, update check.
 - Done when: every line of `PARITY.md` is marked done.
+- Result: every line marked phase 6 is done. The views sit on a rail beside
+  the editor, or below it when swapped with Output. Record Values, Visualize,
+  Configure Interpreter, Manage Packages, the system shell, the program
+  folder, Help, Version History and Send Feedback work. Check for Updates and
+  opening files from Explorer stay in phase 8. Headless tests are in
+  `crates/pyde-app/tests/views.rs`. Screenshots:
+  `docs/screenshots/app-windows-views-*.png`. Not yet checked: installing a
+  package, the email and WhatsApp links, opening the system shell and the
+  program folder, and a Mac. Panels cannot be resized by dragging yet.
 
 ### Phase 7: polish pass
 

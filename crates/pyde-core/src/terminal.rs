@@ -192,11 +192,15 @@ pub fn reveal_path(path: &Path) -> Result<(), String> {
         "xdg-open"
     };
     let mut command = Command::new(program);
-    if cfg!(windows) {
-        command.arg(format!("/select,{}", path.display()));
-    } else {
-        command.arg(path);
-    }
+    // Explorer wants quotes around the path alone, not around the whole
+    // argument as Rust would put them for a path with spaces.
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::raw_arg(
+        &mut command,
+        format!("/select,\"{}\"", path.display()),
+    );
+    #[cfg(not(windows))]
+    command.arg(path);
     hide_console(&mut command);
     command
         .spawn()

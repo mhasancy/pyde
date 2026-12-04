@@ -24,6 +24,7 @@ use crate::appearance;
 use crate::assistant::{Advice, Explained};
 use crate::document::RunMarker;
 use crate::output::Kind;
+use crate::panels::{self, ViewId};
 
 /// Where a run is.
 #[derive(Clone, Debug, PartialEq)]
@@ -56,11 +57,19 @@ pub struct Program {
     pub status: Status,
     /// Why the debugger could not join the program, if it could not.
     pub debug_error: Option<String>,
+    /// Whether this run has stopped in the debugger before.
+    has_paused: bool,
 }
 
 impl Program {
     pub fn is_running(&self) -> bool {
         matches!(self.status, Status::Running | Status::Paused { .. })
+    }
+
+    /// Whether the learner can step through it now. Recording values also
+    /// uses a debug mode, but never waits.
+    pub fn is_stepping(&self) -> bool {
+        self.is_running() && matches!(self.debug, Some(DebugMode::Nice | DebugMode::Fast))
     }
 }
 
@@ -119,6 +128,9 @@ impl Workspace {
         }))
         .on_action(cx.listener(|this, _: &DebugFaster, window, cx| {
             this.run_program(Some(DebugMode::Fast), window, cx)
+        }))
+        .on_action(cx.listener(|this, _: &RecordValues, window, cx| {
+            this.run_program(Some(DebugMode::Trace), window, cx)
         }))
         .on_action(cx.listener(|this, _: &StepOver, window, cx| this.step("over", window, cx)))
         .on_action(cx.listener(|this, _: &StepInto, window, cx| this.step("into", window, cx)))
@@ -202,7 +214,7 @@ impl Workspace {
         };
         let request = RunRequest {
             python: Self::preferred_python(cx),
-            args: Some(self.program_args.clone()),
+            args: Some(pyde_core::layout::split_args(&panels::layout(cx).args)),
             debug,
             ..request
         };
@@ -217,12 +229,15 @@ impl Workspace {
             debug,
             status: Status::Running,
             debug_error: None,
+            has_paused: false,
         });
+        self.views.findings = Default::default();
+        panels::change(cx, |layout| layout.output_open = true);
         self.advice = Advice::Running;
         self.last_source = source;
         self.output.clear();
         self.shell_selected = false;
-        if debug.is_none() {
+        if matches!(debug, None | Some(DebugMode::Trace)) {
             // A program that asks a question gets its answer here.
             self.output
                 .input
@@ -382,9 +397,9 @@ impl Workspace {
             RunEvent::Debug(DebugEvent::Paused {
                 line,
                 frames,
+                locals,
                 values,
                 steps,
-                ..
             }) => {
                 let inside = frames
                     .first()
@@ -400,6 +415,7 @@ impl Workspace {
                     values,
                     steps,
                 };
+                self.views.findings.paused = Some((frames, locals));
                 self.paused(status, window, cx);
             }
             RunEvent::Debug(DebugEvent::Error { message }) => {
@@ -412,8 +428,23 @@ impl Workspace {
                 stopped,
                 duration_ms,
                 report,
-                ..
-            } => self.exited(code, stopped, duration_ms, report, window, cx),
+                variables,
+                trace,
+            } => {
+                self.views.findings.paused = None;
+                if !stopped {
+                    self.views.ran(variables.map(|snapshot| snapshot.variables));
+                    // An error matters more than the trace that led to it.
+                    if report.is_some() {
+                        panels::show(ViewId::Assistant, cx);
+                    } else if trace.is_some() {
+                        panels::show(ViewId::Birdseye, cx);
+                    }
+                    self.views.findings.report = report.clone();
+                    self.views.findings.trace = trace;
+                }
+                self.exited(code, stopped, duration_ms, report, window, cx)
+            }
         }
         cx.notify();
     }
@@ -427,6 +458,10 @@ impl Workspace {
         };
         program.status = status;
         let doc_id = program.doc;
+        // The first stop of a run puts the values next to the code.
+        if !std::mem::replace(&mut program.has_paused, true) {
+            panels::show(ViewId::Variables, cx);
+        }
         self.mark_line(doc_id, line, true, window, cx);
     }
 
@@ -540,6 +575,7 @@ impl Workspace {
         if let Some(program) = self.run.program.as_mut() {
             program.status = Status::Running;
         }
+        self.views.findings.paused = None;
         if let Some(doc) = self.doc_mut(doc_id) {
             doc.set_marker(None, cx);
         }
@@ -578,6 +614,9 @@ impl Workspace {
     /// Shows the Shell, starting it when it is not running.
     pub(super) fn show_shell(&mut self, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.shell_selected = true;
+        if focus {
+            panels::change(cx, |layout| layout.output_open = true);
+        }
         if self.run.shell.is_none() {
             self.start_shell(window, cx);
         }

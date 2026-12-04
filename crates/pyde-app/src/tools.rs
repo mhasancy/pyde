@@ -1,0 +1,733 @@
+//! The dialogs and commands of the Run, Tools and Help menus: Visualize,
+//! Configure Interpreter, Manage Packages, the system shell, the program's
+//! folder, Help, Version History and Send Feedback.
+
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::notification::Notification;
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex,
+};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use pyde_core::python::{PackageInfo, PythonCache};
+use pyde_core::versions::VERSIONS;
+use pyde_core::{feedback, terminal};
+
+use crate::actions::*;
+use crate::appearance;
+use crate::components::{BODY, LABEL, SMALL, u};
+use crate::dialogs::button_row;
+use crate::panels::{self, ViewId};
+use crate::platform::{self, IS_MAC};
+
+/// How many packages the list draws; the search box finds the rest.
+const MAX_PACKAGES: usize = 300;
+
+/// Adds these commands to the workspace.
+pub fn actions(root: Stateful<Div>, _: &mut App) -> Stateful<Div> {
+    root.on_action(|_: &VisualizeProgram, window, cx| visualize(window, cx))
+        .on_action(|_: &ConfigureInterpreter, window, cx| interpreter(window, cx))
+        .on_action(|_: &ManagePackages, window, cx| packages(window, cx))
+        .on_action(|_: &OpenSystemShell, window, cx| open_system_shell(window, cx))
+        .on_action(|_: &OpenProgramFolder, window, cx| open_program_folder(window, cx))
+        .on_action(|_: &ShowHelp, window, cx| help(window, cx))
+        .on_action(|_: &VersionHistory, window, cx| version_history(window, cx))
+        .on_action(|_: &SendFeedback, window, cx| send_feedback(window, cx))
+}
+
+/// The Python the learner chose, or none to let PyDE find one.
+fn preferred(cx: &App) -> Option<String> {
+    let path = appearance::settings(cx).python_path.trim().to_string();
+    (!path.is_empty()).then_some(path)
+}
+
+/// Does something with the system away from the interface, and says so when
+/// it did not work.
+fn in_background(
+    window: &mut Window,
+    cx: &mut App,
+    work: impl FnOnce() -> Result<(), String> + Send + 'static,
+) {
+    let done = cx.background_spawn(async move { work() });
+    window
+        .spawn(cx, async move |cx| {
+            if let Err(error) = done.await {
+                cx.update(|window, cx| {
+                    window.push_notification(Notification::error(error), cx);
+                })
+                .ok();
+            }
+        })
+        .detach();
+}
+
+fn open_system_shell(window: &mut Window, cx: &mut App) {
+    in_background(window, cx, || {
+        terminal::open_system_terminal(&pyde_core::files::home_folder())
+            .map_err(|error| format!("PyDE could not open a terminal window. {error}"))
+    });
+}
+
+fn open_program_folder(window: &mut Window, cx: &mut App) {
+    in_background(window, cx, || {
+        std::env::current_exe()
+            .map_err(|error| error.to_string())
+            .and_then(|program| terminal::reveal_path(&program))
+            .map_err(|error| format!("PyDE could not open its folder. {error}"))
+    });
+}
+
+/// A dialog's text, scrolling when it is taller than most screens allow.
+fn scrolling(id: &'static str, content: impl IntoElement) -> impl IntoElement {
+    div()
+        .id(id)
+        .max_h(u(420.))
+        .overflow_y_scroll()
+        .child(content)
+}
+
+fn close_button(id: &'static str) -> Button {
+    Button::new(id)
+        .label("Close")
+        .on_click(|_, window, cx| window.close_dialog(cx))
+}
+
+/// Run > Visualize Program. Python Tutor would send the code away, so PyDE
+/// points at its own views, which keep it on this computer.
+fn visualize(window: &mut Window, cx: &mut App) {
+    window.open_dialog(cx, |dialog, _, _| {
+        let text = v_flex()
+            .gap(u(8.))
+            .text_size(u(BODY))
+            .child("Your code stays on this computer. Two views show how it runs.")
+            .child("Bird's eye trace runs your program and shows the values on every line it ran.")
+            .child("Stack and Variables show the calls and values while the debugger waits.");
+        dialog
+            .title("Visualize the program")
+            .w(px(440.))
+            .child(text)
+            .footer(
+                h_flex()
+                    .w_full()
+                    .justify_end()
+                    .gap(u(8.))
+                    .child(close_button("visualize-close"))
+                    .child(
+                        Button::new("visualize-stack")
+                            .label("Open Stack view")
+                            .on_click(|_, window, cx| {
+                                window.close_dialog(cx);
+                                panels::show(ViewId::Stack, cx);
+                            }),
+                    )
+                    .child(
+                        Button::new("visualize-trace")
+                            .primary()
+                            .label("Trace my program")
+                            .on_click(|_, window, cx| {
+                                window.close_dialog(cx);
+                                window.dispatch_action(Box::new(RecordValues), cx);
+                            }),
+                    ),
+            )
+    });
+}
+
+/// Help > PyDE Help. The topics, in plain English.
+fn help_topics() -> [(&'static str, String); 8] {
+    let key = |mac: &'static str, other: &'static str| if IS_MAC { mac } else { other };
+    let save = key("⌘S", "Ctrl+S");
+    let go_on = key("⌘F12", "Ctrl+F12");
+    let settings = key("⌘,", "Ctrl+,");
+    [
+        (
+            "Write and run a program",
+            format!(
+                "Type Python code in the editor. Press {save} to save, then F5 to run. What the \
+                 program prints appears in Output. When it asks a question, type your answer \
+                 below Output and press Enter."
+            ),
+        ),
+        (
+            "Understand an error",
+            "When a program stops with an error, the Assistant says in plain English what went \
+             wrong and what to try next. Every mistake teaches a rule."
+                .into(),
+        ),
+        (
+            "Watch a program run",
+            format!(
+                "Run > Debug Slowly makes the program wait at every line. The marked line is \
+                 where it waits, and the bar above the editor shows the values. F6 goes to the \
+                 next line, F7 follows a call, F8 finishes the function and {go_on} runs on."
+            ),
+        ),
+        (
+            "Record values",
+            "Run > Record Values on Every Line runs your program and notes the values as each \
+             line runs. It stops taking notes after 500 steps. The Bird's eye trace view shows \
+             them; choose a line to go to it."
+                .into(),
+        ),
+        (
+            "Stop things",
+            "The Stop button ends your program and any programs it started. Run > Stop Shell \
+             ends the Shell. Ctrl+D tells a program there is no more input; if it is waiting in \
+             input(), it may then show EOFError."
+                .into(),
+        ),
+        (
+            "Views",
+            format!(
+                "View > Views adds views such as Files, Outline, Variables and Notes. View > \
+                 Swap Output and Views changes where they sit. {settings} opens {}.",
+                platform::settings_title()
+            ),
+        ),
+        (
+            "Extra libraries",
+            "Tools > Manage Packages lists the libraries installed for your Python. Install one \
+             by its name; pip works in its own window and says what it did."
+                .into(),
+        ),
+        (
+            "Your privacy",
+            "PyDE never sends your code, files or error messages to the internet. The optional \
+             tutor runs on this computer only."
+                .into(),
+        ),
+    ]
+}
+
+fn help(window: &mut Window, cx: &mut App) {
+    window.open_dialog(cx, |dialog, _, cx| {
+        let muted = cx.theme().muted_foreground;
+        let topics =
+            v_flex()
+                .gap(u(12.))
+                .children(help_topics().into_iter().map(|(title, text)| {
+                    v_flex()
+                        .gap(u(2.))
+                        .child(
+                            div()
+                                .text_size(u(BODY))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(title),
+                        )
+                        .child(div().text_size(u(LABEL)).text_color(muted).child(text))
+                }));
+        dialog
+            .title("PyDE Help")
+            .w(px(520.))
+            .child(scrolling("help", topics))
+            .footer(button_row(close_button("help-close"), None))
+    });
+}
+
+fn version_history(window: &mut Window, cx: &mut App) {
+    window.open_dialog(cx, |dialog, _, cx| {
+        let muted = cx.theme().muted_foreground;
+        let releases = v_flex()
+            .gap(u(14.))
+            .children(VERSIONS.iter().map(|release| {
+                v_flex()
+                    .gap(u(4.))
+                    .child(
+                        div()
+                            .text_size(u(BODY))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(format!("Version {} ({})", release.version, release.date)),
+                    )
+                    .when(!release.summary.is_empty(), |this| {
+                        this.child(div().text_size(u(LABEL)).child(release.summary))
+                    })
+                    .children(release.sections.iter().map(|section| {
+                        v_flex()
+                            .gap(u(2.))
+                            .text_size(u(LABEL))
+                            .child(div().text_color(muted).child(section.title))
+                            .children(
+                                section
+                                    .items
+                                    .iter()
+                                    .map(|item| div().pl(u(10.)).child(format!("• {item}"))),
+                            )
+                    }))
+            }));
+        dialog
+            .title("Version history")
+            .w(px(520.))
+            .child(scrolling("versions", releases))
+            .footer(button_row(close_button("versions-close"), None))
+    });
+}
+
+/// Help > Send Feedback: written here, sent from the learner's own email app
+/// or WhatsApp.
+struct Feedback {
+    text: Entity<TextareaState>,
+}
+
+impl Feedback {
+    fn message(&self, cx: &App) -> Option<String> {
+        let text = self.text.read(cx).value();
+        (!text.trim().is_empty()).then(|| feedback::message(&text, env!("CARGO_PKG_VERSION")))
+    }
+}
+
+impl Render for Feedback {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let empty = self.message(cx).is_none();
+        let muted = cx.theme().muted_foreground;
+        let button =
+            |id: &'static str, label: &'static str| Button::new(id).label(label).disabled(empty);
+        v_flex()
+            .gap(u(8.))
+            .child(
+                div()
+                    .text_size(u(LABEL))
+                    .child("What did you try to do, and what happened instead?"),
+            )
+            .child(Textarea::new(&self.text).h(u(130.)))
+            .child(div().text_size(u(SMALL)).text_color(muted).child(
+                "The PyDE version is added for you. Nothing is sent until you send it from \
+                 your email or WhatsApp.",
+            ))
+            .child(
+                h_flex()
+                    .justify_end()
+                    .gap(u(8.))
+                    .child(close_button("feedback-close"))
+                    .child(button("feedback-copy", "Copy").on_click(cx.listener(
+                        |this, _, window, cx| {
+                            if let Some(message) = this.message(cx) {
+                                cx.write_to_clipboard(ClipboardItem::new_string(message));
+                                window.push_notification(Notification::success("Copied."), cx);
+                            }
+                        },
+                    )))
+                    .child(
+                        button("feedback-whatsapp", "WhatsApp").on_click(cx.listener(
+                            |this, _, _, cx| {
+                                if let Some(message) = this.message(cx) {
+                                    cx.open_url(&feedback::whatsapp_link(&message));
+                                }
+                            },
+                        )),
+                    )
+                    .child(
+                        button("feedback-email", "Email")
+                            .primary()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if let Some(message) = this.message(cx) {
+                                    cx.open_url(&feedback::email_link(&message));
+                                }
+                            })),
+                    ),
+            )
+    }
+}
+
+fn send_feedback(window: &mut Window, cx: &mut App) {
+    let form = cx.new(|cx| {
+        let text = cx.new(|cx| TextareaState::new(window, cx));
+        cx.subscribe(&text, |_, _, _: &InputEvent, cx| cx.notify())
+            .detach();
+        Feedback { text }
+    });
+    window.open_dialog(cx, move |dialog, _, _| {
+        dialog
+            .title("Send feedback")
+            .w(px(480.))
+            .child(form.clone())
+    });
+}
+
+/// Run > Configure Interpreter.
+struct Interpreter {
+    path: Entity<InputState>,
+    /// What Test found: whether it works, and the words for it.
+    check: Option<(bool, String)>,
+}
+
+impl Interpreter {
+    fn typed(&self, cx: &App) -> String {
+        self.path.read(cx).value().trim().to_string()
+    }
+
+    fn test(&mut self, cx: &mut Context<Self>) {
+        let path = self.typed(cx);
+        self.check = Some((true, "Checking…".into()));
+        cx.notify();
+        let search = cx.background_spawn(async move {
+            let preferred = (!path.is_empty()).then_some(path);
+            pyde_core::python::find_python(preferred.as_deref())
+        });
+        cx.spawn(async move |this, cx| {
+            let result = search.await;
+            this.update(cx, |this, cx| {
+                this.check = Some(match result {
+                    Ok(info) => (
+                        true,
+                        format!("Works: Python {} at {}.", info.version, info.executable),
+                    ),
+                    Err(problem) => (false, problem),
+                });
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn browse(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let chosen = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Choose".into()),
+        });
+        let path = self.path.clone();
+        cx.spawn_in(window, async move |_, cx| {
+            let Ok(Ok(Some(paths))) = chosen.await else {
+                return;
+            };
+            let Some(chosen) = paths.first() else {
+                return;
+            };
+            let text = chosen.display().to_string();
+            path.update_in(cx, |input, window, cx| input.set_value(text, window, cx))
+                .ok();
+        })
+        .detach();
+    }
+}
+
+impl Render for Interpreter {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let (muted, danger) = (theme.muted_foreground, theme.danger);
+        let status = self.check.as_ref().map(|(works, words)| {
+            div()
+                .text_size(u(SMALL))
+                .text_color(if *works { muted } else { danger })
+                .child(words.clone())
+        });
+        v_flex()
+            .gap(u(8.))
+            .child(div().text_size(u(LABEL)).child(
+                "Which Python runs your programs? Leave the path empty to let PyDE find one.",
+            ))
+            .child(
+                h_flex()
+                    .gap(u(8.))
+                    .child(div().flex_1().child(Input::new(&self.path).small()))
+                    .child(
+                        Button::new("python-browse")
+                            .small()
+                            .label("Browse…")
+                            .on_click(cx.listener(|this, _, window, cx| this.browse(window, cx))),
+                    ),
+            )
+            .children(status)
+            .child(
+                h_flex()
+                    .justify_between()
+                    .child(
+                        Button::new("python-test")
+                            .label("Test")
+                            .on_click(cx.listener(|this, _, _, cx| this.test(cx))),
+                    )
+                    .child(button_row(
+                        Button::new("python-save")
+                            .label("Save")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                let path = this.typed(cx);
+                                appearance::change(cx, |settings| settings.python_path = path);
+                                window.close_dialog(cx);
+                            })),
+                        Some(
+                            Button::new("python-cancel")
+                                .label("Cancel")
+                                .on_click(|_, window, cx| window.close_dialog(cx)),
+                        ),
+                    )),
+            )
+    }
+}
+
+fn interpreter(window: &mut Window, cx: &mut App) {
+    let current = appearance::settings(cx).python_path.clone();
+    let form = cx.new(|cx| {
+        let path = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(if cfg!(windows) {
+                    "C:\\Python312\\python.exe"
+                } else {
+                    "/usr/bin/python3"
+                })
+                .default_value(current)
+        });
+        // An edited path has not been tested yet.
+        cx.subscribe(
+            &path,
+            |this: &mut Interpreter, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.check = None;
+                    cx.notify();
+                }
+            },
+        )
+        .detach();
+        Interpreter { path, check: None }
+    });
+    window.open_dialog(cx, move |dialog, _, _| {
+        dialog
+            .title("Choose Python")
+            .w(px(520.))
+            .child(form.clone())
+    });
+}
+
+/// Tools > Manage Packages: what pip says is installed, and pip in its own
+/// window to change it.
+struct Packages {
+    /// `None` while pip is asked.
+    list: Option<Result<Vec<PackageInfo>, String>>,
+    search: Entity<InputState>,
+    wanted: Entity<InputState>,
+    note: Option<String>,
+}
+
+impl Packages {
+    fn load(&mut self, cx: &mut Context<Self>) {
+        self.list = None;
+        cx.notify();
+        let preferred = preferred(cx);
+        let listing = cx.background_spawn(async move {
+            let python = pyde_core::python::find_python(preferred.as_deref())?;
+            pyde_core::python::pip_list(&python)
+        });
+        cx.spawn(async move |this, cx| {
+            let list = listing.await;
+            this.update(cx, |this, cx| {
+                this.list = Some(list);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Runs pip in a terminal window, so the learner sees what it does.
+    fn change(&mut self, action: &'static str, package: String, cx: &mut Context<Self>) {
+        self.note = Some(
+            "pip is working in the window that opened. When it has finished, press Reload list."
+                .into(),
+        );
+        cx.notify();
+        let preferred = preferred(cx);
+        let running = cx.background_spawn(async move {
+            terminal::pip_change(
+                &PythonCache::default(),
+                preferred.as_deref(),
+                action,
+                &package,
+                &pyde_core::files::home_folder(),
+            )
+        });
+        cx.spawn(async move |this, cx| {
+            if let Err(error) = running.await {
+                this.update(cx, |this, cx| {
+                    this.note = Some(error);
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
+    fn install(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let package = self.wanted.read(cx).value().trim().to_string();
+        match terminal::check_package_name(&package) {
+            Ok(()) => {
+                self.wanted
+                    .update(cx, |input, cx| input.set_value("", window, cx));
+                self.change("install", package, cx);
+            }
+            Err(problem) => {
+                self.note = Some(problem);
+                cx.notify();
+            }
+        }
+    }
+
+    fn uninstall(&mut self, package: String, window: &mut Window, cx: &mut Context<Self>) {
+        let answer = window.prompt(
+            PromptLevel::Warning,
+            &format!("Remove {package}?"),
+            Some("Programs that use this package will stop working. You can install it again."),
+            &["Uninstall", "Cancel"],
+            cx,
+        );
+        cx.spawn(async move |this, cx| {
+            if answer.await == Ok(0) {
+                this.update(cx, |this, cx| this.change("uninstall", package, cx))
+                    .ok();
+            }
+        })
+        .detach();
+    }
+
+    fn rows(&self, cx: &mut Context<Self>) -> AnyElement {
+        let muted = cx.theme().muted_foreground;
+        let words = |text: String| {
+            div()
+                .py(u(8.))
+                .text_size(u(LABEL))
+                .text_color(muted)
+                .child(text)
+                .into_any_element()
+        };
+        let list = match &self.list {
+            None => return words("Asking pip which packages are here…".into()),
+            Some(Err(problem)) => return words(problem.clone()),
+            Some(Ok(list)) => list,
+        };
+        let needle = self.search.read(cx).value().trim().to_lowercase();
+        let shown: Vec<PackageInfo> = list
+            .iter()
+            .filter(|package| package.name.to_lowercase().contains(&needle))
+            .take(MAX_PACKAGES)
+            .cloned()
+            .collect();
+        if shown.is_empty() {
+            return words(if list.is_empty() {
+                "Nothing is installed yet. Type a name below to install a package.".into()
+            } else {
+                "No package name matches.".into()
+            });
+        }
+        v_flex()
+            .children(shown.into_iter().enumerate().map(|(index, package)| {
+                let name = package.name.clone();
+                h_flex()
+                    .py(u(2.))
+                    .gap(u(8.))
+                    .items_center()
+                    .text_size(u(LABEL))
+                    .child(div().flex_1().min_w_0().truncate().child(package.name))
+                    .child(div().text_color(muted).child(package.version))
+                    .child(
+                        Button::new(("uninstall", index))
+                            .ghost()
+                            .xsmall()
+                            .label("Uninstall")
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.uninstall(name.clone(), window, cx)
+                            })),
+                    )
+            }))
+            .into_any_element()
+    }
+}
+
+impl Render for Packages {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let rows = self.rows(cx);
+        let muted = cx.theme().muted_foreground;
+        let nothing_wanted = self.wanted.read(cx).value().trim().is_empty();
+        v_flex()
+            .gap(u(8.))
+            .child(div().text_size(u(LABEL)).child(
+                "Packages are extra libraries your programs can use. These are installed for \
+                 the Python PyDE runs.",
+            ))
+            .child(Input::new(&self.search).small())
+            .child(
+                div()
+                    .id("package-list")
+                    .h(u(220.))
+                    .overflow_y_scroll()
+                    .child(rows),
+            )
+            .child(
+                h_flex()
+                    .gap(u(8.))
+                    .child(div().flex_1().child(Input::new(&self.wanted).small()))
+                    .child(
+                        Button::new("install")
+                            .small()
+                            .label("Install")
+                            .disabled(nothing_wanted)
+                            .on_click(cx.listener(|this, _, window, cx| this.install(window, cx))),
+                    ),
+            )
+            .children(
+                self.note
+                    .clone()
+                    .map(|note| div().text_size(u(SMALL)).text_color(muted).child(note)),
+            )
+            .child(
+                h_flex()
+                    .justify_between()
+                    .child(
+                        Button::new("reload")
+                            .label("Reload list")
+                            .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
+                    )
+                    .child(close_button("packages-close")),
+            )
+    }
+}
+
+fn packages(window: &mut Window, cx: &mut App) {
+    let form = cx.new(|cx| {
+        let search =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Find a package in the list"));
+        let wanted = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("A package to install, such as pygame")
+        });
+        cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify())
+            .detach();
+        cx.subscribe_in(
+            &wanted,
+            window,
+            |this: &mut Packages, _, event: &InputEvent, window, cx| match event {
+                InputEvent::PressEnter { .. } => this.install(window, cx),
+                _ => cx.notify(),
+            },
+        )
+        .detach();
+        let mut this = Packages {
+            list: None,
+            search,
+            wanted,
+            note: None,
+        };
+        this.load(cx);
+        this
+    });
+    window.open_dialog(cx, move |dialog, _, _| {
+        dialog
+            .title("Manage packages")
+            .w(px(520.))
+            .child(form.clone())
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    // `gpui_kit::*` brings GPUI's own `test` macro; these are plain tests.
+    use core::prelude::v1::test;
+
+    #[test]
+    fn help_speaks_calmly() {
+        for (title, text) in help_topics() {
+            assert!(!title.contains('!') && !text.contains('!'), "{title}");
+        }
+    }
+}

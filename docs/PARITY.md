@@ -52,9 +52,9 @@ is in place from phase 3; one that is not built yet is greyed out.
 
 | Feature | Core | GPUI Kit | Phase | Done |
 | --- | --- | --- | --- | --- |
-| Views dock, each view shown or hidden | n/a | `Dock` | 6 | |
+| Views dock, each view shown or hidden | n/a | `Dock` | 6 | Yes |
 | Output and Shell panel | Yes | `Dock`, `Tab` | 5 | Yes |
-| Output on the right, views at the bottom (swap) | n/a | `Dock` layout | 6 | |
+| Output on the right, views at the bottom (swap) | n/a | `Dock` layout | 6 | Yes |
 | Increase, Decrease Text Size | Yes (`settings::FONT_SIZES`) | `Theme::font_size` | 3 | Yes |
 | Focus Editor, Focus Shell | n/a | GPUI focus handles | 5 | Yes |
 | Enter / Exit Full Screen | n/a | GPUI `toggle_fullscreen` | 3 | Yes |
@@ -65,18 +65,18 @@ is in place from phase 3; one that is not built yet is greyed out.
 | View | Core | GPUI Kit | Phase | Done |
 | --- | --- | --- | --- | --- |
 | Assistant (error explanation) | Yes (`explain`) | `text` (Markdown) | 5 | Yes |
-| Files | Yes (`files::list_dir`) | `Tree` | 6 | |
-| Outline | Yes (`syntax::outline`) | `Tree` | 6 | |
-| Program tree | Yes (`syntax::parse_tree`) | `Tree` | 6 | |
-| TODO | Yes (`syntax::todos`) | `VirtualList` | 6 | |
-| Notes | Yes (`notes`: `<program>.pyde-notes`) | `Textarea` | 6 | |
-| Exception | Yes (debug events) | | 6 | |
-| Stack | Yes (debug events) | `VirtualList` | 6 | |
-| Variables | Yes (debug events) | `Table` | 6 | |
-| Heap | Yes (debug events) | `Table` | 6 | |
-| Object inspector | Yes (debug events) | `Tree` | 6 | |
-| Program arguments | Yes (`RunRequest.args`) | `Input` | 6 | |
-| Plotter | Yes (`plot`: final values of each run) | `plot` | 6 | |
+| Files | Yes (`files::list_dir`) | `Tree` | 6 | Yes |
+| Outline | Yes (`syntax::outline`) | `Tree` | 6 | Yes |
+| Program tree | Yes (`syntax::parse_tree`) | `Tree` | 6 | Yes |
+| TODO | Yes (`syntax::todos`) | `VirtualList` | 6 | Yes |
+| Notes | Yes (`notes`: `<program>.pyde-notes`) | `Textarea` | 6 | Yes |
+| Exception | Yes (debug events) | | 6 | Yes |
+| Stack | Yes (debug events) | `VirtualList` | 6 | Yes |
+| Variables | Yes (debug events) | `Table` | 6 | Yes |
+| Heap | Yes (debug events) | `Table` | 6 | Yes |
+| Object inspector | Yes (debug events) | `Tree` | 6 | Yes |
+| Program arguments | Yes (`RunRequest.args`) | `Input` | 6 | Yes |
+| Plotter | Yes (`plot`: final values of each run) | `plot` | 6 | Yes |
 
 ## Run menu
 
@@ -87,26 +87,26 @@ is in place from phase 3; one that is not built yet is greyed out.
 | Debug Slowly, Debug Faster | Yes (`DebugMode::Nice`, `Fast`) | | 5 | Yes |
 | Step Over, Into, Out, Run to Line, Continue | Yes (`send_debug_command`) | | 5 | Yes |
 | Debugger line shown in the editor | n/a | `LineDecorationProvider` (checked in the spike) | 5 | Yes |
-| Record Values on Every Line (Bird's eye) | Yes (`DebugMode::Trace`) | `Table` | 6 | |
+| Record Values on Every Line (Bird's eye) | Yes (`DebugMode::Trace`) | `Table` | 6 | Yes |
 | Run in a Terminal Window | Yes (`terminal::run_in_terminal`) | | 5 | Yes |
 | Stop the Program, Stop Shell | Yes (`stop`, `kill_tree`) | | 5 | Yes |
 | Shell (`>>>`) | Yes (warm process) | `Input` | 5 | Yes |
-| Visualize Program… (points to Bird's eye and Stack) | n/a | `Dialog` | 6 | |
-| Configure Interpreter… | Yes (`python::candidates`, `find_python`) | `Dialog`, `Select` | 6 | |
+| Visualize Program… (points to Bird's eye and Stack) | n/a | `Dialog` | 6 | Yes |
+| Configure Interpreter… | Yes (`python::candidates`, `find_python`) | `Dialog`, `Select` | 6 | Yes |
 
 ## Tools and Help menus
 
 | Feature | Core | GPUI Kit | Phase | Done |
 | --- | --- | --- | --- | --- |
-| Manage Packages… (pip) | Yes (`pip_list`, `pip_change`) | `Dialog`, `Table` | 6 | |
-| Open System Shell… | Yes (`terminal::open_system_terminal`) | | 6 | |
-| Open PyDE Program Folder… | Yes (`terminal::reveal_path`) | | 6 | |
+| Manage Packages… (pip) | Yes (`pip_list`, `pip_change`) | `Dialog`, `Table` | 6 | Yes |
+| Open System Shell… | Yes (`terminal::open_system_terminal`) | | 6 | Yes |
+| Open PyDE Program Folder… | Yes (`terminal::reveal_path`) | | 6 | Yes |
 | Settings (macOS) / Options (Windows) | Yes (`settings`) | `setting` | 3 | Yes |
 | Local tutor (Ollama) | Yes (`ai`) | `Select`, `text` | 5 | Yes |
-| PyDE Help | n/a | `Dialog`, `text` | 6 | |
-| Version History | Yes (`versions`) | `Dialog` | 6 | |
+| PyDE Help | n/a | `Dialog`, `text` | 6 | Yes |
+| Version History | Yes (`versions`) | `Dialog` | 6 | Yes |
 | Check for Updates… | **No**: `main` uses the Tauri updater | `Notification` | 8 | |
-| Send Feedback… (pre-filled GitHub issue) | Yes (`report`) | | 6 | |
+| Send Feedback… (email or WhatsApp, as `main` does) | Yes (`feedback`) | | 6 | Yes |
 | About PyDE | n/a | `Dialog` (Windows), app menu (macOS) | 3 | Yes (a dialog on both for now) |
 
 ## Settings
@@ -131,6 +131,9 @@ These are on `main`, but the rebuild leaves them out on purpose:
   app.
 
 ## Open questions
+
+- **Resizing panels.** `main` lets the learner drag the edges of Output and
+  the views. The rebuild's panels have fixed sizes. To decide in phase 7.
 
 - **Check for Updates.** `main` installs signed updates through Tauri. The
   rebuild needs its own way, decided with the installers in phase 8.

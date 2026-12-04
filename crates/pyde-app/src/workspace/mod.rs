@@ -10,6 +10,7 @@ mod editing;
 mod files;
 mod find;
 mod run;
+mod views;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -36,19 +37,21 @@ use pyde_core::theme::Mode;
 use crate::actions::*;
 use crate::appearance::{self, Prefs};
 use crate::assistant::Advice;
-use crate::components::{BODY, LABEL, SMALL, icon_button, rail_button, run_button, segmented, u};
+use crate::components::{BODY, LABEL, SMALL, icon_button, run_button, segmented, u};
 use crate::console::Console;
-use crate::document::{self, Document};
-use crate::{code_help, dialogs, platform};
+use crate::document::{self, Document, Structure};
+use crate::panels::{self, Panels};
+use crate::recents::Recents;
+use crate::{code_help, dialogs, platform, tools};
 
 use find::Find;
 use run::RunState;
 pub use run::Status;
+use views::{PANEL_WIDTH, RAIL_WIDTH, ViewsState};
 
-/// The views' icon rail and the open view to its right.
-const RAIL_WIDTH: f32 = 40.;
-const PANEL_WIDTH: f32 = 272.;
+/// Output's height below the editor, and its width when it sits on the right.
 const OUTPUT_HEIGHT: f32 = 190.;
+const OUTPUT_WIDTH: f32 = 340.;
 
 /// How long typing must pause before the live check runs.
 const CHECK_DELAY: Duration = Duration::from_millis(300);
@@ -76,7 +79,6 @@ pub struct Workspace {
     next_id: u64,
     find: Find,
     menu_bar: Option<Entity<AppMenuBar>>,
-    assistant_open: bool,
     shell_selected: bool,
     python: PythonState,
     /// A question about unsaved changes is open, so a second one waits.
@@ -92,8 +94,12 @@ pub struct Workspace {
     pub(crate) advice: Advice,
     /// The program as it was last run, for the tutor.
     last_source: String,
-    /// The words the program is given, as on a command line.
-    program_args: Vec<String>,
+    /// What the views remember.
+    views: ViewsState,
+    /// The Python path the status bar and the helper were started with.
+    python_path: String,
+    /// The newest search for Python; a newer one drops it.
+    python_search: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -101,11 +107,20 @@ impl Workspace {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (find, find_events) = Find::new(window, cx);
         let mut subscriptions = vec![
+            // The answer box goes when its program ends, and a view's field when
+            // the view is put away. Without this the keys would go nowhere.
+            cx.on_focus_lost(window, |this, window, cx| this.focus_active(window, cx)),
             // "Same as my computer" switches the moment the computer does.
             cx.observe_window_appearance(window, |_, _, cx| appearance::follow_system(cx)),
             // A new tab size or live-check setting reaches every open file.
             cx.observe_global_in::<Prefs>(window, |this, window, cx| {
-                this.settings_changed(window, cx)
+                this.settings_changed(window, cx);
+                this.reload_menus(cx);
+            }),
+            cx.observe_global::<Recents>(|this, cx| this.reload_menus(cx)),
+            cx.observe_global::<Panels>(|this, cx| {
+                this.reload_menus(cx);
+                cx.notify();
             }),
         ];
         subscriptions.extend(find_events);
@@ -133,13 +148,15 @@ impl Workspace {
             ),
         ]);
 
+        let (views, args_events) = ViewsState::new(window, cx);
+        subscriptions.push(args_events);
+
         let mut this = Self {
             docs: Vec::new(),
             active: 0,
             next_id: 0,
             find,
             menu_bar: platform::menus_in_title_bar().then(|| AppMenuBar::new(cx)),
-            assistant_open: true,
             shell_selected: false,
             python: PythonState::Looking,
             asking: false,
@@ -149,7 +166,9 @@ impl Workspace {
             run: RunState::default(),
             advice: Advice::Idle,
             last_source: String::new(),
-            program_args: Vec::new(),
+            views,
+            python_path: appearance::settings(cx).python_path.clone(),
+            python_search: Task::ready(()),
             _subscriptions: subscriptions,
         };
 
@@ -174,13 +193,8 @@ impl Workspace {
                 .update(cx, |this, cx| this.should_close(window, cx))
                 .unwrap_or(true)
         });
-        this.find_python(cx);
+        this.find_python(Duration::ZERO, cx);
         this
-    }
-
-    /// Whether the Assistant is open beside the editor.
-    pub fn assistant_open(&self) -> bool {
-        self.assistant_open
     }
 
     /// The editor of the file on show.
@@ -356,10 +370,18 @@ impl Workspace {
                 return;
             };
             let checked = text.clone();
-            let check = cx
-                .background_spawn(async move { pyde_core::analysis::check(&checked) })
+            let (check, structure) = cx
+                .background_spawn(async move {
+                    (
+                        pyde_core::analysis::check(&checked),
+                        Structure::of(&checked),
+                    )
+                })
                 .await;
             this.update_in(cx, |this, window, cx| {
+                if let Some(doc) = this.doc_mut(id) {
+                    doc.structure = structure;
+                }
                 this.apply_check(id, &text, &check, window, cx)
             })
             .ok();
@@ -405,6 +427,13 @@ impl Workspace {
         for doc in &self.docs {
             doc.editor
                 .update(cx, |state, cx| state.set_tab_size(tab_size, cx));
+        }
+        if appearance::settings(cx).python_path != self.python_path {
+            self.python_path = appearance::settings(cx).python_path.clone();
+            self.python = PythonState::Looking;
+            // The Mac's Settings applies each letter, so wait for typing to
+            // pause before starting anything.
+            self.find_python(Duration::from_millis(600), cx);
         }
         // Live check may have been turned on or off.
         for id in ids {
@@ -463,6 +492,9 @@ impl Workspace {
         if appearance::persist(cx) {
             store_session(&self.session(cx), next_session_write());
         }
+        if !self.save_notes_or_say(window, cx) {
+            return false;
+        }
         self.run.stop_everything();
         true
     }
@@ -481,6 +513,9 @@ impl Workspace {
                 };
                 if appearance::persist(cx) {
                     store_session(&session, next_session_write());
+                }
+                if !this.save_notes_or_say(window, cx) {
+                    return;
                 }
                 this.run.stop_everything();
                 if quit {
@@ -557,9 +592,13 @@ impl Workspace {
 
     /// Looks for Python away from the interface, because it starts a process,
     /// and starts the helper the completion list asks about modules.
-    fn find_python(&mut self, cx: &mut Context<Self>) {
+    fn find_python(&mut self, delay: Duration, cx: &mut Context<Self>) {
         let preferred = appearance::settings(cx).python_path.clone();
-        let search = cx.background_spawn(async move {
+        let executor = cx.background_executor().clone();
+        let search = async move {
+            if !delay.is_zero() {
+                executor.timer(delay).await;
+            }
             let preferred = (!preferred.trim().is_empty()).then_some(preferred);
             let found = pyde_core::python::find_python(preferred.as_deref());
             let tools = found
@@ -567,9 +606,10 @@ impl Workspace {
                 .ok()
                 .and_then(|info| pyde_core::runner::ToolsServer::start(info).ok());
             (found, tools)
-        });
-        cx.spawn(async move |this, cx| {
-            let (found, tools) = search.await;
+        };
+        self.python_search = cx.spawn(async move |this, cx| {
+            // Started only after the wait, so a dropped search starts nothing.
+            let (found, tools) = cx.background_spawn(search).await;
             this.update(cx, |this, cx| {
                 this.python = match found {
                     Ok(info) => PythonState::Found(info.version),
@@ -579,13 +619,30 @@ impl Workspace {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
     }
 
-    /// Everything right of the editor column: the rail, and the open view.
-    fn side_width(&self) -> Rems {
-        let panel = if self.assistant_open {
+    /// The drawn menu bar keeps its own copy of the menus, so it is told when
+    /// a tick or the recent files change.
+    fn reload_menus(&self, cx: &mut Context<Self>) {
+        if let Some(bar) = &self.menu_bar {
+            // After this change is done, so the new menus are in place.
+            let bar = bar.clone();
+            cx.defer(move |cx| bar.update(cx, |bar, cx| bar.reload(cx)));
+        }
+    }
+
+    /// Everything right of the editor column: the views, or Output when the
+    /// two have changed places.
+    fn side_width(&self, cx: &App) -> Rems {
+        let layout = panels::layout(cx);
+        if layout.swapped {
+            return u(if layout.output_open { OUTPUT_WIDTH } else { 0. });
+        }
+        if panels::open_views(layout).is_empty() {
+            return u(0.);
+        }
+        let panel = if panels::active(layout).is_some() {
             PANEL_WIDTH + 1.
         } else {
             0.
@@ -625,7 +682,7 @@ impl Workspace {
 
         // The window buttons (Windows, Linux) fill part of the band over the
         // side panel; the rest stays empty so the actions line up.
-        let side = self.side_width().to_pixels(window.rem_size());
+        let side = self.side_width(cx).to_pixels(window.rem_size());
         let over_side_panel = (side - platform::caption_buttons_width()).max(px(0.));
 
         // Linux draws its own close button; it must ask about unsaved work
@@ -773,7 +830,7 @@ impl Workspace {
         self.run
             .program
             .as_ref()
-            .is_some_and(|program| program.is_running() && program.debug.is_some())
+            .is_some_and(|program| program.is_stepping())
     }
 
     /// Where the last program got to, if one ran.
@@ -854,7 +911,7 @@ impl Workspace {
         })
     }
 
-    fn output_panel(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn output_panel(&self, side: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let this = cx.entity().downgrade();
         let switch = segmented(
             "output-switch",
@@ -938,8 +995,14 @@ impl Workspace {
                 .into_any_element()
         };
         v_flex()
-            .h(u(OUTPUT_HEIGHT))
             .flex_shrink_0()
+            .when(!side, |this| this.h(u(OUTPUT_HEIGHT)))
+            .when(side, |this| {
+                this.w(u(OUTPUT_WIDTH))
+                    .h_full()
+                    .border_l_1()
+                    .border_color(theme.border)
+            })
             .child(header)
             .child(
                 div()
@@ -955,8 +1018,7 @@ impl Workspace {
     /// The debugger's buttons, over the code while a program is debugged.
     fn debug_bar(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let program = self.run.program.as_ref()?;
-        program.debug?;
-        if !program.is_running() {
+        if !program.is_stepping() {
             return None;
         }
         let theme = cx.theme();
@@ -1110,73 +1172,6 @@ impl Workspace {
         )
     }
 
-    fn side_panel(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let content = self
-            .assistant_open
-            .then(|| crate::assistant::content(&self.advice, cx));
-        let theme = cx.theme();
-        let rail = v_flex()
-            .w(u(RAIL_WIDTH))
-            .h_full()
-            .flex_shrink_0()
-            .justify_start()
-            .pt(u(6.))
-            .items_center()
-            .bg(theme.title_bar)
-            .border_l_1()
-            .border_color(theme.border)
-            .child(
-                rail_button(
-                    "rail-assistant",
-                    IconName::Lightbulb,
-                    "Assistant",
-                    self.assistant_open,
-                )
-                .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleAssistant), cx)),
-            );
-
-        let panel = content.map(|content| {
-            let header = h_flex()
-                .h(u(34.))
-                .flex_shrink_0()
-                .px(u(12.))
-                .gap(u(8.))
-                .items_center()
-                .border_b_1()
-                .border_color(theme.border)
-                .text_size(u(BODY))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(
-                    Icon::new(IconName::Lightbulb)
-                        .size(u(14.))
-                        .text_color(theme.muted_foreground),
-                )
-                .child("Assistant");
-            v_flex()
-                .w(u(PANEL_WIDTH))
-                .h_full()
-                .bg(theme.sidebar)
-                .border_l_1()
-                .border_color(theme.border)
-                .child(header)
-                .child(
-                    div()
-                        .id("assistant")
-                        .flex_1()
-                        .min_h_0()
-                        .overflow_y_scroll()
-                        .p(u(14.))
-                        .child(content),
-                )
-        });
-
-        h_flex()
-            .h_full()
-            .flex_shrink_0()
-            .child(rail)
-            .children(panel)
-    }
-
     fn status_bar(&self, cx: &App) -> impl IntoElement + use<> {
         let theme = cx.theme();
         let settings = appearance::settings(cx);
@@ -1271,11 +1266,6 @@ impl Workspace {
             )
     }
 
-    fn toggle_assistant(&mut self, _: &ToggleAssistant, _: &mut Window, cx: &mut Context<Self>) {
-        self.assistant_open = !self.assistant_open;
-        cx.notify();
-    }
-
     fn focus_editor(&mut self, _: &FocusEditor, window: &mut Window, cx: &mut Context<Self>) {
         self.focus_active(window, cx);
     }
@@ -1329,6 +1319,8 @@ fn store_session(session: &Session, order: u64) {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_views(window, cx);
+        let layout = panels::layout(cx).clone();
         let find_bar = self.find.open.then(|| self.find_bar(cx));
         let debug_bar = self.debug_bar(cx);
         let editor_column = v_flex()
@@ -1344,8 +1336,27 @@ impl Render for Workspace {
                     .min_h_0()
                     .child(Editor::new(&self.active().editor).h_full().bordered(false)),
             )
-            .child(self.output_panel(cx));
-        let side_panel = self.side_panel(cx);
+            // Below the editor: Output, or the views when they have changed
+            // places.
+            .children(
+                (!layout.swapped && layout.output_open)
+                    .then(|| self.output_panel(false, cx).into_any_element()),
+            )
+            .children(
+                layout
+                    .swapped
+                    .then(|| self.views_dock(true, cx))
+                    .flatten()
+                    .map(IntoElement::into_any_element),
+            );
+        let side_panel = if layout.swapped {
+            layout
+                .output_open
+                .then(|| self.output_panel(true, cx).into_any_element())
+        } else {
+            self.views_dock(false, cx)
+                .map(IntoElement::into_any_element)
+        };
         let title_bar = self.title_bar(window, cx);
         let status_bar = self.status_bar(cx);
 
@@ -1359,7 +1370,6 @@ impl Render for Workspace {
             .bg(theme.background)
             .text_color(theme.foreground)
             .font_family(theme.font_family.clone())
-            .on_action(cx.listener(Self::toggle_assistant))
             .on_action(cx.listener(Self::focus_editor))
             .on_action(cx.listener(Self::on_close_window))
             .on_action(cx.listener(Self::on_quit))
@@ -1371,13 +1381,14 @@ impl Render for Workspace {
             .map(|this| self.edit_actions(this, cx))
             .map(|this| self.find_actions(this, cx))
             .map(|this| self.run_actions(this, cx))
+            .map(|this| tools::actions(this, cx))
             .child(title_bar)
             .child(
                 h_flex()
                     .flex_1()
                     .min_h_0()
                     .child(editor_column)
-                    .child(side_panel),
+                    .children(side_panel),
             )
             .child(status_bar)
     }
