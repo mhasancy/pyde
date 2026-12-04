@@ -1,0 +1,130 @@
+# PyDE design system (GPUI)
+
+This is the design of `main` v0.3.3 (see its `DESIGN.md`), carried over to
+GPUI. Two things change on purpose:
+
+- **One Light and one Dark theme.** No Catppuccin flavours and no accent
+  picker.
+- **Native window chrome on each system.** Main drew Mac traffic lights on
+  every system. Here, Windows gets Windows buttons and macOS gets the real
+  traffic lights.
+
+The working reference is the mock in `spike/gpui/src/mock.rs`, with the
+themes in `spike/gpui/themes/pyde.json`. Run it with:
+
+```powershell
+.\tools\build.ps1 run --manifest-path spike/gpui/Cargo.toml -- --scene error --theme light
+```
+
+`--scene` is `finished` or `error`. `--theme` is `light` or `dark`.
+
+| | Finished run | Error |
+| --- | --- | --- |
+| Dark | ![](screenshots/mock-dark-finished.png) | ![](screenshots/mock-dark-error.png) |
+| Light | ![](screenshots/mock-light-finished.png) | ![](screenshots/mock-light-error.png) |
+
+## North star
+
+A calm, Mac-style learning workspace. The code and its result are easy to
+read. Controls are compact, surfaces are quiet neutrals, and one clear blue
+marks the action, the selection and the focus.
+
+## Colour
+
+Two layers of neutral surface: **content** (editor, output) and **chrome**
+(title band, tab strip, panel headers, Assistant, status bar).
+
+| Token | Light | Dark |
+| --- | --- | --- |
+| Content | `#ffffff` | `#1e1e1e` |
+| Chrome | `#f5f5f7` | `#2b2b2b` |
+| Border | `#e5e5ea` | `#353535` |
+| Control fill | `#e5e5ea` | `#414141` |
+| Text | `#1d1d1f` | `#f5f5f7` |
+| Secondary text | `#636366` | `#b5b5ba` |
+| Accent (blue) | `#0360c7` | `#6db2fe` |
+| Text on accent | `#ffffff` | `#191919` |
+| Error | `#c91038` | `#f390ac` |
+| Success | `#347227` | `#a6e3a1` |
+
+- Blue is used only for the primary action (Run), the selected item, focus
+  rings and links. Everything else is neutral.
+- All text keeps at least 4.5:1 contrast on the surface it sits on. The
+  values above are main's, after its contrast adjustment.
+
+### Code colours
+
+From main's editor theme, which brightens hues in Dark and saturates them in
+Light so they stay readable.
+
+| What | Light | Dark | Weight |
+| --- | --- | --- | --- |
+| Keywords (`for`, `if`, `def`) | `#6f00ff` | `#cba6f7` | bold |
+| Calls (`print`, `input`) | `#0063d0` | `#5eabff` | bold |
+| Strings | `#167900` | `#a6e3a1` | regular |
+| Numbers, `True`, `False`, `None` | `#b24100` | `#fab387` | bold |
+| Operators | `#00709c` | `#89dceb` | bold |
+| Names | text colour | text colour | medium |
+| Comments | `#a1a1a3` | `#86868a` | italic |
+| Classes and types | `#965700` | `#f9e2af` | regular |
+
+## Type
+
+- **Interface:** the system's own font. That is Segoe UI Variable on Windows
+  and SF Pro on macOS. Body 13 px, labels 12 px, titles 16 px semibold.
+- **Code:** JetBrains Mono, 15 px in the editor and 14 px in the output.
+  Bundle it with the app, because most learners' computers do not have it.
+- **No ligatures.** `!=`, `<=` and `==` appear exactly as typed.
+
+## Shape
+
+| Element | Radius |
+| --- | --- |
+| Run and other primary actions | capsule |
+| Chips (error name, line number) | capsule |
+| Icon buttons, file tabs, segmented controls | 7 to 8 px |
+| Inputs and selects | 10 px |
+| Settings groups | 14 px |
+| Menus and popovers | 16 px |
+| Dialogs | 24 px |
+
+Controls get a shallow shadow. Menus get a soft floating shadow. Dialogs get a
+wide shadow over a dimmed window.
+
+## Layout
+
+From top to bottom:
+
+1. **Title band** (chrome). Windows: the menus on the left; the theme button,
+   Run and the window buttons on the right. macOS: the traffic lights and the
+   file name on the left; the theme button and Run on the right. The menus
+   live in the system menu bar.
+2. **File tab strip** (chrome). Each file is a raised rounded tab, with its
+   icon, its name, a dot when unsaved, and a close button.
+3. **Editor** (content), with Output and Shell below it. The Output header is
+   chrome, holding a segmented Output/Shell switch and a clear button.
+4. **On the right:** a narrow icon rail for the views, then the open view
+   (Assistant by default) on chrome.
+5. **Status bar** (chrome). On the left, a coloured dot with the run state and
+   the Python version. On the right, the cursor position, spaces, encoding and
+   the text size with − and +.
+
+The window never scrolls as a whole. Each panel scrolls on its own.
+
+## Writing
+
+- Plain words, short sentences, no exclamation marks except the one
+  established greeting, "No errors. Nice work!"
+- The Assistant always says what to do next, as numbered steps.
+
+## Platform rules
+
+| | Windows | macOS |
+| --- | --- | --- |
+| Window buttons | Right: Minimise, Maximise, Close, with Snap Layouts | Left: traffic lights |
+| Menus | In the title band | System menu bar |
+| Settings | Tools > Options… | PyDE > Settings… (⌘,) |
+| Backdrop | Mica allowed on chrome only | Vibrancy allowed on chrome only |
+| Dialog buttons | OK then Cancel | Cancel then OK |
+
+Content surfaces stay opaque on every system.

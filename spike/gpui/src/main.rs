@@ -4,6 +4,11 @@
 //! It checks: native window chrome on each system, the menu in the right
 //! place, light and dark switching that follows the system, and a Python
 //! editor with an underlined mistake and a highlighted debugger line.
+//!
+//! With `--scene finished` or `--scene error` it opens `mock.rs` instead: a
+//! still picture of the workspace in the PyDE themes, to judge the design.
+
+mod mock;
 
 use std::rc::Rc;
 
@@ -13,7 +18,7 @@ use gpui_kit::component::input::{
     Editor, EditorState, LineDecoration, LineDecorationProvider, Position, TabSize,
 };
 use gpui_kit::component::menu::AppMenuBar;
-use gpui_kit::component::theme::{Theme, ThemeMode};
+use gpui_kit::component::theme::{Theme, ThemeMode, ThemeRegistry};
 use gpui_kit::component::{ActiveTheme as _, GlobalState, Sizable as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -126,11 +131,7 @@ impl Spike {
 
     fn set_choice(&mut self, choice: Choice, window: &mut Window, cx: &mut Context<Self>) {
         self.choice = choice;
-        match choice {
-            Choice::Light => Theme::change(ThemeMode::Light, Some(window), cx),
-            Choice::Dark => Theme::change(ThemeMode::Dark, Some(window), cx),
-            Choice::System => Theme::sync_system_appearance(Some(window), cx),
-        }
+        apply_choice(choice, window, cx);
         cx.notify();
     }
 
@@ -296,11 +297,23 @@ fn main() {
         Some("dark") => Choice::Dark,
         _ => Choice::System,
     };
+    // `--scene finished|error` opens the still picture of the workspace instead.
+    let scene = match std::env::args()
+        .skip_while(|a| a != "--scene")
+        .nth(1)
+        .as_deref()
+    {
+        Some("finished") => Some(mock::Scene::Finished),
+        Some("error") => Some(mock::Scene::Error),
+        _ => None,
+    };
     // Without the asset source, every icon (the window buttons too) is blank.
+    // `AllAssets` carries the whole Lucide set; the real app picks only what it uses.
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
+        .with_assets(gpui_kit::assets::AllAssets)
         .run(move |cx| {
             gpui_kit::init(cx);
+            use_pyde_themes(cx);
 
             // `secondary-` only parses when GPUI is told the system, so name the key.
             let primary = if cfg!(target_os = "macos") {
@@ -329,8 +342,14 @@ fn main() {
             let owned = cx.get_menus().unwrap_or_default();
             GlobalState::global_mut(cx).set_app_menus(owned);
 
+            // The same size as main's screenshots, so the two compare directly.
+            let window_size = if scene.is_some() {
+                size(px(1282.), px(697.))
+            } else {
+                size(px(1000.), px(680.))
+            };
             let options = WindowOptions {
-                window_bounds: Some(WindowBounds::centered(None, size(px(1000.), px(680.)), cx)),
+                window_bounds: Some(WindowBounds::centered(None, window_size, cx)),
                 window_min_size: Some(size(px(640.), px(420.))),
                 window_background: if cfg!(target_os = "windows") {
                     WindowBackgroundAppearance::MicaBackdrop
@@ -339,14 +358,63 @@ fn main() {
                 },
                 ..TitleBar::window_options()
             };
-            gpui_kit::open_window(options, cx, |window, cx| {
-                cx.new(|cx| {
-                    let mut spike = Spike::new(window, cx);
-                    spike.set_choice(start, window, cx);
-                    spike
-                })
-            })
-            .expect("the spike window opens");
+            match scene {
+                Some(scene) => {
+                    gpui_kit::open_window(options, cx, |window, cx| {
+                        apply_choice(start, window, cx);
+                        cx.new(|cx| mock::Workspace::new(scene, window, cx))
+                    })
+                    .expect("the mock window opens");
+                }
+                None => {
+                    gpui_kit::open_window(options, cx, |window, cx| {
+                        cx.new(|cx| {
+                            let mut spike = Spike::new(window, cx);
+                            spike.set_choice(start, window, cx);
+                            spike
+                        })
+                    })
+                    .expect("the spike window opens");
+                }
+            }
             cx.activate(true);
         });
+}
+
+/// Registers PyDE Light and PyDE Dark, ported from `main`'s DESIGN.md, as the
+/// two themes the app switches between.
+fn use_pyde_themes(cx: &mut App) {
+    let registry = ThemeRegistry::global_mut(cx);
+    registry
+        .load_themes_from_str(include_str!("../themes/pyde.json"))
+        .expect("the PyDE themes parse");
+    let light = registry.themes()["PyDE Light"].clone();
+    let dark = registry.themes()["PyDE Dark"].clone();
+    let theme = Theme::global_mut(cx);
+    theme.light_theme = light;
+    theme.dark_theme = dark;
+}
+
+/// Each system's own interface font, and a monospace font for code.
+fn apply_fonts(cx: &mut App) {
+    let (ui, mono) = if cfg!(target_os = "macos") {
+        (".SystemUIFont", "SF Mono")
+    } else if cfg!(target_os = "windows") {
+        ("Segoe UI Variable Text", "JetBrains Mono")
+    } else {
+        (".SystemUIFont", "DejaVu Sans Mono")
+    };
+    Theme::update(cx, |theme| {
+        theme.font_family = ui.into();
+        theme.mono_font_family = mono.into();
+    });
+}
+
+fn apply_choice(choice: Choice, window: &mut Window, cx: &mut App) {
+    match choice {
+        Choice::Light => Theme::change(ThemeMode::Light, Some(window), cx),
+        Choice::Dark => Theme::change(ThemeMode::Dark, Some(window), cx),
+        Choice::System => Theme::sync_system_appearance(Some(window), cx),
+    }
+    apply_fonts(cx);
 }
