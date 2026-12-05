@@ -25,5 +25,6 @@ pub mod settings;
 pub mod syntax;
 pub mod terminal;
 pub mod theme;
+pub mod update;
 pub mod utf8;
 pub mod versions;

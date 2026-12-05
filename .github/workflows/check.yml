@@ -10,6 +10,12 @@ env:
   RUST_BACKTRACE: 1
 
 jobs:
+  package:
+    uses: ./.github/workflows/package.yml
+    # GitHub checks this against the draft job, which only runs for tags.
+    permissions:
+      contents: write
+
   check:
     name: Format, lint and test
     runs-on: ${{ matrix.os }}

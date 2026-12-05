@@ -1,6 +1,6 @@
 # PyDE on GPUI: rebuild plan
 
-Status: approved 2026-12-04. Phases 0 to 7 are done. Phase 8 is next.
+Status: approved 2026-12-04. Phases 0 to 7 are done. Phase 8 is in review: it is done when CI is green.
 Phase 1 results: [PARITY.md](PARITY.md) and [GPUI_SPIKE.md](GPUI_SPIKE.md).
 Phase 1b result: [DESIGN.md](DESIGN.md), the design every later phase builds to.
 

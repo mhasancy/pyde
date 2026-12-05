@@ -316,7 +316,7 @@ fn help_menu() -> Menu {
         ready("Version History", VersionHistory),
         MenuItem::separator(),
         ready("Send Feedback…", SendFeedback),
-        later("Check for Updates…", CheckForUpdates),
+        ready("Check for Updates…", CheckForUpdates),
     ];
     // macOS keeps About in the app menu.
     if !IS_MAC {
@@ -591,10 +591,8 @@ mod tests {
         for name in built {
             assert!(!greyed(name), "{name} should work");
         }
-        // Updates come with the installers, in phase 8.
-        for name in ["Check for Updates…", "No Recent Files"] {
-            assert!(greyed(name), "{name} is not built yet");
-        }
+        assert!(!greyed("Check for Updates…"));
+        assert!(greyed("No Recent Files"), "there is nothing to open yet");
     }
 
     #[test]

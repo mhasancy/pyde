@@ -23,6 +23,7 @@ pub mod workspace;
 
 use std::path::PathBuf;
 
+use futures::StreamExt as _;
 use gpui_kit::*;
 use pyde_core::theme::Mode;
 
@@ -64,6 +65,12 @@ pub fn run() {
 
     // Without the asset source, every icon (the window buttons too) is blank.
     let app = gpui_kit::application().with_assets(gpui_kit::assets::AllAssets);
+    // A Mac names the files opened from Finder this way, not on the command
+    // line. The callback has no app to work with, so it passes them on.
+    let (opened, mut to_open) = futures::channel::mpsc::unbounded();
+    app.on_open_urls(move |urls| {
+        opened.unbounded_send(urls).ok();
+    });
     if platform::IS_MAC {
         // A Mac app stays open with no window; clicking the Dock icon brings
         // the workspace back.
@@ -77,7 +84,31 @@ pub fn run() {
         init(settings, true, cx);
         open_main_window(files_from_args(), cx);
         cx.activate(true);
+        cx.spawn(async move |cx| {
+            while let Some(urls) = to_open.next().await {
+                let files = urls.iter().filter_map(|url| file_from_url(url)).collect();
+                cx.update(|cx| open_files(files, cx));
+            }
+        })
+        .detach();
     });
+}
+
+/// The path in a `file://` address.
+fn file_from_url(url: &str) -> Option<PathBuf> {
+    let path = url.strip_prefix("file://")?;
+    let mut bytes = Vec::new();
+    let mut rest = path.bytes();
+    while let Some(byte) = rest.next() {
+        if byte == b'%' {
+            let digits = [rest.next()?, rest.next()?];
+            let digits = std::str::from_utf8(&digits).ok()?;
+            bytes.push(u8::from_str_radix(digits, 16).ok()?);
+        } else {
+            bytes.push(byte);
+        }
+    }
+    String::from_utf8(bytes).ok().map(PathBuf::from)
 }
 
 /// Sets up everything but the window: GPUI Kit, the shortcuts, the themes,
@@ -169,7 +200,8 @@ fn register_view_action(view: panels::ViewId, cx: &mut App) {
 pub fn open_main_window(files: Vec<PathBuf>, cx: &mut App) {
     let options = platform::main_window_options(cx);
     if let Err(error) = gpui_kit::open_window(options, cx, |window, cx| {
-        cx.new(|cx| {
+        let handle = window.window_handle();
+        let workspace = cx.new(|cx| {
             // The files open once the window is whole: a file that cannot be
             // read is reported in a notification, which needs the window's
             // root, and that is built around this view after it returns.
@@ -180,9 +212,37 @@ pub fn open_main_window(files: Vec<PathBuf>, cx: &mut App) {
                 },
             );
             workspace::Workspace::new(window, cx)
-        })
+        });
+        cx.set_global(MainWindow(handle, workspace.downgrade()));
+        workspace
     }) {
         eprintln!("PyDE could not open its window: {error}");
         cx.quit();
+    }
+}
+
+/// The window the system's "open this file" requests go to.
+struct MainWindow(AnyWindowHandle, WeakEntity<workspace::Workspace>);
+
+impl Global for MainWindow {}
+
+/// Opens files in the window there is, or in a new one.
+fn open_files(files: Vec<PathBuf>, cx: &mut App) {
+    let main = cx
+        .try_global::<MainWindow>()
+        .map(|main| (main.0, main.1.clone()));
+    let shown = main.is_some_and(|(handle, workspace)| {
+        let files = files.clone();
+        handle
+            .update(cx, |_, window, cx| {
+                window.activate_window();
+                workspace
+                    .update(cx, |this, cx| this.open_paths(files, window, cx))
+                    .is_ok()
+            })
+            .unwrap_or(false)
+    });
+    if !shown {
+        open_main_window(files, cx);
     }
 }

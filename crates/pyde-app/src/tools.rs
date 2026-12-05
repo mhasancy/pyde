@@ -1,6 +1,6 @@
 //! The dialogs and commands of the Run, Tools and Help menus: Visualize,
 //! Configure Interpreter, Manage Packages, the system shell, the program's
-//! folder, Help, Version History and Send Feedback.
+//! folder, Help, Version History, Send Feedback and Check for Updates.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
@@ -13,7 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use pyde_core::python::{PackageInfo, PythonCache};
 use pyde_core::versions::VERSIONS;
-use pyde_core::{feedback, terminal};
+use pyde_core::{feedback, terminal, update};
 
 use crate::actions::*;
 use crate::appearance;
@@ -37,6 +37,95 @@ pub fn actions(root: Stateful<Div>, _: &mut App) -> Stateful<Div> {
         .on_action(|_: &ShowHelp, window, cx| after_command(window, cx, help))
         .on_action(|_: &VersionHistory, window, cx| after_command(window, cx, version_history))
         .on_action(|_: &SendFeedback, window, cx| after_command(window, cx, send_feedback))
+        .on_action(|_: &CheckForUpdates, window, cx| check_for_updates(window, cx))
+}
+
+/// Help > Check for Updates. Nothing is looked for until the learner asks.
+fn check_for_updates(window: &mut Window, cx: &mut App) {
+    let found = cx.background_spawn(async { update::check(env!("CARGO_PKG_VERSION")) });
+    window
+        .spawn(cx, async move |cx| {
+            let found = found.await;
+            cx.update(|window, cx| match found {
+                Ok(Some(newer)) => offer_update(newer, window, cx),
+                Ok(None) => window.push_notification(
+                    Notification::info("You have the newest version of PyDE."),
+                    cx,
+                ),
+                Err(error) => window.push_notification(Notification::error(error), cx),
+            })
+            .ok();
+        })
+        .detach();
+}
+
+fn offer_update(newer: update::Update, window: &mut Window, cx: &mut App) {
+    // Windows installs by itself, a Mac opens the disk image to drag from,
+    // and elsewhere there is no package, so the download page opens.
+    let (explanation, answer) = if cfg!(windows) {
+        (
+            "PyDE closes, installs it and opens again. Save your files first.",
+            "Install",
+        )
+    } else if IS_MAC {
+        (
+            "PyDE downloads it and opens it. Then drag PyDE into Applications.",
+            "Download",
+        )
+    } else {
+        ("The download page opens in your browser.", "Open page")
+    };
+    window.open_dialog(cx, move |dialog, _, _| {
+        let title = format!("PyDE {} is ready", newer.version);
+        let newer = newer.clone();
+        let install = Button::new("update-install")
+            .label(answer)
+            .on_click(move |_, window, cx| {
+                window.close_dialog(cx);
+                install_update(newer.clone(), window, cx);
+            });
+        let later = Button::new("update-later")
+            .label("Not now")
+            .on_click(|_, window, cx| window.close_dialog(cx));
+        dialog
+            .title(dialogs::title(title))
+            .w(px(420.))
+            .child(div().text_size(u(LABEL)).child(explanation))
+            .footer(button_row(install, Some(later)))
+    });
+}
+
+fn install_update(newer: update::Update, window: &mut Window, cx: &mut App) {
+    if !cfg!(windows) && !IS_MAC {
+        cx.open_url(update::RELEASES_PAGE);
+        return;
+    }
+    window.push_notification(Notification::info("Downloading the update."), cx);
+    let file = cx.background_spawn(async move { update::download(&newer) });
+    window
+        .spawn(cx, async move |cx| {
+            let file = file.await;
+            cx.update(|window, cx| match file {
+                Ok(file) if IS_MAC => cx.open_with_system(&file),
+                Ok(file) => {
+                    // The installer closes nothing by itself. Quitting asks
+                    // about unsaved files, so no work is lost.
+                    let started = std::process::Command::new(file)
+                        .args(["/SILENT", "/NORESTART"])
+                        .spawn();
+                    match started {
+                        Ok(_) => window.dispatch_action(Box::new(Quit), cx),
+                        Err(_) => window.push_notification(
+                            Notification::error("PyDE could not start the installer."),
+                            cx,
+                        ),
+                    }
+                }
+                Err(error) => window.push_notification(Notification::error(error), cx),
+            })
+            .ok();
+        })
+        .detach();
 }
 
 /// The Python the learner chose, or none to let PyDE find one.
