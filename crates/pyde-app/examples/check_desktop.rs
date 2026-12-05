@@ -12,6 +12,10 @@ fn check_frame(window: &mut Window, cx: &mut App, name: &str) {
     assert_eq!(run.label(), Some("Run"));
     assert!(run.visible());
     assert!(!window.painted_quads().is_empty());
+    // GPUI cannot capture a window on Linux, so only the checks above run there.
+    if cfg!(target_os = "linux") {
+        return;
+    }
     if let Some(dir) = std::env::args_os().nth(1) {
         window
             .render_to_image()
