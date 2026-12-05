@@ -108,15 +108,14 @@ impl Explained {
 pub fn content(advice: &Advice, asks: bool, cx: &mut Context<Workspace>) -> AnyElement {
     match advice {
         Advice::Idle => empty_state(
-            IconName::Lightbulb,
             "Run your program",
             "If Python finds a problem, you’ll see what happened and how to fix it here.",
             cx,
         )
         .into_any_element(),
         Advice::Running if asks => running(
-            "Your program is asking you something",
-            "Type your answer in the box under the Output and press Enter.",
+            "Your program needs an answer",
+            "Type in the answer box under Output, then press Enter.",
             cx,
         )
         .into_any_element(),
@@ -233,7 +232,7 @@ fn explanation(explained: &Explained, cx: &mut Context<Workspace>) -> impl IntoE
                     .rounded_full()
                     .bg(theme.primary.opacity(0.14))
                     .text_color(theme.primary)
-                    .text_size(u(11.))
+                    .text_size(u(crate::components::SMALL))
                     .font_weight(FontWeight::SEMIBOLD)
                     .flex()
                     .items_center()
@@ -277,7 +276,7 @@ fn explanation(explained: &Explained, cx: &mut Context<Workspace>) -> impl IntoE
                     .rounded_full()
                     .border_1()
                     .border_color(theme.input)
-                    .text_size(u(11.))
+                    .text_size(u(crate::components::SMALL))
                     .font_weight(FontWeight::MEDIUM)
                     .child(format!("Line {line}")),
             )

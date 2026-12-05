@@ -144,24 +144,24 @@ const fn hex(value: u32) -> Color {
 pub const LIGHT: Palette = Palette {
     dark: false,
     background: hex(0xffffff),
-    surface: hex(0xf5f5f7),
-    border: hex(0xe5e5ea),
-    control: hex(0xe5e5ea),
-    text: hex(0x1d1d1f),
-    muted_text: hex(0x636366),
-    accent: hex(0x0360c7),
+    surface: hex(0xf2f5f9),
+    border: hex(0xdce2eb),
+    control: hex(0xdce2eb),
+    text: hex(0x202c3a),
+    muted_text: hex(0x526173),
+    accent: hex(0x285abb),
     on_accent: hex(0xffffff),
     error: hex(0xc91038),
     warning: hex(0x885b1e),
     success: hex(0x347227),
     syntax: Syntax {
-        keyword: hex(0x6f00ff),
-        call: hex(0x0063d0),
-        string: hex(0x167900),
-        number: hex(0xb24100),
-        operator: hex(0x00709c),
-        name: hex(0x1d1d1f),
-        comment: hex(0x76767b),
+        keyword: hex(0x7041a1),
+        call: hex(0x19569e),
+        string: hex(0x276b4e),
+        number: hex(0x974500),
+        operator: hex(0x176280),
+        name: hex(0x202c3a),
+        comment: hex(0x657185),
         class: hex(0x965700),
     },
 };
@@ -169,14 +169,14 @@ pub const LIGHT: Palette = Palette {
 /// The Dark theme.
 pub const DARK: Palette = Palette {
     dark: true,
-    background: hex(0x1e1e1e),
-    surface: hex(0x2b2b2b),
-    border: hex(0x353535),
-    control: hex(0x414141),
-    text: hex(0xf5f5f7),
-    muted_text: hex(0xb5b5ba),
-    accent: hex(0x6db2fe),
-    on_accent: hex(0x191919),
+    background: hex(0x171d26),
+    surface: hex(0x202833),
+    border: hex(0x343f50),
+    control: hex(0x435064),
+    text: hex(0xf2f5f9),
+    muted_text: hex(0xbdcada),
+    accent: hex(0x90b6ff),
+    on_accent: hex(0x131d2b),
     error: hex(0xf390ac),
     warning: hex(0xf9e2af),
     success: hex(0xa6e3a1),
@@ -186,8 +186,8 @@ pub const DARK: Palette = Palette {
         string: hex(0xa6e3a1),
         number: hex(0xfab387),
         operator: hex(0x89dceb),
-        name: hex(0xf5f5f7),
-        comment: hex(0x86868a),
+        name: hex(0xf2f5f9),
+        comment: hex(0x95a2b5),
         class: hex(0xf9e2af),
     },
 };
@@ -250,6 +250,13 @@ mod tests {
                 let ratio = colour.contrast(theme.background);
                 assert!(ratio >= 4.5, "{what}, dark {}: {ratio}", theme.dark);
             }
+        }
+    }
+
+    #[test]
+    fn secondary_text_is_readable_on_selected_controls() {
+        for palette in [&LIGHT, &DARK] {
+            assert!(palette.muted_text.contrast(palette.control) >= 4.5);
         }
     }
 
