@@ -5,6 +5,15 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct WindowPlacement {
+    /// Logical desktop coordinates, including negative origins on secondary screens.
+    pub bounds: [i32; 4],
+    pub maximized: bool,
+    pub fullscreen: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Layout {
@@ -18,6 +27,10 @@ pub struct Layout {
     pub output_open: bool,
     /// The program's arguments, as typed.
     pub args: String,
+    pub window: Option<WindowPlacement>,
+    /// Panel sizes at 100% interface scale. Older layouts use the design defaults.
+    pub side_width: Option<u16>,
+    pub bottom_height: Option<u16>,
 }
 
 impl Default for Layout {
@@ -28,6 +41,9 @@ impl Default for Layout {
             swapped: false,
             output_open: true,
             args: String::new(),
+            window: None,
+            side_width: None,
+            bottom_height: None,
         }
     }
 }
@@ -123,6 +139,13 @@ mod tests {
             swapped: true,
             output_open: false,
             args: "1 2".into(),
+            side_width: Some(330),
+            bottom_height: Some(220),
+            window: Some(WindowPlacement {
+                bounds: [-1280, 10, 1000, 700],
+                maximized: true,
+                fullscreen: false,
+            }),
         };
         let text = serde_json::to_string(&layout).expect("writes");
         assert_eq!(parse(&text), layout);

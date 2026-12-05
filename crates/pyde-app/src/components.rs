@@ -1,5 +1,5 @@
 //! The small parts every screen is built from, as `docs/DESIGN.md` sets them
-//! out: the Run capsule, quiet icon buttons, the segmented control and chips.
+//! out: the Run button, quiet icon buttons, the segmented control and chips.
 //!
 //! Interactive parts are GPUI Kit buttons underneath, so they take keyboard
 //! focus, show the focus ring, and answer Enter and Space.
@@ -41,7 +41,7 @@ pub fn u(design_px: f32) -> Rems {
     rems(design_px / BASE_SIZE)
 }
 
-/// The blue capsule that runs the program: the one primary action on screen.
+/// The primary action in the editor's toolbar.
 /// While the program runs, it stops it instead.
 pub fn run_button(running: bool) -> Button {
     let button = Button::new("run")

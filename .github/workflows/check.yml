@@ -117,6 +117,10 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Use the MSVC toolchain on Windows
         if: runner.os == 'windows'
         run: |
@@ -143,9 +147,9 @@ jobs:
           mkdir -p screenshots
           if [ "$RUNNER_OS" = "Linux" ]; then
             xvfb-run -a -s "-screen 0 1600x1000x24" \
-              cargo run -p pyde-app --example check_desktop -- screenshots
+              cargo run -p pyde-app --example check_desktop -- screenshots --gallery
           else
-            cargo run -p pyde-app --example check_desktop -- screenshots
+            cargo run -p pyde-app --example check_desktop -- screenshots --gallery
           fi
 
       - name: Upload the screenshots

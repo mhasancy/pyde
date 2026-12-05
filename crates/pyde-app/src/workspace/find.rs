@@ -4,14 +4,12 @@
 use std::ops::Range;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{
     Input, InputEvent, InputState, RangeDecoration, RangeDecorationStyle,
 };
 use gpui_kit::component::notification::Notification;
-use gpui_kit::component::{
-    ActiveTheme as _, Icon, Selectable as _, Sizable as _, WindowExt as _, h_flex, v_flex,
-};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use pyde_core::search::{self, Search, SearchOptions};
 
@@ -89,6 +87,7 @@ impl Workspace {
             .filter(|picked| !picked.is_empty() && !picked.contains('\n'))
             .map(str::to_string);
         self.find.open = true;
+        self.page = super::Page::Code;
         self.find.query.update(cx, |query, cx| {
             if let Some(picked) = picked {
                 query.set_value(picked, window, cx);
@@ -270,13 +269,9 @@ impl Workspace {
                       on: bool,
                       change: fn(&mut SearchOptions),
                       cx: &mut Context<Self>| {
-            Button::new(id)
-                .ghost()
-                .xsmall()
-                .icon(Icon::new(icon).size(u(14.)))
-                .selected(on)
-                .accessibility_label(tip)
-                .tooltip(tip)
+            icon_button(id, icon, tip)
+                .size(u(24.))
+                .toggled(on)
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.toggle_option(change, window, cx)),
                 )
@@ -329,21 +324,28 @@ impl Workspace {
             theme.muted_foreground
         };
         let field = |input: &Entity<InputState>, icon: IconName, suffix: Option<Div>| {
-            let mut field = Input::new(input).small().prefix(
-                Icon::new(icon)
-                    .size(u(14.))
-                    .text_color(theme.muted_foreground),
-            );
+            let mut field = Input::new(input)
+                .aria_label(if suffix.is_some() {
+                    "Find"
+                } else {
+                    "Replace with"
+                })
+                .small()
+                .prefix(
+                    Icon::new(icon)
+                        .size(u(14.))
+                        .text_color(theme.muted_foreground),
+                );
             if let Some(suffix) = suffix {
                 field = field.suffix(suffix);
             }
             // Both fields share one width that gives way in a narrow window,
             // so the buttons and the close button always stay in reach.
             div()
-                .w(relative(0.5))
-                .min_w(u(150.))
+                .flex_grow(1.)
+                .flex_basis(u(210.))
+                .min_w_0()
                 .max_w(u(360.))
-                .flex_shrink_0()
                 .child(field)
         };
         v_flex()
@@ -358,6 +360,7 @@ impl Workspace {
             .child(
                 h_flex()
                     .gap(u(6.))
+                    .flex_wrap()
                     .items_center()
                     .child(field(&self.find.query, IconName::Search, Some(toggles)))
                     .child(previous.flex_shrink_0())
@@ -376,6 +379,7 @@ impl Workspace {
             .child(
                 h_flex()
                     .gap(u(6.))
+                    .flex_wrap()
                     .items_center()
                     .text_size(u(LABEL))
                     .child(field(&self.find.replacement, IconName::Replace, None))

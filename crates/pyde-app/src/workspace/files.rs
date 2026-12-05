@@ -15,6 +15,11 @@ use crate::recents;
 impl Workspace {
     pub(super) fn file_actions(&self, root: Stateful<Div>, cx: &Context<Self>) -> Stateful<Div> {
         root.on_action(cx.listener(|this, _: &NewFile, window, cx| this.new_file(window, cx)))
+            .on_drop(cx.listener(|this, files: &ExternalPaths, window, cx| {
+                if !window.has_active_dialog(cx) {
+                    this.open_paths(files.paths().to_vec(), window, cx);
+                }
+            }))
             .on_action(cx.listener(|this, _: &NewTab, window, cx| this.new_file(window, cx)))
             .on_action(cx.listener(|this, _: &NextFile, window, cx| {
                 this.activate((this.active + 1) % this.docs.len(), window, cx);

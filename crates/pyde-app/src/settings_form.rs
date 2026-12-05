@@ -36,6 +36,7 @@ pub struct SettingsForm {
     python_path: Entity<InputState>,
     local_model: Entity<InputState>,
     python_check: Option<PythonCheck>,
+    python_request: u64,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -48,12 +49,12 @@ impl SettingsForm {
     ) -> Self {
         let python_path = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Leave empty to let PyDE find Python")
+                .placeholder("Find automatically")
                 .default_value(draft.python_path.clone())
         });
         let local_model = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("For example qwen2.5-coder:1.5b")
+                .placeholder("e.g. qwen2.5-coder")
                 .default_value(draft.local_model.clone())
         });
         let subscriptions = vec![
@@ -61,6 +62,7 @@ impl SettingsForm {
                 if matches!(event, InputEvent::Change) {
                     let text = input.read(cx).value().to_string();
                     this.python_check = None;
+                    this.python_request += 1;
                     this.edit(cx, |settings| settings.python_path = text);
                 }
             }),
@@ -77,6 +79,7 @@ impl SettingsForm {
             python_path,
             local_model,
             python_check: None,
+            python_request: 0,
             _subscriptions: subscriptions,
         }
     }
@@ -98,6 +101,8 @@ impl SettingsForm {
     /// Asks the chosen Python for its version, away from the interface.
     fn test_python(&mut self, cx: &mut Context<Self>) {
         let path = self.draft.python_path.trim().to_string();
+        self.python_request += 1;
+        let request = self.python_request;
         self.python_check = Some(PythonCheck::Checking);
         cx.notify();
         let search = cx.background_spawn(async move {
@@ -107,6 +112,9 @@ impl SettingsForm {
         cx.spawn(async move |this, cx| {
             let result = search.await;
             this.update(cx, |this, cx| {
+                if this.python_request != request {
+                    return;
+                }
                 this.python_check = Some(match result {
                     Ok(info) => PythonCheck::Works(info.version),
                     Err(problem) => PythonCheck::Fails(problem),
@@ -144,18 +152,26 @@ fn row<C: IntoElement>(
     let theme = cx.theme();
     h_flex()
         .w_full()
-        .min_h(u(44.))
-        .py(u(8.))
+        .min_h(u(48.))
+        .flex_wrap()
+        .gap_y(u(6.))
+        .py(u(10.))
         .px(u(14.))
-        .gap(u(16.))
+        .gap_x(u(12.))
         .justify_between()
         .items_center()
         .child(
             v_flex()
-                .flex_1()
+                .flex_grow(1.)
+                .flex_basis(u(154.))
                 .min_w_0()
                 .gap(u(2.))
-                .child(div().text_size(u(BODY)).child(title))
+                .child(
+                    div()
+                        .text_size(u(BODY))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(title),
+                )
                 .when_some(note, |this, note| {
                     this.child(
                         div()
@@ -165,7 +181,7 @@ fn row<C: IntoElement>(
                     )
                 }),
         )
-        .child(div().flex_shrink_0().child(control))
+        .child(div().min_w_0().max_w(relative(1.)).child(control))
 }
 
 /// A titled box of settings, with thin lines between the rows.
@@ -184,7 +200,7 @@ fn group(title: &'static str, rows: Vec<AnyElement>, cx: &App) -> impl IntoEleme
         )
         .child(
             v_flex()
-                .rounded(u(14.))
+                .rounded(u(8.))
                 .border_1()
                 .border_color(theme.border)
                 .bg(theme.group_box)
@@ -281,6 +297,7 @@ impl Render for SettingsForm {
 
         let live = self.setter(cx, |s, on: bool| s.live_check = on);
         let live_check = Switch::new("setting-live-check")
+            .accessibility_label("Underline mistakes while I type")
             .checked(draft.live_check)
             .on_click(move |on, window, cx| live(*on, window, cx));
 
@@ -288,9 +305,11 @@ impl Render for SettingsForm {
             .gap(u(6.))
             .items_center()
             .child(
-                div()
-                    .w(u(220.))
-                    .child(Input::new(&self.python_path).small()),
+                div().w(u(190.)).max_w(relative(0.72)).min_w_0().child(
+                    Input::new(&self.python_path)
+                        .aria_label("Path to Python")
+                        .small(),
+                ),
             )
             .child(
                 Button::new("setting-python-test")
@@ -309,9 +328,11 @@ impl Render for SettingsForm {
             PythonCheck::Fails(problem) => Some((theme.danger, problem.clone())),
         });
 
-        let model = div()
-            .w(u(220.))
-            .child(Input::new(&self.local_model).small());
+        let model = div().w(u(190.)).max_w(relative(1.)).child(
+            Input::new(&self.local_model)
+                .aria_label("Local tutor model")
+                .small(),
+        );
 
         v_flex()
             .id("settings-form")

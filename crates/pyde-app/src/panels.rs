@@ -157,13 +157,18 @@ pub fn open_views(layout: &Layout) -> Vec<ViewId> {
         .collect()
 }
 
+/// A single open view already has its name and hide control in its header.
+pub fn needs_rail(layout: &Layout) -> bool {
+    active(layout).is_none() || open_views(layout).len() > 1
+}
+
 /// The view on show beside the rail, if one is.
 pub fn active(layout: &Layout) -> Option<ViewId> {
     layout
         .active
         .as_deref()
         .and_then(ViewId::from_key)
-        .filter(|view| open_views(layout).contains(view))
+        .filter(|view| layout.views.iter().any(|key| key == view.key()))
 }
 
 /// Changes the layout and saves it. The menus are rebuilt only when
@@ -223,6 +228,16 @@ mod tests {
     use super::*;
     // `gpui_kit::*` brings GPUI's own `test` macro; these are plain tests.
     use core::prelude::v1::test;
+
+    #[test]
+    fn rail_returns_when_the_only_view_is_collapsed() {
+        let mut layout = Layout::default();
+        assert!(!needs_rail(&layout));
+        layout.active = None;
+        assert!(needs_rail(&layout));
+        add(&mut layout, ViewId::Outline);
+        assert!(needs_rail(&layout));
+    }
 
     #[test]
     fn each_view_has_its_own_name() {

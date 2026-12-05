@@ -1,8 +1,7 @@
 //! The main window: the title band, the file tabs, the editor with Output and
 //! Shell below it, the views on the right, and the status bar.
 //!
-//! The layout is the one in `docs/DESIGN.md`. Panels that later phases fill
-//! in (running, the Assistant's explanations) show a calm empty state now.
+//! The layout and sizing rules are in `docs/DESIGN.md`.
 //! The file commands are in `files`, the line commands and Go to Line in
 //! `editing`, find and replace in `find`, and running and debugging in `run`.
 
@@ -10,6 +9,7 @@ mod editing;
 mod files;
 mod find;
 mod run;
+mod split;
 mod views;
 
 use std::path::PathBuf;
@@ -43,7 +43,7 @@ use crate::console::{Console, LogFont};
 use crate::document::{self, Document, Structure};
 use crate::focus::{after_command, focus_after_command};
 use crate::menus::{self, RunMenu};
-use crate::panels::{self, Panels};
+use crate::panels::{self, Panels, ViewId};
 use crate::recents::Recents;
 use crate::{code_help, dialogs, platform, tools};
 
@@ -58,6 +58,28 @@ const OUTPUT_WIDTH: f32 = 340.;
 
 /// How long typing must pause before the live check runs.
 const CHECK_DELAY: Duration = Duration::from_millis(300);
+
+#[derive(Clone, Copy, PartialEq)]
+enum Page {
+    Code,
+    Console,
+    Views,
+}
+
+#[derive(Clone, Copy)]
+enum DockArea {
+    Bottom,
+    Side(Pixels),
+    Full,
+}
+
+#[derive(PartialEq)]
+struct TabLayout {
+    width: Pixels,
+    rem: Pixels,
+    dirty: bool,
+    running: bool,
+}
 
 /// What the status bar says about Python.
 #[derive(Clone, Debug, PartialEq)]
@@ -76,9 +98,17 @@ enum Choice {
 }
 
 pub struct Workspace {
+    page: Page,
+    last_view: Option<ViewId>,
+    side_width_override: Option<u16>,
+    bottom_height_override: Option<u16>,
+    side_focus: FocusHandle,
+    bottom_focus: FocusHandle,
+    workspace_focus: FocusHandle,
     /// The open files, in tab order. There is always at least one.
     docs: Vec<Document>,
     tab_scroll: ScrollHandle,
+    tab_layout: Option<TabLayout>,
     active: usize,
     next_id: u64,
     find: Find,
@@ -113,7 +143,9 @@ impl Workspace {
         let mut subscriptions = vec![
             // The answer box goes when its program ends, and a view's field when
             // the view is put away. Without this the keys would go nowhere.
-            cx.on_focus_lost(window, |this, window, cx| this.focus_active(window, cx)),
+            cx.on_focus_lost(window, |this, window, cx| {
+                this.focus_visible_page(window, cx)
+            }),
             // "Same as my computer" switches the moment the computer does.
             cx.observe_window_appearance(window, |_, _, cx| appearance::follow_system(cx)),
             // A new tab size or live-check setting reaches every open file.
@@ -122,7 +154,20 @@ impl Workspace {
                 this.reload_menus(cx);
             }),
             cx.observe_global::<Recents>(|this, cx| this.reload_menus(cx)),
-            cx.observe_global::<Panels>(|this, cx| {
+            cx.observe_global_in::<Panels>(window, |this, window, cx| {
+                let layout = panels::layout(cx);
+                let active = panels::active(layout);
+                if active.is_some() && active != this.last_view {
+                    this.page = Page::Views;
+                } else if (this.page == Page::Views && panels::open_views(layout).is_empty())
+                    || (this.page == Page::Console && !layout.output_open)
+                {
+                    this.page = Page::Code;
+                    if Self::compact(window) {
+                        this.focus_active(window, cx);
+                    }
+                }
+                this.last_view = active;
                 this.reload_menus(cx);
                 cx.notify();
             }),
@@ -156,8 +201,16 @@ impl Workspace {
         subscriptions.push(args_events);
 
         let mut this = Self {
+            page: Page::Code,
+            last_view: panels::active(panels::layout(cx)),
+            side_width_override: panels::layout(cx).side_width,
+            bottom_height_override: panels::layout(cx).bottom_height,
+            side_focus: cx.focus_handle().tab_stop(true),
+            bottom_focus: cx.focus_handle().tab_stop(true),
+            workspace_focus: cx.focus_handle(),
             docs: Vec::new(),
             tab_scroll: ScrollHandle::new(),
+            tab_layout: None,
             active: 0,
             next_id: 0,
             find,
@@ -286,6 +339,7 @@ impl Workspace {
             self.docs[self.active].highlights.clear(cx);
         }
         self.active = index;
+        self.page = Page::Code;
         self.focus_active(window, cx);
         self.update_title(window, cx);
         if self.find.open {
@@ -305,6 +359,18 @@ impl Workspace {
         self.tab_scroll.scroll_to_item(self.active);
         let editor = self.active().editor.read(cx).focus_handle(cx);
         focus_after_command(&editor, window, cx);
+    }
+
+    fn compact(window: &Window) -> bool {
+        window.viewport_size().width < u(800.).to_pixels(window.rem_size())
+    }
+
+    fn focus_visible_page(&self, window: &mut Window, cx: &mut App) {
+        if Self::compact(window) && self.page != Page::Code {
+            focus_after_command(&self.workspace_focus, window, cx);
+        } else {
+            self.focus_active(window, cx);
+        }
     }
 
     /// The window's title names the file, as each system shows it.
@@ -497,6 +563,7 @@ impl Workspace {
             return false;
         }
         self.run.stop_everything();
+        self.remember_window(window, cx);
         true
     }
 
@@ -519,6 +586,7 @@ impl Workspace {
                     return;
                 }
                 this.run.stop_everything();
+                this.remember_window(window, cx);
                 if quit {
                     cx.quit();
                 } else {
@@ -658,16 +726,33 @@ impl Workspace {
         } else if panels::open_views(layout).is_empty() {
             0.
         } else if panels::active(layout).is_some() {
-            RAIL_WIDTH + PANEL_WIDTH
+            if panels::needs_rail(layout) {
+                RAIL_WIDTH + PANEL_WIDTH
+            } else {
+                PANEL_WIDTH
+            }
         } else {
             RAIL_WIDTH
         };
-        u(preferred)
+        let expanded = if layout.swapped {
+            layout.output_open
+        } else {
+            panels::active(layout).is_some()
+        };
+        let width = if expanded {
+            self.side_width_override
+                .map(f32::from)
+                .unwrap_or(preferred)
+                .max(180.)
+        } else {
+            preferred
+        };
+        u(width)
             .to_pixels(window.rem_size())
-            .min(window.viewport_size().width * 0.42)
+            .min(window.viewport_size().width * 0.55)
     }
 
-    fn title_bar(&self, window: &Window, cx: &App) -> impl IntoElement + use<> {
+    fn title_bar(&self, cx: &App) -> impl IntoElement + use<> {
         let theme = cx.theme();
         let doc = self.active();
         let left = h_flex()
@@ -685,25 +770,12 @@ impl Workspace {
                         this.child(div().text_color(theme.muted_foreground).child("— Edited"))
                     })
             })
-            .when_some(self.menu_bar.clone(), |this, bar| this.child(bar));
-
-        // Run and the theme button belong to the code, so they end where the
-        // editor column ends, not at the window's edge.
-        let actions = h_flex()
-            .h_full()
-            .items_center()
-            .gap(u(6.))
-            .pr(u(8.))
-            .child(self.theme_button(cx))
-            .child(run_button(self.program_running()));
-
-        // The window buttons (Windows, Linux) fill part of the band over the
-        // side panel; the rest stays empty so the actions line up.
-        let side = self.side_width(window, cx);
-        let space_after_actions =
-            window.viewport_size().width - u(460.).to_pixels(window.rem_size());
-        let over_side_panel =
-            (side.min(space_after_actions) - platform::caption_buttons_width()).max(px(0.));
+            .when_some(self.menu_bar.clone(), |this, bar| {
+                this.pl(u(10.))
+                    .gap(u(8.))
+                    .child(img(dialogs::app_icon()).size(u(20.)).flex_shrink_0())
+                    .child(bar)
+            });
 
         // Linux draws its own close button; it must ask about unsaved work
         // like the system's close does on Windows and macOS.
@@ -717,8 +789,7 @@ impl Workspace {
                     .items_center()
                     .child(left)
                     .child(div().flex_1())
-                    .child(actions)
-                    .child(div().w(over_side_panel).flex_shrink_0()),
+                    .child(div().pr(u(10.)).child(self.theme_button(cx))),
             )
     }
 
@@ -751,7 +822,9 @@ impl Workspace {
         let close = Button::new(("close-tab", id))
             .ghost()
             .xsmall()
-            .icon(Icon::new(IconName::X).size(u(12.)))
+            .size(u(24.))
+            .p_0()
+            .child(crate::components::glyph(IconName::X, 14.))
             .accessibility_label(SharedString::from(format!("Close {}", doc.name)))
             .tooltip("Close File")
             .on_click(cx.listener(move |this, _, window, cx| {
@@ -789,10 +862,10 @@ impl Workspace {
             .focus_visible(|style| style.border_color(theme.ring))
             .child(
                 Icon::new(IconName::FileCode)
-                    .size(u(13.))
+                    .size(u(16.))
                     .text_color(theme.muted_foreground),
             )
-            .child(doc.name.clone())
+            .child(div().max_w(u(194.)).truncate().child(doc.name.clone()))
             .when(doc.dirty, |this| {
                 this.child(div().size(u(7.)).rounded_full().bg(theme.muted_foreground))
             })
@@ -834,6 +907,8 @@ impl Workspace {
                     .children(tabs),
             )
             .child(new_file)
+            .child(div().flex_1())
+            .child(run_button(self.program_running()))
     }
 
     /// Whether a program is running or waiting in the debugger.
@@ -931,6 +1006,11 @@ impl Workspace {
             .child(
                 div().flex_1().child(
                     gpui_kit::component::input::Input::new(&console.input)
+                        .aria_label(if shell {
+                            "Python command"
+                        } else {
+                            "Answer for your program"
+                        })
                         .small()
                         .appearance(false),
                 ),
@@ -980,11 +1060,7 @@ impl Workspace {
         })
     }
 
-    fn output_panel(
-        &self,
-        width: Option<Pixels>,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
+    fn output_panel(&self, area: DockArea, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let this = cx.entity().downgrade();
         let switch = segmented(
             "output-switch",
@@ -1011,21 +1087,25 @@ impl Workspace {
         let input = show_input.then(|| self.console_input(shell, cx));
         let console = if shell { &self.shell } else { &self.output };
         let empty = console.log.borrow().is_empty();
-        // Points, as the editor's text size is, not interface units.
-        let font_size = appearance::settings(cx).font_size as f32 - 1.;
+        let font_size =
+            u(appearance::settings(cx).font_size as f32 - 1.).to_pixels(cx.theme().font_size);
         let log = console.log_view(LogFont {
             family: cx.theme().mono_font_family.clone(),
-            size: px(font_size),
-            line_height: px((font_size * 1.55).round()),
+            size: font_size,
+            line_height: (font_size * 1.55).round(),
         });
         let hint = if shell {
             "Type a line of Python below and press Enter to try it at once."
         } else {
-            "Press Run or F5. What your program prints appears here."
+            "What your program prints will appear here."
         };
         let theme = cx.theme();
         let header = h_flex()
-            .h(u(BAR_HEIGHT))
+            .h(u(if matches!(area, DockArea::Full) {
+                36.
+            } else {
+                BAR_HEIGHT
+            }))
             .flex_shrink_0()
             .px(u(8.))
             .gap(u(8.))
@@ -1045,7 +1125,7 @@ impl Workspace {
                     )
                     .child(switch),
             )
-            .child(clear);
+            .child(clear.disabled(empty));
 
         let body = if empty {
             div()
@@ -1056,18 +1136,33 @@ impl Workspace {
                 .child(hint)
                 .into_any_element()
         } else {
-            log.size_full().px(u(12.)).py(u(8.)).into_any_element()
+            log.size_full()
+                .px(u(12.))
+                .py(u(if matches!(area, DockArea::Full) {
+                    2.
+                } else {
+                    8.
+                }))
+                .into_any_element()
         };
         v_flex()
             .flex_shrink_0()
-            .when(width.is_none(), |this| {
-                this.h(u(OUTPUT_HEIGHT)).max_h(relative(0.44))
+            .when(matches!(area, DockArea::Bottom), |this| {
+                this.h(u(self
+                    .bottom_height_override
+                    .map(f32::from)
+                    .unwrap_or(OUTPUT_HEIGHT)
+                    .max(100.)))
+                    .max_h(relative(0.52))
             })
-            .when_some(width, |this, width| {
-                this.w(width)
+            .map(|this| match area {
+                DockArea::Side(width) => this
+                    .w(width)
                     .h_full()
                     .border_l_1()
-                    .border_color(theme.border)
+                    .border_color(theme.border),
+                DockArea::Full => this.size_full().min_h_0(),
+                DockArea::Bottom => this,
             })
             .child(header)
             .child(
@@ -1079,10 +1174,16 @@ impl Workspace {
                     .child(body),
             )
             .children(input)
+            .relative()
+            .map(|this| match area {
+                DockArea::Side(_) => this.child(self.divider(Axis::Horizontal, OUTPUT_WIDTH, cx)),
+                DockArea::Bottom => this.child(self.divider(Axis::Vertical, OUTPUT_HEIGHT, cx)),
+                DockArea::Full => this,
+            })
     }
 
     /// The debugger's buttons, over the code while a program is debugged.
-    fn debug_bar(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+    fn debug_bar(&self, narrow: bool, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let program = self.run.program.as_ref()?;
         if !program.is_stepping() {
             return None;
@@ -1160,14 +1261,17 @@ impl Workspace {
                 Button::new(id)
                     .ghost()
                     .xsmall()
-                    .icon(Icon::new(icon).size(u(13.)))
-                    .label(label)
+                    .h(u(28.))
+                    .accessibility_label(label)
+                    .child(crate::components::glyph(icon, 16.))
+                    .when(!narrow, |button| button.label(label))
                     .disabled(!paused)
                     .tooltip_with_action(label, action.as_ref(), None)
                     .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx))
             };
         let row = h_flex()
-            .h(u(32.))
+            .min_h(u(32.))
+            .flex_wrap()
             .px(u(8.))
             .gap(u(4.))
             .items_center()
@@ -1178,7 +1282,9 @@ impl Workspace {
             )
             .child(
                 h_flex()
-                    .flex_shrink_0()
+                    .min_w_0()
+                    .max_w_full()
+                    .truncate()
                     .text_size(u(LABEL))
                     .pr(u(6.))
                     .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
@@ -1238,9 +1344,10 @@ impl Workspace {
         )
     }
 
-    fn status_bar(&self, cx: &App) -> impl IntoElement + use<> {
+    fn status_bar(&self, window: &Window, cx: &App) -> impl IntoElement + use<> {
         let theme = cx.theme();
         let settings = appearance::settings(cx);
+        let wide = window.viewport_size().width >= u(860.).to_pixels(window.rem_size());
         let editor = self.active().editor.read(cx);
         let cursor = editor.cursor_position();
         // The editor counts columns in UTF-16 units; the learner counts the
@@ -1278,13 +1385,15 @@ impl Workspace {
                 Button::new(id)
                     .ghost()
                     .xsmall()
-                    .icon(Icon::new(icon).size(u(12.)))
+                    .size(u(24.))
+                    .p_0()
+                    .child(crate::components::glyph(icon, 14.))
                     .accessibility_label(tip)
                     .tooltip(tip)
                     .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx))
             };
         h_flex()
-            .h(u(26.))
+            .h(u(30.))
             .flex_shrink_0()
             .px(u(10.))
             .justify_between()
@@ -1305,16 +1414,23 @@ impl Workspace {
                             .child(div().size(u(7.)).rounded_full().bg(dot))
                             .child(state),
                     )
-                    .child(python)
-                    .when(settings.live_check, |this| this.child(check)),
+                    .when(
+                        wide || matches!(self.python, PythonState::Missing),
+                        |this| this.child(python),
+                    )
+                    .when(settings.live_check && (wide || problems > 0), |this| {
+                        this.child(check)
+                    }),
             )
             .child(
                 h_flex()
                     .gap(u(14.))
                     .items_center()
                     .child(format!("Ln {}, Col {}", cursor.line + 1, column + 1))
-                    .child(format!("Spaces: {}", settings.tab_size))
-                    .child("UTF-8")
+                    .when(wide, |bar| {
+                        bar.child(format!("Spaces: {}", settings.tab_size))
+                    })
+                    .when(wide, |bar| bar.child("UTF-8"))
                     .child(
                         h_flex()
                             .gap(u(2.))
@@ -1337,7 +1453,50 @@ impl Workspace {
     }
 
     fn focus_editor(&mut self, _: &FocusEditor, window: &mut Window, cx: &mut Context<Self>) {
+        self.page = Page::Code;
         self.focus_active(window, cx);
+        cx.notify();
+    }
+
+    fn compact_navigation(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let entity = cx.entity().downgrade();
+        let choices = segmented(
+            "workspace-page",
+            &["Code", "Console", "Views"],
+            self.page as usize,
+            move |index, window, cx| {
+                entity
+                    .update(cx, |this, cx| {
+                        match index {
+                            0 => this.focus_editor(&FocusEditor, window, cx),
+                            1 => {
+                                this.page = Page::Console;
+                                panels::change(cx, |layout| layout.output_open = true);
+                                this.choose_console(this.shell_selected, window, cx);
+                            }
+                            _ => {
+                                this.page = Page::Views;
+                                if panels::open_views(panels::layout(cx)).is_empty() {
+                                    panels::show(ViewId::Assistant, cx);
+                                }
+                            }
+                        }
+                        cx.notify();
+                    })
+                    .ok();
+            },
+            cx,
+        );
+        h_flex()
+            .px(u(8.))
+            .py(u(3.))
+            .flex_shrink_0()
+            .justify_between()
+            .bg(cx.theme().title_bar)
+            .child(choices)
+            .when(self.page != Page::Code && self.program_running(), |bar| {
+                bar.child(run_button(true))
+            })
     }
 
     fn on_close_window(&mut self, _: &CloseWindow, window: &mut Window, cx: &mut Context<Self>) {
@@ -1393,8 +1552,22 @@ impl Render for Workspace {
         self.sync_run_menu(window, cx);
         let layout = panels::layout(cx).clone();
         let side_width = self.side_width(window, cx);
+        let compact = Self::compact(window);
         let find_bar = self.find.open.then(|| self.find_bar(cx));
-        let debug_bar = self.debug_bar(cx);
+        let editor_width = window.viewport_size().width - if compact { px(0.) } else { side_width };
+        // A narrower strip or larger type can push the current file out of sight.
+        // Leave manual tab scrolling alone while the geometry stays the same.
+        let tab_layout = (!compact || self.page == Page::Code).then_some(TabLayout {
+            width: editor_width,
+            rem: window.rem_size(),
+            dirty: self.active().dirty,
+            running: self.program_running(),
+        });
+        if self.tab_layout != tab_layout {
+            self.tab_scroll.scroll_to_item(self.active);
+            self.tab_layout = tab_layout;
+        }
+        let debug_bar = self.debug_bar(editor_width < u(800.).to_pixels(window.rem_size()), cx);
         let editor_column = v_flex()
             .flex_1()
             .min_w_0()
@@ -1411,33 +1584,43 @@ impl Render for Workspace {
             // Below the editor: Output, or the views when they have changed
             // places.
             .children(
-                (!layout.swapped && layout.output_open)
-                    .then(|| self.output_panel(None, cx).into_any_element()),
+                (!compact && !layout.swapped && layout.output_open)
+                    .then(|| self.output_panel(DockArea::Bottom, cx).into_any_element()),
             )
             .children(
-                layout
-                    .swapped
-                    .then(|| self.views_dock(None, cx))
+                (!compact && layout.swapped)
+                    .then(|| self.views_dock(DockArea::Bottom, cx))
                     .flatten()
                     .map(IntoElement::into_any_element),
             );
-        let side_panel = if layout.swapped {
-            layout
-                .output_open
-                .then(|| self.output_panel(Some(side_width), cx).into_any_element())
+        let side_panel = if compact {
+            match self.page {
+                Page::Code => None,
+                Page::Console => Some(self.output_panel(DockArea::Full, cx).into_any_element()),
+                Page::Views => self
+                    .views_dock(DockArea::Full, cx)
+                    .map(IntoElement::into_any_element),
+            }
+        } else if layout.swapped {
+            layout.output_open.then(|| {
+                self.output_panel(DockArea::Side(side_width), cx)
+                    .into_any_element()
+            })
         } else {
-            self.views_dock(Some(side_width), cx)
+            self.views_dock(DockArea::Side(side_width), cx)
                 .map(IntoElement::into_any_element)
         };
-        let title_bar = self.title_bar(window, cx);
-        let status_bar = self.status_bar(cx);
+        let title_bar = self.title_bar(cx);
+        let status_bar = self.status_bar(window, cx);
 
         let theme = cx.theme();
         let mut root = v_flex();
         // Learners must see `!=` and `<=` as typed, never as joined symbols.
         root.text_style().font_features = Some(FontFeatures::disable_ligatures());
         root.id("workspace")
+            .track_focus(&self.workspace_focus)
             .key_context("Workspace")
+            .on_drag_move(cx.listener(Self::drag_divider))
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
@@ -1455,11 +1638,14 @@ impl Render for Workspace {
             .map(|this| self.run_actions(this, cx))
             .map(|this| tools::actions(this, cx))
             .child(title_bar)
+            .when(compact, |this| this.child(self.compact_navigation(cx)))
             .child(
                 h_flex()
                     .flex_1()
                     .min_h_0()
-                    .child(editor_column)
+                    .when(!compact || self.page == Page::Code, |this| {
+                        this.child(editor_column)
+                    })
                     .children(side_panel),
             )
             .child(status_bar)
