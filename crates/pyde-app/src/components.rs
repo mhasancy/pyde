@@ -73,14 +73,24 @@ pub fn icon_button(id: impl Into<ElementId>, icon: IconName, tooltip: &'static s
         .tooltip(tooltip)
 }
 
-/// An icon button for a view on the rail; the open view is tinted blue.
+/// An icon button for a view on the rail; the open view is tinted blue, the
+/// one colour that marks a selection everywhere in the app.
 pub fn rail_button(
     id: impl Into<ElementId>,
     icon: IconName,
     tooltip: &'static str,
     selected: bool,
+    cx: &App,
 ) -> Button {
-    icon_button(id, icon, tooltip).selected(selected)
+    let theme = cx.theme();
+    let button = icon_button(id, icon, tooltip).selected(selected);
+    if selected {
+        button
+            .icon(Icon::new(icon).size(u(16.)).text_color(theme.primary))
+            .bg(theme.primary.opacity(0.12))
+    } else {
+        button.text_color(theme.muted_foreground)
+    }
 }
 
 /// Two or more choices in one rounded track, the chosen one raised.

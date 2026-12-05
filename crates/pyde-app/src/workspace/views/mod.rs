@@ -232,6 +232,7 @@ impl Workspace {
                     view.icon(),
                     view.label(),
                     active == Some(view),
+                    cx,
                 )
                 .on_click(move |_, _, cx| {
                     // Choosing the view on show puts it away, leaving the rail.

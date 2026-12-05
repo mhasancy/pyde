@@ -341,18 +341,12 @@ fn explanation(explained: &Explained, cx: &mut Context<Workspace>) -> impl IntoE
             .justify_start()
             .accessibility_label(label.clone())
             .child(
+                // The icon follows the words, not the panel's far edge.
                 h_flex()
-                    .w_full()
+                    .max_w_full()
                     .gap(u(4.))
                     .items_start()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .whitespace_normal()
-                            .text_left()
-                            .child(label),
-                    )
+                    .child(div().min_w_0().whitespace_normal().text_left().child(label))
                     .child(
                         Icon::new(IconName::ExternalLink)
                             .size(u(12.))
@@ -365,6 +359,8 @@ fn explanation(explained: &Explained, cx: &mut Context<Workspace>) -> impl IntoE
 
     let original = v_flex()
         .gap(u(6.))
+        // The disclosure lines up with the text above it, at the left.
+        .items_start()
         .child(
             Button::new("original-message")
                 .ghost()
@@ -445,13 +441,16 @@ fn tutor_section(tutor: &Tutor, cx: &mut Context<Workspace>) -> impl IntoElement
             ))
             .child(ask)
             .into_any_element(),
+        // The same spinner as a running program, so waiting looks alike
+        // everywhere; it stands still when the system asks for less motion.
         Tutor::Asking => h_flex()
             .gap(u(6.))
             .items_center()
             .child(
-                Icon::new(IconName::LoaderCircle)
-                    .size(u(13.))
-                    .text_color(muted),
+                Spinner::new()
+                    .icon(Icon::new(IconName::LoaderCircle))
+                    .xsmall()
+                    .color(muted),
             )
             .child(note(
                 "The tutor is thinking. This can take a minute.".into(),

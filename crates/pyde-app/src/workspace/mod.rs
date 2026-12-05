@@ -41,6 +41,8 @@ use crate::assistant::Advice;
 use crate::components::{BAR_HEIGHT, BODY, LABEL, SMALL, icon_button, run_button, segmented, u};
 use crate::console::{Console, LogFont};
 use crate::document::{self, Document, Structure};
+use crate::focus::{after_command, focus_after_command};
+use crate::menus::{self, RunMenu};
 use crate::panels::{self, Panels};
 use crate::recents::Recents;
 use crate::{code_help, dialogs, platform, tools};
@@ -301,11 +303,8 @@ impl Workspace {
 
     fn focus_active(&self, window: &mut Window, cx: &mut App) {
         self.tab_scroll.scroll_to_item(self.active);
-        self.active()
-            .editor
-            .read(cx)
-            .focus_handle(cx)
-            .focus(window, cx);
+        let editor = self.active().editor.read(cx).focus_handle(cx);
+        focus_after_command(&editor, window, cx);
     }
 
     /// The window's title names the file, as each system shows it.
@@ -623,6 +622,22 @@ impl Workspace {
                 cx.notify();
             })
             .ok();
+        });
+    }
+
+    /// Keeps the Run menu in step with this window's runs while the window is
+    /// in front, so a command that cannot act now is greyed out.
+    fn sync_run_menu(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let now = self.run.menu();
+        let shown = cx.try_global::<RunMenu>().copied().unwrap_or_default();
+        if now == shown || !window.is_window_active() {
+            return;
+        }
+        // The menus are rebuilt after this frame, not while it is drawn.
+        cx.defer_in(window, move |this, _, cx| {
+            cx.set_global(now);
+            menus::install(cx);
+            this.reload_menus(cx);
         });
     }
 
@@ -1377,6 +1392,7 @@ fn store_session(session: &Session, order: u64) {
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_views(window, cx);
+        self.sync_run_menu(window, cx);
         let layout = panels::layout(cx).clone();
         let side_width = self.side_width(window, cx);
         let find_bar = self.find.open.then(|| self.find_bar(cx));
@@ -1431,8 +1447,8 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::focus_editor))
             .on_action(cx.listener(Self::on_close_window))
             .on_action(cx.listener(Self::on_quit))
-            .on_action(|_: &About, window, cx| dialogs::about(window, cx))
-            .on_action(|_: &OpenSettings, window, cx| dialogs::settings(window, cx))
+            .on_action(|_: &About, window, cx| after_command(window, cx, dialogs::about))
+            .on_action(|_: &OpenSettings, window, cx| after_command(window, cx, dialogs::settings))
             .on_action(|_: &ToggleFullScreen, window, _| window.toggle_fullscreen())
             .on_action(|_: &Minimize, window, _| window.minimize_window())
             .map(|this| self.file_actions(this, cx))

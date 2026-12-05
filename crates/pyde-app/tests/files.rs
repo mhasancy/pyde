@@ -380,6 +380,75 @@ fn find_selects_the_next_match() {
     assert_eq!(selected, 10..15);
 }
 
+/// Runs a command the way the menu bar drawn on Windows and Linux does: the
+/// command first, and then the closing menu gives the keys back to the code.
+fn choose_in_menu_bar(
+    workspace: &Entity<Workspace>,
+    cx: &mut VisualTestContext,
+    action: impl Action,
+) {
+    let editor = workspace.read_with(cx, |this, _| this.editor().clone());
+    cx.update(|window, cx| {
+        let code = editor.read(cx).focus_handle(cx);
+        window.focus(&code, cx);
+        window.dispatch_action(Box::new(action), cx);
+        window.defer(cx, move |window, cx| window.focus(&code, cx));
+    });
+    cx.run_until_parked();
+}
+
+#[test]
+fn find_from_the_menu_bar_takes_the_typing() {
+    let (workspace, mut cx) = open();
+    type_text(&workspace, &mut cx, "total = 0\ntotal += 1\n");
+    let editor = workspace.read_with(&cx, |this, _| this.editor().clone());
+    cx.update(|_, cx| editor.update(cx, |state, cx| state.set_selected_range(0..0, cx)));
+
+    choose_in_menu_bar(&workspace, &mut cx, FindReplace);
+    cx.simulate_input("total");
+    cx.run_until_parked();
+    let text = editor.read_with(&cx, |state, _| state.value().to_string());
+    assert_eq!(
+        text, "total = 0\ntotal += 1\n",
+        "the typing went into the code"
+    );
+    let selected = editor.read_with(&cx, |state, _| state.selected_range());
+    assert_eq!(selected, 0..5);
+}
+
+#[test]
+fn go_to_line_from_the_menu_bar_takes_the_typing() {
+    let (workspace, mut cx) = open();
+    type_text(&workspace, &mut cx, "a = 1\nb = 2\nc = 3\n");
+    choose_in_menu_bar(&workspace, &mut cx, GoToLine);
+    cx.simulate_keystrokes("3 enter");
+    cx.run_until_parked();
+    let (line, text) = workspace.read_with(&cx, |this, cx| {
+        let editor = this.editor().read(cx);
+        (editor.cursor_position().line, editor.value().to_string())
+    });
+    assert_eq!(
+        text, "a = 1\nb = 2\nc = 3\n",
+        "the typing went into the code"
+    );
+    assert_eq!(line, 2);
+}
+
+#[test]
+fn a_dialog_from_the_menu_bar_takes_the_typing_and_escape() {
+    let (workspace, mut cx) = open();
+    type_text(&workspace, &mut cx, "a = 1\n");
+    choose_in_menu_bar(&workspace, &mut cx, SendFeedback);
+    assert!(cx.update(|window, cx| window.has_active_dialog(cx)));
+    cx.simulate_input("It stopped");
+    cx.run_until_parked();
+    let text = workspace.read_with(&cx, |this, cx| this.editor().read(cx).value().to_string());
+    assert_eq!(text, "a = 1\n", "the typing went into the code");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!cx.update(|window, cx| window.has_active_dialog(cx)));
+}
+
 #[test]
 fn replace_all_changes_every_match_as_one_step() {
     let (workspace, mut cx) = open();

@@ -5,6 +5,7 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::notification::Notification;
+use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex,
 };
@@ -17,23 +18,25 @@ use pyde_core::{feedback, terminal};
 use crate::actions::*;
 use crate::appearance;
 use crate::components::{BODY, LABEL, SMALL, u};
-use crate::dialogs::button_row;
+use crate::dialogs::{self, button_row, footer};
+use crate::focus::after_command;
 use crate::panels::{self, ViewId};
 use crate::platform::{self, IS_MAC};
 
 /// How many packages the list draws; the search box finds the rest.
 const MAX_PACKAGES: usize = 300;
 
-/// Adds these commands to the workspace.
+/// Adds these commands to the workspace. The dialogs open once the menu they
+/// were chosen from has closed, so they take the keys.
 pub fn actions(root: Stateful<Div>, _: &mut App) -> Stateful<Div> {
-    root.on_action(|_: &VisualizeProgram, window, cx| visualize(window, cx))
-        .on_action(|_: &ConfigureInterpreter, window, cx| interpreter(window, cx))
-        .on_action(|_: &ManagePackages, window, cx| packages(window, cx))
+    root.on_action(|_: &VisualizeProgram, window, cx| after_command(window, cx, visualize))
+        .on_action(|_: &ConfigureInterpreter, window, cx| after_command(window, cx, interpreter))
+        .on_action(|_: &ManagePackages, window, cx| after_command(window, cx, packages))
         .on_action(|_: &OpenSystemShell, window, cx| open_system_shell(window, cx))
         .on_action(|_: &OpenProgramFolder, window, cx| open_program_folder(window, cx))
-        .on_action(|_: &ShowHelp, window, cx| help(window, cx))
-        .on_action(|_: &VersionHistory, window, cx| version_history(window, cx))
-        .on_action(|_: &SendFeedback, window, cx| send_feedback(window, cx))
+        .on_action(|_: &ShowHelp, window, cx| after_command(window, cx, help))
+        .on_action(|_: &VersionHistory, window, cx| after_command(window, cx, version_history))
+        .on_action(|_: &SendFeedback, window, cx| after_command(window, cx, send_feedback))
 }
 
 /// The Python the learner chose, or none to let PyDE find one.
@@ -104,33 +107,27 @@ fn visualize(window: &mut Window, cx: &mut App) {
             .child("Bird's eye trace runs your program and shows the values on every line it ran.")
             .child("Stack and Variables show the calls and values while the debugger waits.");
         dialog
-            .title("Visualize the program")
+            .title(dialogs::title("Visualize the program"))
             .w(px(440.))
             .child(text)
-            .footer(
-                h_flex()
-                    .w_full()
-                    .justify_end()
-                    .gap(u(8.))
-                    .child(close_button("visualize-close"))
-                    .child(
-                        Button::new("visualize-stack")
-                            .label("Open Stack view")
-                            .on_click(|_, window, cx| {
-                                window.close_dialog(cx);
-                                panels::show(ViewId::Stack, cx);
-                            }),
-                    )
-                    .child(
-                        Button::new("visualize-trace")
-                            .primary()
-                            .label("Trace my program")
-                            .on_click(|_, window, cx| {
-                                window.close_dialog(cx);
-                                window.dispatch_action(Box::new(RecordValues), cx);
-                            }),
-                    ),
-            )
+            .footer(footer(
+                None,
+                vec![
+                    Button::new("visualize-trace")
+                        .label("Trace my program")
+                        .on_click(|_, window, cx| {
+                            window.close_dialog(cx);
+                            window.dispatch_action(Box::new(RecordValues), cx);
+                        }),
+                    Button::new("visualize-stack")
+                        .label("Open Stack view")
+                        .on_click(|_, window, cx| {
+                            window.close_dialog(cx);
+                            panels::show(ViewId::Stack, cx);
+                        }),
+                ],
+                Some(close_button("visualize-close")),
+            ))
     });
 }
 
@@ -218,7 +215,7 @@ fn help(window: &mut Window, cx: &mut App) {
                         .child(div().text_size(u(LABEL)).text_color(muted).child(text))
                 }));
         dialog
-            .title("PyDE Help")
+            .title(dialogs::title("PyDE Help"))
             .w(px(520.))
             .child(scrolling("help", topics))
             .footer(button_row(close_button("help-close"), None))
@@ -256,7 +253,7 @@ fn version_history(window: &mut Window, cx: &mut App) {
                     }))
             }));
         dialog
-            .title("Version history")
+            .title(dialogs::title("Version history"))
             .w(px(520.))
             .child(scrolling("versions", releases))
             .footer(button_row(close_button("versions-close"), None))
@@ -278,10 +275,7 @@ impl Feedback {
 
 impl Render for Feedback {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let empty = self.message(cx).is_none();
         let muted = cx.theme().muted_foreground;
-        let button =
-            |id: &'static str, label: &'static str| Button::new(id).label(label).disabled(empty);
         v_flex()
             .gap(u(8.))
             .child(
@@ -294,38 +288,6 @@ impl Render for Feedback {
                 "The PyDE version is added for you. Nothing is sent until you send it from \
                  your email or WhatsApp.",
             ))
-            .child(
-                h_flex()
-                    .justify_end()
-                    .gap(u(8.))
-                    .child(close_button("feedback-close"))
-                    .child(button("feedback-copy", "Copy").on_click(cx.listener(
-                        |this, _, window, cx| {
-                            if let Some(message) = this.message(cx) {
-                                cx.write_to_clipboard(ClipboardItem::new_string(message));
-                                window.push_notification(Notification::success("Copied."), cx);
-                            }
-                        },
-                    )))
-                    .child(
-                        button("feedback-whatsapp", "WhatsApp").on_click(cx.listener(
-                            |this, _, _, cx| {
-                                if let Some(message) = this.message(cx) {
-                                    cx.open_url(&feedback::whatsapp_link(&message));
-                                }
-                            },
-                        )),
-                    )
-                    .child(
-                        button("feedback-email", "Email")
-                            .primary()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if let Some(message) = this.message(cx) {
-                                    cx.open_url(&feedback::email_link(&message));
-                                }
-                            })),
-                    ),
-            )
     }
 }
 
@@ -336,19 +298,63 @@ fn send_feedback(window: &mut Window, cx: &mut App) {
             .detach();
         Feedback { text }
     });
-    window.open_dialog(cx, move |dialog, _, _| {
+    window.open_dialog(cx, move |dialog, _, cx| {
+        let empty = form.read(cx).message(cx).is_none();
+        // Each way of sending opens the learner's own app with the message.
+        let send = |id: &'static str, label: &'static str, link: fn(&str) -> String| {
+            let form = form.clone();
+            Button::new(id)
+                .label(label)
+                .disabled(empty)
+                .on_click(move |_, _, cx| {
+                    if let Some(message) = form.read(cx).message(cx) {
+                        cx.open_url(&link(&message));
+                    }
+                })
+        };
+        let copy = {
+            let form = form.clone();
+            Button::new("feedback-copy")
+                .label("Copy")
+                .disabled(empty)
+                .on_click(move |_, window, cx| {
+                    if let Some(message) = form.read(cx).message(cx) {
+                        cx.write_to_clipboard(ClipboardItem::new_string(message));
+                        window.push_notification(Notification::success("Copied."), cx);
+                    }
+                })
+        };
         dialog
-            .title("Send feedback")
+            .title(dialogs::title("Send feedback"))
             .w(px(480.))
             .child(form.clone())
+            .footer(footer(
+                Some(copy),
+                vec![
+                    send("feedback-email", "Email", |message| {
+                        feedback::email_link(message)
+                    }),
+                    send("feedback-whatsapp", "WhatsApp", |message| {
+                        feedback::whatsapp_link(message)
+                    }),
+                ],
+                Some(close_button("feedback-close")),
+            ))
     });
+}
+
+/// What Test found out about a Python path.
+#[derive(Clone, Debug, PartialEq)]
+enum PythonTest {
+    Checking,
+    Works(String),
+    Fails(String),
 }
 
 /// Run > Configure Interpreter.
 struct Interpreter {
     path: Entity<InputState>,
-    /// What Test found: whether it works, and the words for it.
-    check: Option<(bool, String)>,
+    check: Option<PythonTest>,
 }
 
 impl Interpreter {
@@ -356,9 +362,13 @@ impl Interpreter {
         self.path.read(cx).value().trim().to_string()
     }
 
+    fn testing(&self) -> bool {
+        self.check == Some(PythonTest::Checking)
+    }
+
     fn test(&mut self, cx: &mut Context<Self>) {
         let path = self.typed(cx);
-        self.check = Some((true, "Checking…".into()));
+        self.check = Some(PythonTest::Checking);
         cx.notify();
         let search = cx.background_spawn(async move {
             let preferred = (!path.is_empty()).then_some(path);
@@ -368,11 +378,11 @@ impl Interpreter {
             let result = search.await;
             this.update(cx, |this, cx| {
                 this.check = Some(match result {
-                    Ok(info) => (
-                        true,
-                        format!("Works: Python {} at {}.", info.version, info.executable),
-                    ),
-                    Err(problem) => (false, problem),
+                    Ok(info) => PythonTest::Works(format!(
+                        "Works: Python {} at {}.",
+                        info.version, info.executable
+                    )),
+                    Err(problem) => PythonTest::Fails(problem),
                 });
                 cx.notify();
             })
@@ -407,12 +417,11 @@ impl Interpreter {
 impl Render for Interpreter {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let (muted, danger) = (theme.muted_foreground, theme.danger);
-        let status = self.check.as_ref().map(|(works, words)| {
-            div()
-                .text_size(u(SMALL))
-                .text_color(if *works { muted } else { danger })
-                .child(words.clone())
+        let status = self.check.as_ref().and_then(|check| match check {
+            // The Test button shows that it is working.
+            PythonTest::Checking => None,
+            PythonTest::Works(words) => Some((theme.success, words.clone())),
+            PythonTest::Fails(words) => Some((theme.danger, words.clone())),
         });
         v_flex()
             .gap(u(8.))
@@ -430,29 +439,10 @@ impl Render for Interpreter {
                             .on_click(cx.listener(|this, _, window, cx| this.browse(window, cx))),
                     ),
             )
-            .children(status)
-            .child(
-                h_flex()
-                    .justify_between()
-                    .child(
-                        Button::new("python-test")
-                            .label("Test")
-                            .on_click(cx.listener(|this, _, _, cx| this.test(cx))),
-                    )
-                    .child(button_row(
-                        Button::new("python-save")
-                            .label("Save")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                let path = this.typed(cx);
-                                appearance::change(cx, |settings| settings.python_path = path);
-                                window.close_dialog(cx);
-                            })),
-                        Some(
-                            Button::new("python-cancel")
-                                .label("Cancel")
-                                .on_click(|_, window, cx| window.close_dialog(cx)),
-                        ),
-                    )),
+            .children(
+                status.map(|(colour, words)| {
+                    div().text_size(u(SMALL)).text_color(colour).child(words)
+                }),
             )
     }
 }
@@ -482,11 +472,37 @@ fn interpreter(window: &mut Window, cx: &mut App) {
         .detach();
         Interpreter { path, check: None }
     });
-    window.open_dialog(cx, move |dialog, _, _| {
+    window.open_dialog(cx, move |dialog, _, cx| {
+        let test = {
+            let form = form.clone();
+            Button::new("python-test")
+                .label("Test")
+                .loading(form.read(cx).testing())
+                .on_click(move |_, _, cx| form.update(cx, |this, cx| this.test(cx)))
+        };
+        let save = {
+            let form = form.clone();
+            Button::new("python-save")
+                .label("Save")
+                .on_click(move |_, window, cx| {
+                    let path = form.read(cx).typed(cx);
+                    appearance::change(cx, |settings| settings.python_path = path);
+                    window.close_dialog(cx);
+                })
+        };
         dialog
-            .title("Choose Python")
+            .title(dialogs::title("Choose Python"))
             .w(px(520.))
             .child(form.clone())
+            .footer(footer(
+                Some(test),
+                vec![save],
+                Some(
+                    Button::new("python-cancel")
+                        .label("Cancel")
+                        .on_click(|_, window, cx| window.close_dialog(cx)),
+                ),
+            ))
     });
 }
 
@@ -592,7 +608,14 @@ impl Packages {
                 .into_any_element()
         };
         let list = match &self.list {
-            None => return words("Asking pip which packages are here…".into()),
+            None => {
+                return h_flex()
+                    .gap(u(8.))
+                    .items_center()
+                    .child(Spinner::new().small().color(muted))
+                    .child(words("Asking pip which packages are here…".into()))
+                    .into_any_element();
+            }
             Some(Err(problem)) => return words(problem.clone()),
             Some(Ok(list)) => list,
         };
@@ -670,16 +693,6 @@ impl Render for Packages {
                     .clone()
                     .map(|note| div().text_size(u(SMALL)).text_color(muted).child(note)),
             )
-            .child(
-                h_flex()
-                    .justify_between()
-                    .child(
-                        Button::new("reload")
-                            .label("Reload list")
-                            .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
-                    )
-                    .child(close_button("packages-close")),
-            )
     }
 }
 
@@ -710,11 +723,23 @@ fn packages(window: &mut Window, cx: &mut App) {
         this.load(cx);
         this
     });
-    window.open_dialog(cx, move |dialog, _, _| {
+    window.open_dialog(cx, move |dialog, _, cx| {
+        let reload = {
+            let form = form.clone();
+            Button::new("reload")
+                .label("Reload list")
+                .loading(form.read(cx).list.is_none())
+                .on_click(move |_, _, cx| form.update(cx, |this, cx| this.load(cx)))
+        };
         dialog
-            .title("Manage packages")
+            .title(dialogs::title("Manage packages"))
             .w(px(520.))
             .child(form.clone())
+            .footer(footer(
+                Some(reload),
+                vec![close_button("packages-close")],
+                None,
+            ))
     });
 }
 

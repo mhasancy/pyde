@@ -1,0 +1,3 @@
+# Vendored skill kits are not part of this project's code.
+.agents/
+graphify-out/

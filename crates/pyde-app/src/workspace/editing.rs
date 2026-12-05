@@ -10,6 +10,7 @@ use super::Workspace;
 use crate::actions::*;
 use crate::components::{BODY, u};
 use crate::dialogs;
+use crate::focus::after_command;
 
 impl Workspace {
     pub(super) fn edit_actions(&self, root: Stateful<Div>, cx: &Context<Self>) -> Stateful<Div> {
@@ -23,7 +24,12 @@ impl Workspace {
             this.change_lines(edit::uncomment, window, cx)
         }))
         .on_action(cx.listener(|this, _: &ReplaceTabs, window, cx| this.replace_tabs(window, cx)))
-        .on_action(cx.listener(|this, _: &GoToLine, window, cx| this.go_to_line(window, cx)))
+        .on_action(cx.listener(|_, _: &GoToLine, window, cx| {
+            let this = cx.entity().downgrade();
+            after_command(window, cx, move |window, cx| {
+                this.update(cx, |this, cx| this.go_to_line(window, cx)).ok();
+            });
+        }))
     }
 
     /// Changes the whole lines the selection touches as one step the learner
@@ -115,7 +121,7 @@ impl Workspace {
         window.open_dialog(cx, move |dialog, _, cx| {
             let go = go.clone();
             dialog
-                .title("Go to Line")
+                .title(dialogs::title("Go to Line"))
                 .w(px(360.))
                 .child(
                     v_flex()

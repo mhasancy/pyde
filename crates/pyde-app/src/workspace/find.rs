@@ -18,6 +18,7 @@ use pyde_core::search::{self, Search, SearchOptions};
 use super::Workspace;
 use crate::actions::*;
 use crate::components::{LABEL, SMALL, icon_button, u};
+use crate::focus::focus_after_command;
 
 /// The find bar's state. Its matches belong to the file on show.
 pub(super) struct Find {
@@ -92,9 +93,10 @@ impl Workspace {
             if let Some(picked) = picked {
                 query.set_value(picked, window, cx);
             }
-            query.focus(window, cx);
             query.select_all(window, cx);
         });
+        let field = self.find.query.read(cx).focus_handle(cx);
+        focus_after_command(&field, window, cx);
         self.search(true, window, cx);
         cx.notify();
     }
@@ -335,7 +337,14 @@ impl Workspace {
             if let Some(suffix) = suffix {
                 field = field.suffix(suffix);
             }
-            div().w(u(340.)).flex_shrink_0().child(field)
+            // Both fields share one width that gives way in a narrow window,
+            // so the buttons and the close button always stay in reach.
+            div()
+                .w(relative(0.5))
+                .min_w(u(150.))
+                .max_w(u(360.))
+                .flex_shrink_0()
+                .child(field)
         };
         v_flex()
             .key_context("FindBar")
@@ -351,17 +360,18 @@ impl Workspace {
                     .gap(u(6.))
                     .items_center()
                     .child(field(&self.find.query, IconName::Search, Some(toggles)))
-                    .child(previous)
-                    .child(next)
+                    .child(previous.flex_shrink_0())
+                    .child(next.flex_shrink_0())
                     .child(
                         div()
-                            .min_w(u(90.))
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
                             .text_size(u(SMALL))
                             .text_color(status_colour)
                             .child(self.find_status()),
                     )
-                    .child(div().flex_1())
-                    .child(close),
+                    .child(close.flex_shrink_0()),
             )
             .child(
                 h_flex()
@@ -369,8 +379,8 @@ impl Workspace {
                     .items_center()
                     .text_size(u(LABEL))
                     .child(field(&self.find.replacement, IconName::Replace, None))
-                    .child(replace)
-                    .child(replace_all),
+                    .child(replace.flex_shrink_0())
+                    .child(replace_all.flex_shrink_0()),
             )
     }
 }

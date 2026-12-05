@@ -11,6 +11,7 @@ pub mod components;
 pub mod console;
 pub mod dialogs;
 pub mod document;
+pub mod focus;
 pub mod menus;
 pub mod output;
 pub mod panels;
