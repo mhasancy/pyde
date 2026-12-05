@@ -47,13 +47,15 @@ const MAX_PROBLEMS: usize = 50;
 /// The check never starts a Python process, so it stays fast even for a long
 /// file.
 pub fn check(source: &str) -> Check {
-    let mut check = Check::default();
+    let mut check = Check {
+        todos: syntax::todos(source),
+        ..Check::default()
+    };
     let Some(parsed) = Parsed::parse(source) else {
         return check;
     };
     check.outline = parsed.outline();
     check.tree = parsed.program_tree();
-    check.todos = syntax::todos(source);
 
     let mut diagnostics: Vec<Diagnostic> = parsed.syntax_diagnostics();
     // A file that does not parse cannot be analysed for names: the parser's

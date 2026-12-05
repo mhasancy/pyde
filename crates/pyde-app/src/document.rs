@@ -12,9 +12,9 @@ use gpui_kit::component::input::{
     RangeDecorationCollection, TabSize,
 };
 use gpui_kit::*;
-use pyde_core::analysis::CodeProblem;
+use pyde_core::analysis::{Check, CodeProblem};
 use pyde_core::session::StoredDocument;
-use pyde_core::syntax::{OutlineItem, Parsed, TodoItem, TreeNode};
+use pyde_core::syntax::{OutlineItem, TodoItem, TreeNode};
 
 use crate::{appearance, code_help};
 
@@ -70,27 +70,28 @@ pub struct Structure {
 }
 
 impl Structure {
-    pub fn of(text: &str) -> Self {
-        let mut structure = Self {
-            todos: pyde_core::syntax::todos(text),
-            ..Self::default()
-        };
-        if let Some(parsed) = Parsed::parse(text) {
-            structure.outline = parsed.outline();
-            flatten(&parsed.program_tree(), 0, &mut structure.tree);
-        }
-        structure
+    pub fn from_check(check: Check) -> (Self, Vec<CodeProblem>) {
+        let mut tree = Vec::new();
+        flatten(check.tree, 0, &mut tree);
+        (
+            Self {
+                outline: check.outline,
+                todos: check.todos,
+                tree,
+            },
+            check.problems,
+        )
     }
 }
 
-fn flatten(nodes: &[TreeNode], depth: u32, rows: &mut Vec<TreeRow>) {
+fn flatten(nodes: Vec<TreeNode>, depth: u32, rows: &mut Vec<TreeRow>) {
     for node in nodes {
         rows.push(TreeRow {
             depth,
-            code: node.code.clone(),
+            code: node.code,
             line: node.line,
         });
-        flatten(&node.children, depth + 1, rows);
+        flatten(node.children, depth + 1, rows);
     }
 }
 
@@ -281,6 +282,27 @@ mod tests {
         assert_eq!(
             file_name(&PathBuf::from("lessons").join("loops.py")),
             "loops.py"
+        );
+    }
+
+    #[test]
+    fn one_check_supplies_the_views_and_the_editor() {
+        let source = "# TODO: add a greeting\ndef greet():\n    print(missing)\n";
+        let (structure, problems) = Structure::from_check(pyde_core::analysis::check(source));
+        assert_eq!(structure.outline[0].name, "greet");
+        assert_eq!(structure.todos.len(), 1);
+        assert_eq!(
+            structure
+                .tree
+                .iter()
+                .map(|row| (row.line, row.depth))
+                .collect::<Vec<_>>(),
+            [(1, 0), (2, 0), (3, 1)]
+        );
+        assert!(
+            problems
+                .iter()
+                .any(|problem| problem.line == 3 && problem.kind == "undefined")
         );
     }
 

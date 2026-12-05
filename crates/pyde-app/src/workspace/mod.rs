@@ -31,7 +31,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use pyde_core::analysis::{Check, CodeProblem};
+use pyde_core::analysis::CodeProblem;
 use pyde_core::session::{self, Session, StoredDocument};
 use pyde_core::theme::Mode;
 
@@ -372,20 +372,18 @@ impl Workspace {
             else {
                 return;
             };
-            let checked = text.clone();
-            let (check, structure) = cx
+            let (text, structure, problems) = cx
                 .background_spawn(async move {
-                    (
-                        pyde_core::analysis::check(&checked),
-                        Structure::of(&checked),
-                    )
+                    let (structure, problems) =
+                        Structure::from_check(pyde_core::analysis::check(&text));
+                    (text, structure, problems)
                 })
                 .await;
             this.update_in(cx, |this, window, cx| {
                 if let Some(doc) = this.doc_mut(id) {
                     doc.structure = structure;
                 }
-                this.apply_check(id, &text, &check, window, cx)
+                this.apply_check(id, &text, &problems, window, cx)
             })
             .ok();
         });
@@ -395,7 +393,7 @@ impl Workspace {
         &mut self,
         id: u64,
         text: &str,
-        check: &Check,
+        problems: &[CodeProblem],
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -409,7 +407,7 @@ impl Workspace {
             if let Some(set) = state.diagnostics_mut() {
                 set.reset(&rope);
                 if live {
-                    for problem in &check.problems {
+                    for problem in problems {
                         set.push(diagnostic(&rope, text, problem));
                     }
                 }
