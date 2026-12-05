@@ -105,7 +105,7 @@ is in place from phase 3; one that is not built yet is greyed out.
 | Local tutor (Ollama) | Yes (`ai`) | `Select`, `text` | 5 | Yes |
 | PyDE Help | n/a | `Dialog`, `text` | 6 | Yes |
 | Version History | Yes (`versions`) | `Dialog` | 6 | Yes |
-| Check for Updates… | **No**: `main` uses the Tauri updater | `Notification` | 8 | |
+| Check for Updates… | Yes (signed, see RELEASING.md) | `Notification` | 8 | |
 | Send Feedback… (email or WhatsApp, as `main` does) | Yes (`feedback`) | | 6 | Yes |
 | About PyDE | n/a | `Dialog` (Windows), app menu (macOS) | 3 | Yes (a dialog on both for now) |
 
@@ -136,5 +136,4 @@ These are on `main`, but the rebuild leaves them out on purpose:
   the views. The rebuild's panels have fixed sizes. Still open after phase 7:
   the design critique did not flag it, so it waits for a decision.
 
-- **Check for Updates.** `main` installs signed updates through Tauri. The
-  rebuild needs its own way, decided with the installers in phase 8.
+- **Updates off Windows.** The app installs updates itself on Windows only.

@@ -1,0 +1,122 @@
+name: Package
+
+# Builds the Windows installer and the Mac disk images. On a version tag it
+# also signs them, writes latest.json and puts everything in a draft release.
+# See docs/RELEASING.md before publishing that draft.
+
+on:
+  workflow_call:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x64
+          - os: macos-latest
+            arch: aarch64
+          - os: macos-15-intel
+            arch: x64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Use the MSVC toolchain on Windows
+        if: runner.os == 'windows'
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-msvc
+          rustup default stable-x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build the release
+        run: cargo build --release -p pyde-app
+
+      - name: Read the version
+        id: version
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match version $version" && exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Make the Windows installer
+        if: runner.os == 'windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          & $iscc "/DVersion=${{ steps.version.outputs.version }}" packaging\windows\pyde.iss
+          exit $LASTEXITCODE
+
+      - name: Make the disk image
+        if: runner.os == 'macOS'
+        run: sh packaging/macos/make_dmg.sh ${{ steps.version.outputs.version }} ${{ matrix.arch }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.os }}
+          path: |
+            target/package/*.exe
+            target/package/*.dmg
+          if-no-files-found: error
+
+  draft:
+    name: Draft release
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          pattern: package-*
+          merge-multiple: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Sign the files and write latest.json
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          for file in files/*; do
+            npx --yes @tauri-apps/cli@2 signer sign "$file"
+          done
+          version=${GITHUB_REF_NAME#v}
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          entry() {
+            jq -n --arg url "$base/$1" --rawfile signature "files/$1.sig" \
+              '{url: $url, signature: ($signature | rtrimstr("\n"))}'
+          }
+          jq -n --arg version "$version" \
+            --argjson windows "$(entry "PyDE_${version}_x64-setup.exe")" \
+            --argjson arm "$(entry "PyDE_${version}_aarch64.dmg")" \
+            --argjson intel "$(entry "PyDE_${version}_x64.dmg")" \
+            '{version: $version, platforms: {"windows-x86_64": $windows,
+              "darwin-aarch64": $arm, "darwin-x86_64": $intel}}' > files/latest.json
+
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" files/* --draft --verify-tag \
+            --repo "$GITHUB_REPOSITORY" --title "PyDE $GITHUB_REF_NAME" --generate-notes

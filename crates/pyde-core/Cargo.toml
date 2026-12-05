@@ -17,6 +17,9 @@ tree-sitter-python.workspace = true
 directories.workspace = true
 tempfile = "3"
 regex = "1"
+# Checks that a downloaded update was signed by PyDE.
+base64 = "0.22"
+minisign-verify = "0.3"
 
 [target."cfg(unix)".dependencies]
 libc = "0.2"
