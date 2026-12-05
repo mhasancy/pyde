@@ -61,7 +61,7 @@ fn check_for_updates(window: &mut Window, cx: &mut App) {
 
 fn offer_update(newer: update::Update, window: &mut Window, cx: &mut App) {
     // Windows installs by itself, a Mac opens the disk image to drag from,
-    // and elsewhere there is no package, so the download page opens.
+    // and Linux users choose a package on the release page.
     let (explanation, answer) = if cfg!(windows) {
         (
             "PyDE closes, installs it and opens again. Save your files first.",
@@ -75,7 +75,7 @@ fn offer_update(newer: update::Update, window: &mut Window, cx: &mut App) {
     } else {
         ("The download page opens in your browser.", "Open page")
     };
-    window.open_dialog(cx, move |dialog, _, _| {
+    window.open_dialog(cx, move |dialog, window, _| {
         let title = format!("PyDE {} is ready", newer.version);
         let newer = newer.clone();
         let install = Button::new("update-install")
@@ -88,8 +88,8 @@ fn offer_update(newer: update::Update, window: &mut Window, cx: &mut App) {
             .label("Not now")
             .on_click(|_, window, cx| window.close_dialog(cx));
         dialog
-            .title(dialogs::title(title))
-            .w(px(420.))
+            .title(title)
+            .w(dialogs::width(window, 420.))
             .child(div().text_size(u(LABEL)).child(explanation))
             .footer(button_row(install, Some(later)))
     });
@@ -188,7 +188,7 @@ fn close_button(id: &'static str) -> Button {
 /// Run > Visualize Program. Python Tutor would send the code away, so PyDE
 /// points at its own views, which keep it on this computer.
 fn visualize(window: &mut Window, cx: &mut App) {
-    window.open_dialog(cx, |dialog, _, _| {
+    window.open_dialog(cx, |dialog, window, _| {
         let text = v_flex()
             .gap(u(8.))
             .text_size(u(BODY))
@@ -196,8 +196,8 @@ fn visualize(window: &mut Window, cx: &mut App) {
             .child("Bird's eye trace runs your program and shows the values on every line it ran.")
             .child("Stack and Variables show the calls and values while the debugger waits.");
         dialog
-            .title(dialogs::title("Visualize the program"))
-            .w(px(440.))
+            .title("Visualize the program")
+            .w(dialogs::width(window, 440.))
             .child(text)
             .footer(footer(
                 None,
@@ -287,7 +287,7 @@ fn help_topics() -> [(&'static str, String); 8] {
 }
 
 fn help(window: &mut Window, cx: &mut App) {
-    window.open_dialog(cx, |dialog, _, cx| {
+    window.open_dialog(cx, |dialog, window, cx| {
         let muted = cx.theme().muted_foreground;
         let topics =
             v_flex()
@@ -304,15 +304,15 @@ fn help(window: &mut Window, cx: &mut App) {
                         .child(div().text_size(u(LABEL)).text_color(muted).child(text))
                 }));
         dialog
-            .title(dialogs::title("PyDE Help"))
-            .w(px(520.))
+            .title("PyDE Help")
+            .w(dialogs::width(window, 520.))
             .child(scrolling("help", topics))
             .footer(button_row(close_button("help-close"), None))
     });
 }
 
 fn version_history(window: &mut Window, cx: &mut App) {
-    window.open_dialog(cx, |dialog, _, cx| {
+    window.open_dialog(cx, |dialog, window, cx| {
         let muted = cx.theme().muted_foreground;
         let releases = v_flex()
             .gap(u(14.))
@@ -342,8 +342,8 @@ fn version_history(window: &mut Window, cx: &mut App) {
                     }))
             }));
         dialog
-            .title(dialogs::title("Version history"))
-            .w(px(520.))
+            .title("Version history")
+            .w(dialogs::width(window, 520.))
             .child(scrolling("versions", releases))
             .footer(button_row(close_button("versions-close"), None))
     });
@@ -387,7 +387,7 @@ fn send_feedback(window: &mut Window, cx: &mut App) {
             .detach();
         Feedback { text }
     });
-    window.open_dialog(cx, move |dialog, _, cx| {
+    window.open_dialog(cx, move |dialog, window, cx| {
         let empty = form.read(cx).message(cx).is_none();
         // Each way of sending opens the learner's own app with the message.
         let send = |id: &'static str, label: &'static str, link: fn(&str) -> String| {
@@ -414,8 +414,8 @@ fn send_feedback(window: &mut Window, cx: &mut App) {
                 })
         };
         dialog
-            .title(dialogs::title("Send feedback"))
-            .w(px(480.))
+            .title("Send feedback")
+            .w(dialogs::width(window, 480.))
             .child(form.clone())
             .footer(footer(
                 Some(copy),
@@ -520,7 +520,11 @@ impl Render for Interpreter {
             .child(
                 h_flex()
                     .gap(u(8.))
-                    .child(div().flex_1().child(Input::new(&self.path).small()))
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(Input::new(&self.path).aria_label("Path to Python").small()),
+                    )
                     .child(
                         Button::new("python-browse")
                             .small()
@@ -561,7 +565,7 @@ fn interpreter(window: &mut Window, cx: &mut App) {
         .detach();
         Interpreter { path, check: None }
     });
-    window.open_dialog(cx, move |dialog, _, cx| {
+    window.open_dialog(cx, move |dialog, window, cx| {
         let test = {
             let form = form.clone();
             Button::new("python-test")
@@ -580,8 +584,8 @@ fn interpreter(window: &mut Window, cx: &mut App) {
                 })
         };
         dialog
-            .title(dialogs::title("Choose Python"))
-            .w(px(520.))
+            .title("Choose Python")
+            .w(dialogs::width(window, 520.))
             .child(form.clone())
             .footer(footer(
                 Some(test),
@@ -757,7 +761,11 @@ impl Render for Packages {
                 "Packages are extra libraries your programs can use. These are installed for \
                  the Python PyDE runs.",
             ))
-            .child(Input::new(&self.search).small())
+            .child(
+                Input::new(&self.search)
+                    .aria_label("Find an installed package")
+                    .small(),
+            )
             .child(
                 div()
                     .id("package-list")
@@ -768,7 +776,13 @@ impl Render for Packages {
             .child(
                 h_flex()
                     .gap(u(8.))
-                    .child(div().flex_1().child(Input::new(&self.wanted).small()))
+                    .child(
+                        div().flex_1().child(
+                            Input::new(&self.wanted)
+                                .aria_label("Package to install")
+                                .small(),
+                        ),
+                    )
                     .child(
                         Button::new("install")
                             .small()
@@ -812,7 +826,7 @@ fn packages(window: &mut Window, cx: &mut App) {
         this.load(cx);
         this
     });
-    window.open_dialog(cx, move |dialog, _, cx| {
+    window.open_dialog(cx, move |dialog, window, cx| {
         let reload = {
             let form = form.clone();
             Button::new("reload")
@@ -821,8 +835,8 @@ fn packages(window: &mut Window, cx: &mut App) {
                 .on_click(move |_, _, cx| form.update(cx, |this, cx| this.load(cx)))
         };
         dialog
-            .title(dialogs::title("Manage packages"))
-            .w(px(520.))
+            .title("Manage packages")
+            .w(dialogs::width(window, 520.))
             .child(form.clone())
             .footer(footer(
                 Some(reload),

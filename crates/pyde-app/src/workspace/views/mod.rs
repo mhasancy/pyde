@@ -16,7 +16,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use pyde_core::report::{ErrorReport, FrameInfo, TraceSnapshot, ValueInfo};
 
-use super::Workspace;
+use super::{DockArea, Workspace};
 use crate::components::{BAR_HEIGHT, BODY, LABEL, SMALL, icon_button, rail_button, u};
 use crate::panels::{self, ViewId};
 
@@ -98,9 +98,10 @@ impl ViewsState {
 /// The quiet note a view shows when it has nothing yet.
 fn hint(text: impl Into<SharedString>, cx: &App) -> AnyElement {
     div()
-        .px(u(12.))
-        .py(u(10.))
-        .text_size(u(LABEL))
+        .px(u(16.))
+        .py(u(14.))
+        .text_size(u(BODY))
+        .line_height(u(21.))
         .text_color(cx.theme().muted_foreground)
         .child(text.into())
         .into_any_element()
@@ -114,9 +115,10 @@ fn row(id: impl Into<ElementId>, depth: u32, content: impl IntoElement) -> Butto
         .compact()
         .w_full()
         .h_auto()
+        .min_h(u(28.))
         .flex_shrink_0()
         .py(u(3.))
-        .pl(u(8. + 14. * depth as f32))
+        .pl(u(12. + 12. * depth.min(12) as f32))
         .pr(u(8.))
         .child(
             div()
@@ -170,11 +172,13 @@ impl Workspace {
 
     /// Moves the cursor to a line of the file on show.
     pub fn jump_to_line(&mut self, line: u32, window: &mut Window, cx: &mut Context<Self>) {
+        self.page = super::Page::Code;
         let editor = self.editor().clone();
         editor.update(cx, |state, cx| {
             state.set_cursor_position(Position::new(line.saturating_sub(1), 0), window, cx);
             state.focus(window, cx);
         });
+        cx.notify();
     }
 
     /// Whether the file on show is the one that ran, unchanged, so the run's
@@ -290,10 +294,10 @@ impl Workspace {
             .font_weight(FontWeight::SEMIBOLD)
             .child(
                 Icon::new(view.icon())
-                    .size(u(14.))
+                    .size(u(18.))
                     .text_color(theme.muted_foreground),
             )
-            .child(div().flex_1().child(view.label()))
+            .child(div().flex_1().min_w_0().truncate().child(view.label()))
             .child(hide);
         v_flex()
             .h_full()
@@ -314,22 +318,28 @@ impl Workspace {
     /// all when no view is ticked.
     pub(super) fn views_dock(
         &self,
-        width: Option<Pixels>,
+        area: DockArea,
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
         let layout = panels::layout(cx);
         if panels::open_views(layout).is_empty() {
             return None;
         }
+        let show_rail = panels::needs_rail(layout);
         let panel = panels::active(layout).map(|view| self.view_panel(view, cx));
-        let rail = self.rail(width.is_none(), cx);
+        let open = panel.is_some();
+        let rail = show_rail.then(|| self.rail(matches!(area, DockArea::Bottom), cx));
         let border = cx.theme().border;
-        Some(if let Some(width) = width {
+        Some(if !matches!(area, DockArea::Bottom) {
             h_flex()
-                .w(width)
+                .map(|this| match area {
+                    DockArea::Side(width) => this.w(width),
+                    _ => this.w_full(),
+                })
                 .h_full()
                 .flex_shrink_0()
-                .child(rail)
+                .relative()
+                .children(rail)
                 .children(panel.map(|panel| {
                     div()
                         .flex_1()
@@ -339,15 +349,36 @@ impl Workspace {
                         .border_color(border)
                         .child(panel)
                 }))
+                .when(open && matches!(area, DockArea::Side(_)), |this| {
+                    this.child(self.divider(
+                        Axis::Horizontal,
+                        if show_rail {
+                            PANEL_WIDTH + RAIL_WIDTH
+                        } else {
+                            PANEL_WIDTH
+                        },
+                        cx,
+                    ))
+                })
                 .into_any_element()
         } else {
-            let open = panel.is_some();
             v_flex()
+                .relative()
                 .w_full()
                 .flex_shrink_0()
-                .when(open, |this| this.h(u(BOTTOM_HEIGHT)).max_h(relative(0.44)))
-                .child(rail)
+                .when(open, |this| {
+                    this.h(u(self
+                        .bottom_height_override
+                        .map(f32::from)
+                        .unwrap_or(BOTTOM_HEIGHT)
+                        .max(100.)))
+                        .max_h(relative(0.52))
+                })
+                .children(rail)
                 .children(panel.map(|panel| div().flex_1().min_h_0().child(panel)))
+                .when(open, |this| {
+                    this.child(self.divider(Axis::Vertical, BOTTOM_HEIGHT, cx))
+                })
                 .into_any_element()
         })
     }

@@ -57,6 +57,11 @@ impl Workspace {
                     }));
                 // Rows inside Python itself cannot be opened.
                 row((id, index), 0, content)
+                    .accessibility_label(format!(
+                        "{}, line {line}, {}",
+                        short(&frame.file),
+                        frame.function
+                    ))
                     .disabled(!jumpable || !frame.is_user)
                     .on_click(
                         cx.listener(move |this, _, window, cx| this.jump_to_line(line, window, cx)),
@@ -183,11 +188,13 @@ impl Workspace {
                     .font_family(mono.clone())
                     .child(top)
                     .children(facts);
-                row((id, index), 0, content).on_click(cx.listener(move |this, _, _, cx| {
-                    this.views.inspected = Some(chosen.clone());
-                    panels::show(ViewId::Inspector, cx);
-                    cx.notify();
-                }))
+                row((id, index), 0, content)
+                    .accessibility_label(format!("{} = {}", value.name, value.repr))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.views.inspected = Some(chosen.clone());
+                        panels::show(ViewId::Inspector, cx);
+                        cx.notify();
+                    }))
             })
             .collect();
         v_flex().py(u(4.)).children(rows).into_any_element()
@@ -295,6 +302,7 @@ impl Workspace {
                     )
                     .child(h_flex().flex_wrap().gap(u(4.)).children(chips));
                 row(("trace", index), 0, content)
+                    .accessibility_label(format!("Line {line}"))
                     .disabled(!jumpable)
                     .on_click(
                         cx.listener(move |this, _, window, cx| this.jump_to_line(line, window, cx)),

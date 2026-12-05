@@ -64,6 +64,10 @@ pub struct Program {
 }
 
 impl Program {
+    fn accepts_events(&self, generation: u64) -> bool {
+        self.generation == generation && self.is_running()
+    }
+
     pub fn is_running(&self) -> bool {
         matches!(self.status, Status::Running | Status::Paused { .. })
     }
@@ -252,6 +256,7 @@ impl Workspace {
         self.output.clear();
         self.shell_selected = false;
         if matches!(debug, None | Some(DebugMode::Trace)) {
+            self.page = super::Page::Console;
             // A program that asks a question gets its answer here.
             let answer_box = self.output.input.read(cx).focus_handle(cx);
             focus_after_command(&answer_box, window, cx);
@@ -321,11 +326,11 @@ impl Workspace {
                     .run
                     .program
                     .as_mut()
-                    .filter(|program| program.generation == generation)
+                    .filter(|program| program.accepts_events(generation))
                 {
                     program.id = Some(id);
                 } else {
-                    // A newer run took over while this one was starting.
+                    // Stop can arrive while Python is still starting.
                     self.run.runs.stop(id).ok();
                 }
             }
@@ -361,7 +366,7 @@ impl Workspace {
                     .run
                     .program
                     .as_mut()
-                    .filter(|program| program.generation == generation)
+                    .filter(|program| program.accepts_events(generation))
                 else {
                     return;
                 };
@@ -393,7 +398,7 @@ impl Workspace {
             .run
             .program
             .as_ref()
-            .is_some_and(|program| program.generation == generation);
+            .is_some_and(|program| program.accepts_events(generation));
         if !current {
             return;
         }
@@ -449,8 +454,10 @@ impl Workspace {
                     self.views.ran(variables.map(|snapshot| snapshot.variables));
                     // An error matters more than the trace that led to it.
                     if report.is_some() {
+                        self.page = super::Page::Views;
                         panels::show(ViewId::Assistant, cx);
                     } else if trace.is_some() {
+                        self.page = super::Page::Views;
                         panels::show(ViewId::Birdseye, cx);
                     }
                     self.views.findings.report = report.clone();
@@ -474,7 +481,10 @@ impl Workspace {
         // The first stop of a run puts the values next to the code.
         if !std::mem::replace(&mut program.has_paused, true) {
             panels::show(ViewId::Variables, cx);
+            // In a narrow window the step controls live with the code.
+            self.last_view = Some(ViewId::Variables);
         }
+        self.page = super::Page::Code;
         self.mark_line(doc_id, line, true, window, cx);
     }
 
@@ -596,8 +606,20 @@ impl Workspace {
     }
 
     pub(super) fn stop_program(&mut self, cx: &mut Context<Self>) {
-        if let Some(id) = self.run.program.as_ref().and_then(|program| program.id) {
+        let Some(program) = self
+            .run
+            .program
+            .as_mut()
+            .filter(|program| program.is_running())
+        else {
+            return;
+        };
+        if let Some(id) = program.id {
             self.run.runs.stop(id).ok();
+        } else {
+            program.status = Status::Stopped;
+            self.advice = Advice::Idle;
+            self.output.note("Stopped.");
         }
         cx.notify();
     }
@@ -627,12 +649,13 @@ impl Workspace {
     /// Shows the Output. While a program runs, its answer box takes the keys;
     /// otherwise they go back to the code.
     pub(super) fn show_output(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.page = super::Page::Console;
         self.shell_selected = false;
         if self.program_running() {
             let answer_box = self.output.input.read(cx).focus_handle(cx);
             focus_after_command(&answer_box, window, cx);
         } else {
-            self.focus_active(window, cx);
+            self.focus_visible_page(window, cx);
         }
         cx.notify();
     }
@@ -652,6 +675,7 @@ impl Workspace {
     pub(super) fn show_shell(&mut self, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.shell_selected = true;
         if focus {
+            self.page = super::Page::Console;
             panels::change(cx, |layout| layout.output_open = true);
         }
         if self.run.shell.is_none() {

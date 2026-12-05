@@ -13,17 +13,11 @@ use crate::settings_form::{self, SettingsForm};
 /// the window and the taskbar; `build.rs` puts it in the program file.
 pub const APP_ICON_PNG: &[u8] = include_bytes!("../resources/pyde.png");
 
-/// A dialog's title, one step above the body text so the dialog reads from
-/// the top. GPUI Kit's own is the body size.
-pub fn title(text: impl Into<SharedString>) -> Div {
-    div()
-        .text_size(u(TITLE))
-        .line_height(u(24.))
-        // GPUI Kit leaves only a hairline under the title; this keeps the
-        // title apart from the first line of the dialog, as headings are.
-        .pb(u(6.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .child(text.into())
+/// Grow with the learner's interface size and keep the close button on screen.
+pub fn width(window: &Window, preferred: f32) -> Pixels {
+    u(preferred)
+        .to_pixels(window.rem_size())
+        .min((window.viewport_size().width - px(24.)).max(px(1.)))
 }
 
 /// A row of dialog buttons in the system's order: OK then Cancel on Windows
@@ -63,13 +57,22 @@ pub fn footer(utility: Option<Button>, actions: Vec<Button>, cancel: Option<Butt
         .child(answers)
 }
 
+pub fn app_icon() -> std::sync::Arc<Image> {
+    static ICON: std::sync::OnceLock<std::sync::Arc<Image>> = std::sync::OnceLock::new();
+    ICON.get_or_init(|| {
+        std::sync::Arc::new(Image::from_bytes(ImageFormat::Png, APP_ICON_PNG.to_vec()))
+    })
+    .clone()
+}
+
 /// About PyDE.
 pub fn about(window: &mut Window, cx: &mut App) {
-    let icon = std::sync::Arc::new(Image::from_bytes(ImageFormat::Png, APP_ICON_PNG.to_vec()));
-    window.open_dialog(cx, move |dialog, _, cx| {
+    let icon = app_icon();
+    window.open_dialog(cx, move |dialog, window, cx| {
         let theme = cx.theme();
         dialog
-            .w(px(380.))
+            .title("About PyDE")
+            .w(width(window, 380.))
             .child(
                 v_flex()
                     .gap(u(6.))
@@ -113,11 +116,11 @@ pub fn settings(window: &mut Window, cx: &mut App) {
         SettingsStyle::OkCancel => {
             let draft = appearance::settings(cx).clone();
             let form = cx.new(|cx| SettingsForm::new(draft, false, window, cx));
-            window.open_dialog(cx, move |dialog, _, _| {
+            window.open_dialog(cx, move |dialog, window, _| {
                 let on_ok = form.clone();
                 dialog
-                    .title(title(platform::settings_title()))
-                    .w(px(560.))
+                    .title(platform::settings_title())
+                    .w(width(window, 560.))
                     // Room under the title, so it does not crowd the first
                     // group's name.
                     .child(div().pt(u(4.)).child(form.clone()))

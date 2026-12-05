@@ -131,11 +131,13 @@ impl Workspace {
                         let content = h_flex()
                             .gap(u(6.))
                             .items_center()
-                            .child(Icon::new(icon).size(u(13.)).text_color(muted))
+                            .child(Icon::new(icon).size(u(16.)).text_color(muted))
                             .child(div().min_w_0().truncate().child(name.clone()));
-                        row(("entry", index), 0, content).on_click(cx.listener(
-                            move |this, _, window, cx| this.choose_entry(&name, window, cx),
-                        ))
+                        row(("entry", index), 0, content)
+                            .accessibility_label(name.clone())
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.choose_entry(&name, window, cx)
+                            }))
                     })
                     .collect();
                 v_flex()
@@ -175,6 +177,7 @@ impl Workspace {
             .take(MAX_ROWS)
             .enumerate()
             .map(|(index, (line, depth, text))| {
+                let label = format!("{text}, line {line}");
                 let content = h_flex()
                     .gap(u(8.))
                     .items_center()
@@ -187,9 +190,11 @@ impl Workspace {
                             .child(text),
                     )
                     .child(div().text_color(muted).child(line.to_string()));
-                row((id, index), depth, content).on_click(
-                    cx.listener(move |this, _, window, cx| this.jump_to_line(line, window, cx)),
-                )
+                row((id, index), depth, content)
+                    .accessibility_label(label)
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.jump_to_line(line, window, cx)),
+                    )
             })
             .collect();
         v_flex().py(u(4.)).children(rows).into_any_element()
@@ -384,7 +389,11 @@ impl Workspace {
                          Put quotes around text with spaces.",
                     ),
             )
-            .child(Input::new(&self.views.args).small())
+            .child(
+                Input::new(&self.views.args)
+                    .aria_label("Program arguments")
+                    .small(),
+            )
             .child(
                 Button::new("run-with-args")
                     .small()

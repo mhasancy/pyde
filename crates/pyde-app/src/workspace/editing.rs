@@ -118,11 +118,11 @@ impl Workspace {
         ));
 
         let shown = input.clone();
-        window.open_dialog(cx, move |dialog, _, cx| {
+        window.open_dialog(cx, move |dialog, window, cx| {
             let go = go.clone();
             dialog
-                .title(dialogs::title("Go to Line"))
-                .w(px(360.))
+                .title("Go to Line")
+                .w(dialogs::width(window, 360.))
                 .child(
                     v_flex()
                         .gap(u(8.))
@@ -132,7 +132,7 @@ impl Workspace {
                                 .text_color(cx.theme().muted_foreground)
                                 .child(format!("Line number, from 1 to {lines}:")),
                         )
-                        .child(Input::new(&shown)),
+                        .child(Input::new(&shown).aria_label("Line number")),
                 )
                 .footer(dialogs::button_row(
                     Button::new("go-to-line-ok")

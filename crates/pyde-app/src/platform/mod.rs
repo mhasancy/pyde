@@ -162,9 +162,24 @@ pub fn caption_buttons_width() -> Pixels {
 /// The options for the main window: the system's own chrome in a title bar
 /// the app draws into, and Mica behind the chrome on Windows 11.
 pub fn main_window_options(cx: &App) -> WindowOptions {
+    let saved = crate::panels::layout(cx).window;
+    let screens: Vec<_> = cx
+        .displays()
+        .iter()
+        .map(|display| display.visible_bounds())
+        .collect();
+    let bounds = saved
+        .and_then(|placement| restore_bounds(placement, &screens))
+        .unwrap_or_else(|| {
+            let preferred = size(px(1282.), px(760.));
+            let size = cx
+                .primary_display()
+                .map_or(preferred, |d| preferred.min(&d.visible_bounds().size));
+            WindowBounds::centered(None, size, cx)
+        });
     WindowOptions {
         app_id: Some("io.pyde.PyDE".into()),
-        window_bounds: Some(WindowBounds::centered(None, size(px(1282.), px(760.)), cx)),
+        window_bounds: Some(bounds),
         window_min_size: Some(size(px(720.), px(460.))),
         window_background: if IS_WINDOWS {
             WindowBackgroundAppearance::MicaBackdrop
@@ -173,6 +188,49 @@ pub fn main_window_options(cx: &App) -> WindowOptions {
         },
         ..TitleBar::window_options()
     }
+}
+
+pub fn placement(window: &Window) -> pyde_core::layout::WindowPlacement {
+    let state = window.window_bounds();
+    let b = state.get_bounds();
+    pyde_core::layout::WindowPlacement {
+        bounds: [b.origin.x, b.origin.y, b.size.width, b.size.height]
+            .map(|v| f32::from(v).round() as i32),
+        maximized: matches!(state, WindowBounds::Maximized(_)),
+        fullscreen: matches!(state, WindowBounds::Fullscreen(_)),
+    }
+}
+
+fn restore_bounds(
+    saved: pyde_core::layout::WindowPlacement,
+    screens: &[Bounds<Pixels>],
+) -> Option<WindowBounds> {
+    let [x, y, w, h] = saved.bounds.map(|v| px(v as f32));
+    if w <= px(0.) || h <= px(0.) {
+        return None;
+    }
+    let original = Bounds::new(point(x, y), size(w, h));
+    let screen = screens
+        .iter()
+        .find(|screen| screen.contains(&original.center()))
+        .or_else(|| {
+            screens
+                .iter()
+                .find(|screen| screen.contains(&original.origin))
+        })?;
+    let size = size(w.max(px(720.)), h.max(px(460.))).min(&screen.size);
+    let origin = point(
+        x.clamp(screen.left(), screen.right() - size.width),
+        y.clamp(screen.top(), screen.bottom() - size.height),
+    );
+    let bounds = Bounds::new(origin, size);
+    Some(if saved.fullscreen {
+        WindowBounds::Fullscreen(bounds)
+    } else if saved.maximized {
+        WindowBounds::Maximized(bounds)
+    } else {
+        WindowBounds::Windowed(bounds)
+    })
 }
 
 /// The options for the settings window: small, fixed, and centred.
@@ -201,6 +259,22 @@ mod tests {
         } else {
             assert_eq!(save, "ctrl-s");
         }
+    }
+
+    #[test]
+    fn restored_windows_stay_on_an_attached_display() {
+        let screen = Bounds::new(point(px(-1200.), px(0.)), size(px(1200.), px(800.)));
+        let mut saved = pyde_core::layout::WindowPlacement {
+            bounds: [-1250, -10, 1300, 900],
+            maximized: true,
+            fullscreen: false,
+        };
+        assert_eq!(
+            restore_bounds(saved, &[screen]),
+            Some(WindowBounds::Maximized(screen))
+        );
+        saved.bounds = [5000, 0, 800, 600];
+        assert_eq!(restore_bounds(saved, &[screen]), None);
     }
 
     #[test]
