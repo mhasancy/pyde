@@ -43,12 +43,14 @@ pub struct Update {
 }
 
 /// The name `latest.json` gives this computer's file.
-fn platform() -> String {
-    let system = match std::env::consts::OS {
+fn platform(os: &str, arch: &str) -> String {
+    let system = match os {
         "macos" => "darwin",
+        // Older Linux clients reserve linux-<arch> for a Tauri update bundle.
+        "linux" => return format!("linux-{arch}-deb"),
         other => other,
     };
-    format!("{system}-{}", std::env::consts::ARCH)
+    format!("{system}-{arch}")
 }
 
 fn numbers(version: &str) -> Option<[u32; 3]> {
@@ -92,7 +94,11 @@ pub fn check(current: &str) -> Result<Option<Update>, String> {
         .call()
         .and_then(|mut answer| answer.body_mut().read_to_string())
         .map_err(|_| "PyDE could not look for updates. Check your internet connection.")?;
-    newer(&manifest, current, &platform())
+    newer(
+        &manifest,
+        current,
+        &platform(std::env::consts::OS, std::env::consts::ARCH),
+    )
 }
 
 /// Checks `data` against a signature, written the way `latest.json` writes
@@ -166,6 +172,19 @@ mod tests {
             let found = newer(&manifest("0.10.0", &url), current, "windows-x86_64");
             assert_eq!(found, Ok(None));
         }
+    }
+
+    #[test]
+    fn debian_packages_do_not_replace_the_older_linux_update_format() {
+        let url = format!("{DOWNLOADS}v0.5.0/PyDE_0.5.0_amd64.deb");
+        let manifest = manifest("0.5.0", &url).replace("windows-x86_64", "linux-x86_64-deb");
+        let update = newer(&manifest, "0.4.0", &platform("linux", "x86_64"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(update.url, url);
+        assert!(newer(&manifest, "0.4.0", "linux-x86_64").is_err());
+        assert_eq!(platform("windows", "x86_64"), "windows-x86_64");
+        assert_eq!(platform("macos", "aarch64"), "darwin-aarch64");
     }
 
     #[test]
