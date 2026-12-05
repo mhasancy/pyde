@@ -25,7 +25,15 @@ pub const SMALL: f32 = 12.;
 pub const TITLE: f32 = 18.;
 
 /// Tabs and panel headers share a baseline across the workspace.
-pub const BAR_HEIGHT: f32 = 42.;
+pub const BAR_HEIGHT: f32 = 44.;
+pub const ICON: f32 = 18.;
+pub const INLINE_ICON: f32 = 16.;
+pub const HIT: f32 = 32.;
+
+/// Keep the painted glyph independent of the kit's button density.
+pub fn glyph(name: IconName, size: f32) -> Icon {
+    Icon::new(name).size(u(size)).flex_shrink_0()
+}
 
 /// A size from the design, in pixels at 100 %, that grows with the
 /// "Interface size" setting.
@@ -37,23 +45,25 @@ pub fn u(design_px: f32) -> Rems {
 /// While the program runs, it stops it instead.
 pub fn run_button(running: bool) -> Button {
     let button = Button::new("run")
-        .rounded(ButtonRounded::Size(px(999.)))
-        .h(u(28.))
+        .rounded(ButtonRounded::Medium)
+        .h(u(HIT))
         .px(u(14.))
         .text_size(u(LABEL))
         .font_weight(FontWeight::SEMIBOLD);
     if running {
         button
             .danger()
-            .icon(Icon::new(IconName::Square).size(u(10.)))
-            .label("Stop")
+            .accessibility_label("Stop")
+            .child(glyph(IconName::Square, INLINE_ICON))
+            .child(div().text_size(u(LABEL)).child("Stop"))
             .tooltip_with_action("Stop the program", &StopProgram, None)
             .on_click(|_, window, cx| window.dispatch_action(Box::new(StopProgram), cx))
     } else {
         button
             .primary()
-            .icon(Icon::new(IconName::Play).size(u(11.)))
-            .label("Run")
+            .accessibility_label("Run")
+            .child(glyph(IconName::Play, INLINE_ICON))
+            .child(div().text_size(u(LABEL)).child("Run"))
             .tooltip_with_action("Run the program", &RunProgram, None)
             .on_click(|_, window, cx| window.dispatch_action(Box::new(RunProgram), cx))
     }
@@ -65,8 +75,9 @@ pub fn icon_button(id: impl Into<ElementId>, icon: IconName, tooltip: &'static s
         .ghost()
         .small()
         .rounded(ButtonRounded::Size(px(7.)))
-        .size(u(32.))
-        .icon(Icon::new(icon).size(u(16.)))
+        .size(u(HIT))
+        .p_0()
+        .child(glyph(icon, ICON))
         // With no words on it, the button is named by its tooltip, so a
         // screen reader says what it does, not only "button".
         .accessibility_label(tooltip)
@@ -86,7 +97,7 @@ pub fn rail_button(
     let button = icon_button(id, icon, tooltip).selected(selected);
     if selected {
         button
-            .icon(Icon::new(icon).size(u(16.)).text_color(theme.primary))
+            .text_color(theme.primary)
             .bg(theme.primary.opacity(0.12))
     } else {
         button.text_color(theme.muted_foreground)
@@ -108,6 +119,7 @@ where
     let on_select = Rc::new(on_select);
     h_flex()
         .p(u(2.))
+        .flex_wrap()
         .gap(u(2.))
         .rounded(u(8.))
         .bg(theme.tab_bar_segmented)
@@ -122,7 +134,8 @@ where
                 .px(u(10.))
                 .text_size(u(LABEL))
                 .font_weight(FontWeight::MEDIUM)
-                .label(*label)
+                .accessibility_label(*label)
+                .child(div().text_size(u(LABEL)).child(*label))
                 .toggled(chosen)
                 .when(chosen, |this| {
                     this.bg(theme.background)
@@ -144,52 +157,34 @@ pub fn chip(text: impl Into<SharedString>, background: Hsla, foreground: Hsla) -
         .rounded_full()
         .bg(background)
         .text_color(foreground)
-        .text_size(u(11.))
+        .text_size(u(SMALL))
         .font_weight(FontWeight::SEMIBOLD)
         .child(text.into())
 }
 
-/// An empty state: an icon, a short title, and what to do next.
-pub fn empty_state(
-    icon: IconName,
-    title: &'static str,
-    hint: &'static str,
-    cx: &App,
-) -> impl IntoElement + use<> {
+/// A short heading and next step under the view's existing icon and label.
+pub fn empty_state(title: &'static str, hint: &'static str, cx: &App) -> impl IntoElement + use<> {
     let theme = cx.theme();
-    div()
-        .flex()
-        .flex_col()
-        .gap(u(12.))
-        .items_start()
-        .child(
-            h_flex()
-                .size(u(36.))
-                .justify_center()
-                .rounded(u(10.))
-                .bg(theme.primary.opacity(0.10))
-                .child(Icon::new(icon).size(u(20.)).text_color(theme.primary)),
-        )
-        .child(
-            div()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .gap(u(6.))
-                .child(
-                    div()
-                        .text_size(u(TITLE))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(title),
-                )
-                .child(
-                    div()
-                        .text_size(u(BODY))
-                        .line_height(u(21.))
-                        .text_color(theme.muted_foreground)
-                        .child(hint),
-                ),
-        )
+    div().flex().flex_col().gap(u(12.)).items_start().child(
+        div()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .gap(u(6.))
+            .child(
+                div()
+                    .text_size(u(TITLE))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(title),
+            )
+            .child(
+                div()
+                    .text_size(u(BODY))
+                    .line_height(u(21.))
+                    .text_color(theme.muted_foreground)
+                    .child(hint),
+            ),
+    )
 }
 
 #[cfg(test)]
