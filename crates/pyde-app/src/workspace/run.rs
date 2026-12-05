@@ -23,6 +23,8 @@ use crate::actions::*;
 use crate::appearance;
 use crate::assistant::{Advice, Explained};
 use crate::document::RunMarker;
+use crate::focus::focus_after_command;
+use crate::menus::RunMenu;
 use crate::output::Kind;
 use crate::panels::{self, ViewId};
 
@@ -99,6 +101,18 @@ impl RunState {
     /// Ends every program and the shell, as the window closes.
     pub fn stop_everything(&self) {
         self.runs.stop_all();
+    }
+
+    /// What the Run menu's commands can act on now.
+    pub fn menu(&self) -> RunMenu {
+        let program = self.program.as_ref();
+        RunMenu {
+            program_running: program.is_some_and(Program::is_running),
+            paused: program.is_some_and(|program| {
+                program.is_stepping() && matches!(program.status, Status::Paused { .. })
+            }),
+            shell_running: self.shell.is_some(),
+        }
     }
 }
 
@@ -239,9 +253,8 @@ impl Workspace {
         self.shell_selected = false;
         if matches!(debug, None | Some(DebugMode::Trace)) {
             // A program that asks a question gets its answer here.
-            self.output
-                .input
-                .update(cx, |input, cx| input.focus(window, cx));
+            let answer_box = self.output.input.read(cx).focus_handle(cx);
+            focus_after_command(&answer_box, window, cx);
         }
         let default_cwd = pyde_core::files::default_folder();
         self.start_run(
@@ -616,9 +629,8 @@ impl Workspace {
     pub(super) fn show_output(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.shell_selected = false;
         if self.program_running() {
-            self.output
-                .input
-                .update(cx, |input, cx| input.focus(window, cx));
+            let answer_box = self.output.input.read(cx).focus_handle(cx);
+            focus_after_command(&answer_box, window, cx);
         } else {
             self.focus_active(window, cx);
         }
@@ -646,9 +658,8 @@ impl Workspace {
             self.start_shell(window, cx);
         }
         if focus {
-            self.shell
-                .input
-                .update(cx, |input, cx| input.focus(window, cx));
+            let line = self.shell.input.read(cx).focus_handle(cx);
+            focus_after_command(&line, window, cx);
         }
         cx.notify();
     }

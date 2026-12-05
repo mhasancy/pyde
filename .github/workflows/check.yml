@@ -96,3 +96,54 @@ jobs:
             target/release/pyde-app
             target/release/pyde-app.exe
           if-no-files-found: ignore
+
+  desktop:
+    name: Real window
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Use the MSVC toolchain on Windows
+        if: runner.os == 'windows'
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-msvc
+          rustup default stable-x86_64-pc-windows-msvc
+
+      # The Linux runner has no screen and no graphics card: Xvfb gives it a
+      # screen, and Mesa's lavapipe draws Vulkan on the processor.
+      - name: Install the window libraries and a virtual screen on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libwayland-dev libvulkan-dev libfontconfig-dev libfreetype-dev \
+            xvfb mesa-vulkan-drivers
+
+      - uses: Swatinem/rust-cache@v2
+
+      # Opens PyDE in a real window with the system's own renderer, checks
+      # the light and dark frames, and keeps a screenshot of each.
+      - name: Open a real window
+        shell: bash
+        run: |
+          mkdir -p screenshots
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a -s "-screen 0 1600x1000x24" \
+              cargo run -p pyde-app --example check_desktop -- screenshots
+          else
+            cargo run -p pyde-app --example check_desktop -- screenshots
+          fi
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ matrix.os }}
+          path: screenshots/
+          if-no-files-found: warn

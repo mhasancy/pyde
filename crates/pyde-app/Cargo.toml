@@ -22,7 +22,20 @@ lsp-types = "0.97"
 # Reads the system's "Show animations" setting.
 windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
 
+[build-dependencies]
+# Puts the icon and version details into the Windows program file. GPUI
+# already builds with this version for its own manifest.
+embed-resource = "3.0.12"
+
 [dev-dependencies]
 # Headless windows for the interface tests.
 gpui-kit = { version = "=0.12.0", features = ["tree-sitter-python", "test-support"] }
 tempfile = "3"
+
+[target."cfg(windows)".dev-dependencies]
+# Looks inside the built program file for its icon and version details.
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_WindowsAndMessaging",
+] }

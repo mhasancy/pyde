@@ -33,6 +33,21 @@ fn later(name: &'static str, action: impl Action) -> MenuItem {
     MenuItem::action(name, action).disabled(true)
 }
 
+/// What the Run menu's commands can act on right now, in the window in front.
+/// A command that would do nothing is greyed out, so choosing it never seems
+/// to fail silently.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RunMenu {
+    /// A program is running, or waiting in the debugger.
+    pub program_running: bool,
+    /// The debugger is waiting on a line, so the step commands work.
+    pub paused: bool,
+    /// The Shell's Python is running.
+    pub shell_running: bool,
+}
+
+impl Global for RunMenu {}
+
 fn menu(name: &'static str, items: Vec<MenuItem>) -> Menu {
     Menu {
         name: name.into(),
@@ -48,13 +63,20 @@ pub fn install(cx: &mut App) {
     let theme = appearance::settings(cx).theme;
     let recent = recents::list(cx).to_vec();
     let layout = panels::layout(cx).clone();
-    cx.set_menus(menus(theme, &recent, &layout));
+    let run = cx.try_global::<RunMenu>().copied().unwrap_or_default();
+    cx.set_menus(menus(theme, &recent, &layout, run));
     let owned = cx.get_menus().unwrap_or_default();
     GlobalState::global_mut(cx).set_app_menus(owned);
 }
 
-/// The app's menus for this system, with the theme choice ticked.
-pub fn menus(theme: Mode, recent: &[PathBuf], layout: &Layout) -> Vec<Menu> {
+/// The most entries, separators included, a menu may have. The menu bar that
+/// GPUI Kit draws on Windows and Linux makes a longer menu scroll, even in a
+/// maximised window, and squeezes its rows shorter than every other menu's.
+pub const MENU_ROOM: usize = 20;
+
+/// The app's menus for this system, with the theme choice ticked and the
+/// run commands that cannot act now greyed out.
+pub fn menus(theme: Mode, recent: &[PathBuf], layout: &Layout, run: RunMenu) -> Vec<Menu> {
     let mut all = Vec::new();
     if IS_MAC {
         all.push(app_menu());
@@ -63,7 +85,7 @@ pub fn menus(theme: Mode, recent: &[PathBuf], layout: &Layout) -> Vec<Menu> {
         file_menu(recent),
         edit_menu(),
         view_menu(theme, layout),
-        run_menu(),
+        run_menu(run),
         tools_menu(),
         help_menu(),
     ]);
@@ -184,7 +206,8 @@ fn edit_menu() -> Menu {
             ready("Find & Replace…", FindReplace),
             ready("Auto-complete", ShowCompletions),
             ready("Show Parameter Info", ShowHover),
-            MenuItem::separator(),
+            // No line above this one: a separator more would take the menu
+            // past `MENU_ROOM`.
             ready("Clear Shell", ClearShell),
         ],
     )
@@ -238,7 +261,14 @@ fn view_menu(theme: Mode, layout: &Layout) -> Menu {
     )
 }
 
-fn run_menu() -> Menu {
+fn run_menu(run: RunMenu) -> Menu {
+    let step = |name: &'static str, action: Box<dyn Action>| MenuItem::Action {
+        name: name.into(),
+        action,
+        os_action: None,
+        checked: false,
+        disabled: !run.paused,
+    };
     menu(
         "Run",
         vec![
@@ -247,17 +277,17 @@ fn run_menu() -> Menu {
             MenuItem::separator(),
             ready("Debug Slowly", DebugSlowly),
             ready("Debug Faster", DebugFaster),
-            ready("Step Over", StepOver),
-            ready("Step Into", StepInto),
-            ready("Step Out", StepOut),
-            ready("Run to Line", RunToLine),
-            ready("Continue", Continue),
+            step("Step Over", Box::new(StepOver)),
+            step("Step Into", Box::new(StepInto)),
+            step("Step Out", Box::new(StepOut)),
+            step("Run to Line", Box::new(RunToLine)),
+            step("Continue", Box::new(Continue)),
             MenuItem::separator(),
             ready("Record Values on Every Line", RecordValues),
             ready("Visualize Program…", VisualizeProgram),
             MenuItem::separator(),
-            ready("Stop the Program", StopProgram),
-            ready("Stop Shell", StopShell),
+            ready("Stop the Program", StopProgram).disabled(!run.program_running),
+            ready("Stop Shell", StopShell).disabled(!run.shell_running),
             MenuItem::separator(),
             ready("Configure Interpreter…", ConfigureInterpreter),
         ],
@@ -401,7 +431,12 @@ mod tests {
 
     #[test]
     fn every_feature_of_main_has_a_menu_item() {
-        let names = names(&menus(Mode::System, &[], &Layout::default()));
+        let names = names(&menus(
+            Mode::System,
+            &[],
+            &Layout::default(),
+            RunMenu::default(),
+        ));
         let expected = [
             "New File",
             "Open…",
@@ -488,7 +523,7 @@ mod tests {
 
     #[test]
     fn each_system_puts_quit_and_settings_in_its_own_place() {
-        let menus = menus(Mode::System, &[], &Layout::default());
+        let menus = menus(Mode::System, &[], &Layout::default(), RunMenu::default());
         let items = flatten(&menus);
         let place = |name: &str| {
             items
@@ -515,7 +550,7 @@ mod tests {
     #[test]
     fn only_the_chosen_theme_is_ticked() {
         for mode in [Mode::Light, Mode::Dark, Mode::System] {
-            let ticked: Vec<_> = flatten(&menus(mode, &[], &Layout::default()))
+            let ticked: Vec<_> = flatten(&menus(mode, &[], &Layout::default(), RunMenu::default()))
                 .into_iter()
                 .filter(|item| item.3 && item.0.ends_with("Theme"))
                 .map(|item| item.1)
@@ -526,7 +561,13 @@ mod tests {
 
     #[test]
     fn the_built_commands_work_and_later_ones_are_greyed_out() {
-        let items = flatten(&menus(Mode::System, &[], &Layout::default()));
+        // While the debugger waits, as every run command can act then.
+        let waiting = RunMenu {
+            program_running: true,
+            paused: true,
+            shell_running: true,
+        };
+        let items = flatten(&menus(Mode::System, &[], &Layout::default(), waiting));
         let greyed = |name: &str| items.iter().find(|item| item.1 == name).unwrap().2;
         let built = [
             "Close Window",
@@ -557,9 +598,93 @@ mod tests {
     }
 
     #[test]
+    fn run_commands_that_cannot_act_are_greyed_out() {
+        let greyed = |run: RunMenu, name: &str| {
+            flatten(&menus(Mode::System, &[], &Layout::default(), run))
+                .into_iter()
+                .find(|item| item.1 == name)
+                .unwrap()
+                .2
+        };
+        let idle = RunMenu::default();
+        let steps = [
+            "Step Over",
+            "Step Into",
+            "Step Out",
+            "Run to Line",
+            "Continue",
+        ];
+        for name in steps.iter().chain(&["Stop the Program", "Stop Shell"]) {
+            assert!(greyed(idle, name), "{name} with nothing running");
+        }
+        for name in [
+            "Run Current Script",
+            "Debug Slowly",
+            "Record Values on Every Line",
+        ] {
+            assert!(!greyed(idle, name), "{name} always works");
+        }
+
+        let running = RunMenu {
+            program_running: true,
+            ..idle
+        };
+        assert!(!greyed(running, "Stop the Program"));
+        for name in steps {
+            assert!(greyed(running, name), "{name} while the program runs on");
+        }
+
+        let waiting = RunMenu {
+            paused: true,
+            ..running
+        };
+        for name in steps {
+            assert!(!greyed(waiting, name), "{name} while the debugger waits");
+        }
+        let shell = RunMenu {
+            shell_running: true,
+            ..idle
+        };
+        assert!(!greyed(shell, "Stop Shell"));
+    }
+
+    #[test]
+    fn every_menu_fits_without_scrolling() {
+        fn check(menu: &Menu) {
+            assert!(
+                menu.items.len() <= MENU_ROOM,
+                "{} has {} entries",
+                menu.name,
+                menu.items.len()
+            );
+            for item in &menu.items {
+                if let MenuItem::Submenu(submenu) = item {
+                    check(submenu);
+                }
+            }
+        }
+        let recent: Vec<_> = (0..crate::recents::MAX_RECENTS)
+            .map(|n| PathBuf::from(format!("lesson{n}.py")))
+            .collect();
+        for menu in menus(
+            Mode::System,
+            &recent,
+            &Layout::default(),
+            RunMenu::default(),
+        ) {
+            check(&menu);
+        }
+    }
+
+    #[test]
     fn recent_files_are_listed_with_a_way_to_clear_them() {
         let recent = [PathBuf::from("lessons").join("loops.py")];
-        let items = flatten(&menus(Mode::System, &recent, &Layout::default()));
+        let items = flatten(&menus(
+            Mode::System,
+            &recent,
+            &Layout::default(),
+            RunMenu::default(),
+        ));
         let in_recent: Vec<_> = items
             .iter()
             .filter(|item| item.0.ends_with("Recent Files"))

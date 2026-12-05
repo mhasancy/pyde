@@ -150,6 +150,20 @@ From top to bottom:
 
 The window never scrolls as a whole. Each panel scrolls on its own.
 
+## Dialogs and menus
+
+- **Dialog title:** 18 px semibold, with 6 px under it (`dialogs::title`).
+- **Dialog buttons** sit in a footer pinned under the body, in the system's
+  order (`dialogs::footer`). The first action is the primary one. A helper
+  action, such as Copy, Test or Reload list, sits alone at the far left.
+- **Waiting** shows a small spinner on the button or line that started it.
+- **The keyboard follows the command.** Find, Go to Line and every dialog
+  take the typing when they open, from a shortcut or from the menu bar
+  (`focus.rs`).
+- **Menus:** a command that cannot act now is greyed out, never hidden. No
+  menu holds more than 20 entries, separators included (`menus::MENU_ROOM`):
+  the drawn menu bar scrolls a longer menu and squeezes its rows.
+
 ## Writing
 
 - Plain words, short sentences, no exclamation marks. A finished run says
@@ -165,5 +179,10 @@ The window never scrolls as a whole. Each panel scrolls on its own.
 | Settings | Tools > Options… | PyDE > Settings… (⌘,) |
 | Backdrop | Mica allowed on chrome only | Vibrancy allowed on chrome only |
 | Dialog buttons | OK then Cancel | Cancel then OK |
+| App icon | In the program file (`build.rs`): window, taskbar, Alt+Tab, Explorer | From the app bundle, once packaging is built |
 
 Content surfaces stay opaque on every system.
+
+The app icon is a white "P" with a yellow dot on a tile in the Run blue. It
+is drawn from plain shapes by `tools/make_icon.py`, so it can be redrawn the
+same way on any machine; About shows it too.
