@@ -14,11 +14,15 @@ tried:
 
 - Windows would run the new installer next to the old install, not over it.
 - macOS 0.3.x expects `.app.tar.gz`, not a disk image.
-- Linux has no package in the rebuild.
+- The rebuild provides an amd64 Debian package under the separate manifest key
+  `linux-x86_64-deb`. This keeps older Linux clients from treating it as their Tauri update bundle.
 
 The rebuild also does not carry its own Python, which 0.3.x did.
 
-Decide how to move those learners before publishing.
+Decide how to move those learners before publishing. The packaging workflow checks the Windows
+install, launch and uninstall on a fresh runner. It also extracts the Debian package and validates
+its desktop entry. To build the Debian package locally on Debian or Ubuntu, use
+`cargo build --release -p pyde-app` followed by `sh packaging/linux/make_deb.sh 0.4.0`.
 
 ## Not covered
 

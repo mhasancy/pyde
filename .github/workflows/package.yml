@@ -1,6 +1,6 @@
 name: Package
 
-# Builds the Windows installer and the Mac disk images. On a version tag it
+# Builds the Windows installer, Mac disk images and Debian package. On a version tag it
 # also signs them, writes latest.json and puts everything in a draft release.
 # See docs/RELEASING.md before publishing that draft.
 
@@ -20,6 +20,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - os: ubuntu-latest
+            arch: amd64
           - os: windows-latest
             arch: x64
           - os: macos-latest
@@ -38,6 +40,13 @@ jobs:
           rustup default stable-x86_64-pc-windows-msvc
 
       - uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux build and packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libwayland-dev libvulkan-dev libfontconfig-dev libfreetype-dev dpkg-dev desktop-file-utils
 
       - name: Build the release
         run: cargo build --release -p pyde-app
@@ -61,9 +70,41 @@ jobs:
           & $iscc "/DVersion=${{ steps.version.outputs.version }}" packaging\windows\pyde.iss
           exit $LASTEXITCODE
 
+      - name: Install, launch and uninstall on the Windows runner
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installDir = Join-Path $env:RUNNER_TEMP 'pyde-install'
+          $setup = Get-Item 'target/package/PyDE_${{ steps.version.outputs.version }}_x64-setup.exe'
+          $flags = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS')
+          $install = Start-Process $setup.FullName -ArgumentList ($flags + "/DIR=`"$installDir`"") -PassThru -WindowStyle Hidden
+          if (!$install.WaitForExit(90000) -or $install.ExitCode -ne 0) { throw 'Install failed' }
+          $exe = Join-Path $installDir 'pyde.exe'
+          if ((Get-FileHash $exe).Hash -ne (Get-FileHash target/release/pyde-app.exe).Hash) {
+            throw 'Installed executable differs from the release build'
+          }
+          # Silent installs launch PyDE. Wait for its actual workspace window.
+          $deadline = [datetime]::UtcNow.AddSeconds(30)
+          do {
+            $app = Get-Process -Name pyde -ErrorAction SilentlyContinue |
+              Where-Object { $_.Path -eq $exe -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+            if ($app) { break }
+            Start-Sleep -Milliseconds 250
+          } while ([datetime]::UtcNow -lt $deadline)
+          if (!$app) { throw 'The installed workspace did not open' }
+          if (!$app.CloseMainWindow() -or !$app.WaitForExit(30000)) { throw 'The workspace did not close' }
+          $uninstall = Start-Process (Join-Path $installDir 'unins000.exe') -ArgumentList $flags -PassThru -WindowStyle Hidden
+          if (!$uninstall.WaitForExit(90000) -or $uninstall.ExitCode -ne 0 -or (Test-Path $exe)) {
+            throw 'Uninstall failed'
+          }
+
       - name: Make the disk image
         if: runner.os == 'macOS'
         run: sh packaging/macos/make_dmg.sh ${{ steps.version.outputs.version }} ${{ matrix.arch }}
+
+      - name: Build and inspect the Debian package
+        if: runner.os == 'Linux'
+        run: sh packaging/linux/make_deb.sh "${{ steps.version.outputs.version }}"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -71,6 +112,7 @@ jobs:
           path: |
             target/package/*.exe
             target/package/*.dmg
+            target/package/*.deb
           if-no-files-found: error
 
   draft:
@@ -111,8 +153,9 @@ jobs:
             --argjson windows "$(entry "PyDE_${version}_x64-setup.exe")" \
             --argjson arm "$(entry "PyDE_${version}_aarch64.dmg")" \
             --argjson intel "$(entry "PyDE_${version}_x64.dmg")" \
+            --argjson linux "$(entry "PyDE_${version}_amd64.deb")" \
             '{version: $version, platforms: {"windows-x86_64": $windows,
-              "darwin-aarch64": $arm, "darwin-x86_64": $intel}}' > files/latest.json
+              "darwin-aarch64": $arm, "darwin-x86_64": $intel, "linux-x86_64-deb": $linux}}' > files/latest.json
 
       - name: Create the draft
         env:

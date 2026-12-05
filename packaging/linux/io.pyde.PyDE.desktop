@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=PyDE
+Comment=Write and run Python programs
+Exec=pyde %F
+Icon=io.pyde.PyDE
+Terminal=false
+Categories=Development;IDE;Education;
+MimeType=text/x-python;
+StartupNotify=true
