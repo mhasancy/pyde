@@ -3,10 +3,20 @@
 ;
 ;   ISCC.exe /DVersion=0.4.0 packaging\windows\pyde.iss
 ;
-; Build the release first: .\tools\build.ps1 build --release
+; Build the release and fetch the Python that ships inside it first:
+;
+;   .\tools\build.ps1 build --release
+;   python tools\fetch_python.py
 
 #ifndef Version
   #error Pass the version: /DVersion=x.y.z
+#endif
+
+; A full Python with Tk and pip, so a learner needs nothing else and turtle
+; works. The learner's packages go to PyDE's data folder, not here.
+#define PythonDir "..\..\target\python\x86_64-pc-windows-msvc\python"
+#if !FileExists(AddBackslash(SourcePath) + PythonDir + "\python.exe")
+  #error The bundled Python is missing: run python tools\fetch_python.py
 #endif
 
 [Setup]
@@ -37,6 +47,17 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
 Source: "..\..\target\release\pyde-app.exe"; DestDir: "{app}"; DestName: "pyde.exe"; Flags: ignoreversion
+Source: "{#PythonDir}\*"; DestDir: "{app}\python"; Excludes: ".pyde-archive"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+; An update replaces the whole Python, so no file of an older release is left
+; behind to be imported by mistake.
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\python"
+
+; Python may write compiled files next to its own modules, which the
+; installer did not put there.
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\python"
 
 [Icons]
 Name: "{autoprograms}\PyDE"; Filename: "{app}\pyde.exe"

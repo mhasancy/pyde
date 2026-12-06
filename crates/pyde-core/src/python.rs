@@ -3,9 +3,9 @@
 //! The probe runs once per interpreter choice and is then cached, so the first
 //! Run after startup does not pay for it again.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::process::{bounded_output, hide_console};
@@ -24,25 +24,6 @@ pub const PIP_DEADLINE: Duration = Duration::from_secs(60);
 pub const NOT_FOUND: &str = "Python 3.10 or newer was not found. Install it from \
 https://www.python.org/downloads/ (on Windows tick \"Add python.exe to PATH\"), then \
 restart PyDE.";
-
-/// Where the app's resources live; a bundled Python sits in its `python` folder.
-static BUNDLED_DIR: OnceLock<PathBuf> = OnceLock::new();
-
-/// Point the discovery at a bundled interpreter.
-pub fn set_bundled_dir(resources: PathBuf) {
-    let _ = BUNDLED_DIR.set(resources.join("python"));
-}
-
-/// The interpreter shipped with the app, if this build has one.
-fn bundled_python() -> Option<String> {
-    let dir = BUNDLED_DIR.get()?;
-    let exe = if cfg!(windows) {
-        dir.join("python.exe")
-    } else {
-        dir.join("bin").join("python3")
-    };
-    exe.is_file().then(|| exe.display().to_string())
-}
 
 /// What the app knows about the interpreter it will use.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -103,8 +84,10 @@ pub fn candidates(preferred: Option<&str>) -> Vec<Vec<String>> {
     {
         list.push(vec![path]);
     }
-    if let Some(path) = bundled_python() {
-        list.push(vec![path]);
+    // The Python that came with PyDE goes before the system's: it always has
+    // Tk, so `turtle` works, and its packages stay in PyDE's own folder.
+    if let Some(path) = crate::bundled::interpreter() {
+        list.push(vec![path.display().to_string()]);
     }
     let defaults: &[&[&str]] = if cfg!(windows) {
         &[&["py", "-3"], &["python"], &["python3"]]
@@ -164,6 +147,19 @@ pub fn find_python(preferred: Option<&str>) -> Result<PythonInfo, String> {
     }
     eprintln!("python discovery failed: {}", problems.join("; "));
     Err(NOT_FOUND.to_string())
+}
+
+/// How Configure Interpreter names a Python that works. The bundled one sits
+/// in a long data-folder path that means nothing to a learner.
+pub fn describe(info: &PythonInfo) -> String {
+    if crate::bundled::is_bundled(&info.executable) {
+        format!(
+            "Works: Python {}, the one that came with PyDE.",
+            info.version
+        )
+    } else {
+        format!("Works: Python {} at {}.", info.version, info.executable)
+    }
 }
 
 /// The installed packages of one interpreter.
@@ -244,6 +240,15 @@ mod tests {
     fn the_preferred_path_comes_first() {
         let list = candidates(Some("/opt/python/bin/python3"));
         assert_eq!(list[0], vec!["/opt/python/bin/python3".to_string()]);
+    }
+
+    #[test]
+    fn another_python_is_named_by_its_path() {
+        let info = PythonInfo {
+            executable: "/usr/bin/python3".into(),
+            version: "3.12.4".into(),
+        };
+        assert_eq!(describe(&info), "Works: Python 3.12.4 at /usr/bin/python3.");
     }
 
     #[test]

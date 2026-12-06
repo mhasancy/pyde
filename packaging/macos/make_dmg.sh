@@ -19,6 +19,26 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$out/PyDE.iconset"
 cp target/release/pyde-app "$app/Contents/MacOS/PyDE"
 sed "s/@VERSION@/$version/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
 
+# A full Python with Tk and pip, so a learner needs nothing else and turtle
+# works. The learner's packages go to PyDE's data folder, never into the app.
+case $arch in
+    aarch64) target=aarch64-apple-darwin ;;
+    x64) target=x86_64-apple-darwin ;;
+    *) echo "Unknown architecture $arch: use aarch64 or x64" >&2; exit 1 ;;
+esac
+python3 tools/fetch_python.py "$target" >/dev/null
+python="$app/Contents/Resources/python"
+cp -Rp "target/python/$target/python" "$python"
+rm -f "$python/.pyde-archive"
+"$python/bin/python3" -I -c 'import tkinter, turtle, ssl, sqlite3'
+# Every program in the app must be signed before the app itself is, and Apple
+# silicon runs no unsigned program at all.
+find "$python" -type f | while read -r file; do
+    if file -b "$file" | grep -q Mach-O; then
+        codesign --force --sign - "$file"
+    fi
+done
+
 python3 -c 'import sys; sys.path.insert(0, "tools"); import make_icon
 open(sys.argv[1], "wb").write(make_icon.png(1024))' "$out/icon.png"
 for size in 16 32 128 256 512; do

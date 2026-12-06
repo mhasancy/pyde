@@ -51,6 +51,20 @@ jobs:
       - name: Build the release
         run: cargo build --release -p pyde-app
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # The Python that ships inside every installer. The archive is pinned by
+      # SHA-256 in the script, so the cache key follows the script.
+      - uses: actions/cache@v4
+        with:
+          path: target/python/downloads
+          key: bundled-python-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/fetch_python.py') }}
+
+      - name: Fetch the bundled Python
+        run: python tools/fetch_python.py
+
       - name: Read the version
         id: version
         shell: bash
@@ -83,6 +97,9 @@ jobs:
           if ((Get-FileHash $exe).Hash -ne (Get-FileHash target/release/pyde-app.exe).Hash) {
             throw 'Installed executable differs from the release build'
           }
+          $python = Join-Path $installDir 'python\python.exe'
+          & $python -I -c 'import tkinter, turtle, ssl, sqlite3'
+          if ($LASTEXITCODE -ne 0) { throw 'The bundled Python cannot import tkinter' }
           # Silent installs launch PyDE. Wait for its actual workspace window.
           $deadline = [datetime]::UtcNow.AddSeconds(30)
           do {
@@ -97,6 +114,7 @@ jobs:
           if (!$uninstall.WaitForExit(90000) -or $uninstall.ExitCode -ne 0 -or (Test-Path $exe)) {
             throw 'Uninstall failed'
           }
+          if (Test-Path (Join-Path $installDir 'python')) { throw 'Uninstall left the bundled Python' }
 
       - name: Make the disk image
         if: runner.os == 'macOS'

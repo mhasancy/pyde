@@ -6,6 +6,7 @@
 pub mod agent;
 pub mod ai;
 pub mod analysis;
+pub mod bundled;
 pub mod complete;
 pub mod edit;
 pub mod explain;

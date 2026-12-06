@@ -463,10 +463,7 @@ impl Interpreter {
             let result = search.await;
             this.update(cx, |this, cx| {
                 this.check = Some(match result {
-                    Ok(info) => PythonTest::Works(format!(
-                        "Works: Python {} at {}.",
-                        info.version, info.executable
-                    )),
+                    Ok(info) => PythonTest::Works(pyde_core::python::describe(&info)),
                     Err(problem) => PythonTest::Fails(problem),
                 });
                 cx.notify();
@@ -541,7 +538,9 @@ fn interpreter(window: &mut Window, cx: &mut App) {
     let form = cx.new(|cx| {
         let path = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(if cfg!(windows) {
+                .placeholder(if pyde_core::bundled::is_available() {
+                    "Leave empty to use the Python that came with PyDE"
+                } else if cfg!(windows) {
                     "C:\\Python312\\python.exe"
                 } else {
                     "/usr/bin/python3"
