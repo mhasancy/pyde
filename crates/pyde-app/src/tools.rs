@@ -2,7 +2,7 @@
 //! Configure Interpreter, Manage Packages, the system shell, the program's
 //! folder, Help, Version History, Send Feedback and Check for Updates.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::spinner::Spinner;
@@ -17,7 +17,7 @@ use pyde_core::{feedback, terminal, update};
 
 use crate::actions::*;
 use crate::appearance;
-use crate::components::{BODY, LABEL, SMALL, u};
+use crate::components::{BODY, LABEL, Motion, SMALL, label_button, u};
 use crate::dialogs::{self, button_row, footer};
 use crate::focus::after_command;
 use crate::panels::{self, ViewId};
@@ -76,16 +76,14 @@ fn offer_update(newer: update::Update, window: &mut Window, cx: &mut App) {
         ("The download page opens in your browser.", "Open page")
     };
     window.open_dialog(cx, move |dialog, window, _| {
+        let dialog = dialogs::calm(dialog);
         let title = format!("PyDE {} is ready", newer.version);
         let newer = newer.clone();
-        let install = Button::new("update-install")
-            .label(answer)
-            .on_click(move |_, window, cx| {
-                window.close_dialog(cx);
-                install_update(newer.clone(), window, cx);
-            });
-        let later = Button::new("update-later")
-            .label("Not now")
+        let install = label_button("update-install", answer).on_click(move |_, window, cx| {
+            window.close_dialog(cx);
+            install_update(newer.clone(), window, cx);
+        });
+        let later = label_button("update-later", "Not now")
             .on_click(|_, window, cx| window.close_dialog(cx));
         dialog
             .title(title)
@@ -179,16 +177,15 @@ fn scrolling(id: &'static str, content: impl IntoElement) -> impl IntoElement {
         .child(content)
 }
 
-fn close_button(id: &'static str) -> Button {
-    Button::new(id)
-        .label("Close")
-        .on_click(|_, window, cx| window.close_dialog(cx))
+fn close_button(id: &'static str) -> Motion {
+    label_button(id, "Close").on_click(|_, window, cx| window.close_dialog(cx))
 }
 
 /// Run > Visualize Program. Python Tutor would send the code away, so PyDE
 /// points at its own views, which keep it on this computer.
 fn visualize(window: &mut Window, cx: &mut App) {
     window.open_dialog(cx, |dialog, window, _| {
+        let dialog = dialogs::calm(dialog);
         let text = v_flex()
             .gap(u(8.))
             .text_size(u(BODY))
@@ -202,18 +199,16 @@ fn visualize(window: &mut Window, cx: &mut App) {
             .footer(footer(
                 None,
                 vec![
-                    Button::new("visualize-trace")
-                        .label("Trace my program")
-                        .on_click(|_, window, cx| {
+                    label_button("visualize-trace", "Trace my program").on_click(
+                        |_, window, cx| {
                             window.close_dialog(cx);
                             window.dispatch_action(Box::new(RecordValues), cx);
-                        }),
-                    Button::new("visualize-stack")
-                        .label("Open Stack view")
-                        .on_click(|_, window, cx| {
-                            window.close_dialog(cx);
-                            panels::show(ViewId::Stack, cx);
-                        }),
+                        },
+                    ),
+                    label_button("visualize-stack", "Open Stack view").on_click(|_, window, cx| {
+                        window.close_dialog(cx);
+                        panels::show(ViewId::Stack, cx);
+                    }),
                 ],
                 Some(close_button("visualize-close")),
             ))
@@ -288,6 +283,7 @@ fn help_topics() -> [(&'static str, String); 8] {
 
 fn help(window: &mut Window, cx: &mut App) {
     window.open_dialog(cx, |dialog, window, cx| {
+        let dialog = dialogs::calm(dialog);
         let muted = cx.theme().muted_foreground;
         let topics =
             v_flex()
@@ -313,6 +309,7 @@ fn help(window: &mut Window, cx: &mut App) {
 
 fn version_history(window: &mut Window, cx: &mut App) {
     window.open_dialog(cx, |dialog, window, cx| {
+        let dialog = dialogs::calm(dialog);
         let muted = cx.theme().muted_foreground;
         let releases = v_flex()
             .gap(u(14.))
@@ -388,12 +385,12 @@ fn send_feedback(window: &mut Window, cx: &mut App) {
         Feedback { text }
     });
     window.open_dialog(cx, move |dialog, window, cx| {
+        let dialog = dialogs::calm(dialog);
         let empty = form.read(cx).message(cx).is_none();
         // Each way of sending opens the learner's own app with the message.
         let send = |id: &'static str, label: &'static str, link: fn(&str) -> String| {
             let form = form.clone();
-            Button::new(id)
-                .label(label)
+            label_button(id, label)
                 .disabled(empty)
                 .on_click(move |_, _, cx| {
                     if let Some(message) = form.read(cx).message(cx) {
@@ -403,8 +400,7 @@ fn send_feedback(window: &mut Window, cx: &mut App) {
         };
         let copy = {
             let form = form.clone();
-            Button::new("feedback-copy")
-                .label("Copy")
+            label_button("feedback-copy", "Copy")
                 .disabled(empty)
                 .on_click(move |_, window, cx| {
                     if let Some(message) = form.read(cx).message(cx) {
@@ -526,7 +522,7 @@ impl Render for Interpreter {
                             .child(Input::new(&self.path).aria_label("Path to Python").small()),
                     )
                     .child(
-                        Button::new("python-browse")
+                        Motion::new("python-browse")
                             .small()
                             .label("Browse…")
                             .on_click(cx.listener(|this, _, window, cx| this.browse(window, cx))),
@@ -566,22 +562,20 @@ fn interpreter(window: &mut Window, cx: &mut App) {
         Interpreter { path, check: None }
     });
     window.open_dialog(cx, move |dialog, window, cx| {
+        let dialog = dialogs::calm(dialog);
         let test = {
             let form = form.clone();
-            Button::new("python-test")
-                .label("Test")
+            label_button("python-test", "Test")
                 .loading(form.read(cx).testing())
                 .on_click(move |_, _, cx| form.update(cx, |this, cx| this.test(cx)))
         };
         let save = {
             let form = form.clone();
-            Button::new("python-save")
-                .label("Save")
-                .on_click(move |_, window, cx| {
-                    let path = form.read(cx).typed(cx);
-                    appearance::change(cx, |settings| settings.python_path = path);
-                    window.close_dialog(cx);
-                })
+            label_button("python-save", "Save").on_click(move |_, window, cx| {
+                let path = form.read(cx).typed(cx);
+                appearance::change(cx, |settings| settings.python_path = path);
+                window.close_dialog(cx);
+            })
         };
         dialog
             .title("Choose Python")
@@ -591,8 +585,7 @@ fn interpreter(window: &mut Window, cx: &mut App) {
                 Some(test),
                 vec![save],
                 Some(
-                    Button::new("python-cancel")
-                        .label("Cancel")
+                    label_button("python-cancel", "Cancel")
                         .on_click(|_, window, cx| window.close_dialog(cx)),
                 ),
             ))
@@ -737,7 +730,7 @@ impl Packages {
                     .child(div().flex_1().min_w_0().truncate().child(package.name))
                     .child(div().text_color(muted).child(package.version))
                     .child(
-                        Button::new(("uninstall", index))
+                        Motion::new(("uninstall", index))
                             .ghost()
                             .xsmall()
                             .label("Uninstall")
@@ -784,7 +777,7 @@ impl Render for Packages {
                         ),
                     )
                     .child(
-                        Button::new("install")
+                        Motion::new("install")
                             .small()
                             .label("Install")
                             .disabled(nothing_wanted)
@@ -827,10 +820,10 @@ fn packages(window: &mut Window, cx: &mut App) {
         this
     });
     window.open_dialog(cx, move |dialog, window, cx| {
+        let dialog = dialogs::calm(dialog);
         let reload = {
             let form = form.clone();
-            Button::new("reload")
-                .label("Reload list")
+            label_button("reload", "Reload list")
                 .loading(form.read(cx).list.is_none())
                 .on_click(move |_, _, cx| form.update(cx, |this, cx| this.load(cx)))
         };

@@ -4,7 +4,6 @@
 use std::ops::Range;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{
     Input, InputEvent, InputState, RangeDecoration, RangeDecorationStyle,
 };
@@ -15,7 +14,7 @@ use pyde_core::search::{self, Search, SearchOptions};
 
 use super::Workspace;
 use crate::actions::*;
-use crate::components::{LABEL, SMALL, icon_button, u};
+use crate::components::{LABEL, Motion, SMALL, icon_button, u};
 use crate::focus::focus_after_command;
 
 /// The find bar's state. Its matches belong to the file on show.
@@ -308,11 +307,11 @@ impl Workspace {
             .on_click(cx.listener(|this, _, window, cx| this.find_next(window, cx)));
         let close = icon_button("find-close", IconName::X, "Close")
             .on_click(cx.listener(|this, _, window, cx| this.close_find(window, cx)));
-        let replace = Button::new("replace-one")
+        let replace = Motion::new("replace-one")
             .small()
             .label("Replace")
             .on_click(cx.listener(|this, _, window, cx| this.replace_one(window, cx)));
-        let replace_all = Button::new("replace-all")
+        let replace_all = Motion::new("replace-all")
             .small()
             .label("Replace All")
             .on_click(cx.listener(|this, _, window, cx| this.replace_all(window, cx)));

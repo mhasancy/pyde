@@ -3,6 +3,7 @@
 //! The app never talks to Python itself: everything about Python goes through
 //! `pyde-core`. Everything that differs between systems is in [`platform`].
 
+pub mod about;
 pub mod actions;
 pub mod appearance;
 pub mod assistant;
@@ -13,6 +14,7 @@ pub mod dialogs;
 pub mod document;
 pub mod focus;
 pub mod menus;
+pub mod motion;
 pub mod output;
 pub mod panels;
 pub mod platform;

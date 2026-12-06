@@ -18,6 +18,10 @@ fn check_frame(window: &mut Window, cx: &mut App, name: &str) {
     capture_frame(window, name);
 }
 
+#[path = "support/centring.rs"]
+mod centring;
+use centring::centring;
+
 fn capture_frame(window: &Window, name: &str) {
     assert!(!window.painted_quads().is_empty());
     // GPUI cannot capture a window on Linux, so only the checks above run there.
@@ -28,12 +32,67 @@ fn capture_frame(window: &Window, name: &str) {
         .skip(1)
         .find(|arg| !arg.to_string_lossy().starts_with("--"))
     {
-        window
-            .render_to_image()
-            .expect("capture the window")
-            .save(std::path::Path::new(&dir).join(format!("{name}.png")))
+        let dir = std::path::Path::new(&dir);
+        let image = window.render_to_image().expect("capture the window");
+        image
+            .save(dir.join(format!("{name}.png")))
             .expect("save the screenshot");
+        let size = (image.width(), image.height());
+        let report = centring(window, size, |x, y| image.get_pixel(x, y).0);
+        check_centring(name, &report, window.scale_factor());
+        std::fs::write(dir.join(format!("{name}.centring.tsv")), report)
+            .expect("save the centring report");
     }
+}
+
+/// Buttons whose face is words alone. Their words sit within a pixel of the
+/// middle: the most a baseline rounded to a whole pixel can leave.
+const WORDS_ONLY: [&str; 6] = ["OK", "Cancel", "Close", "Go", "Save", "Not now"];
+
+fn check_centring(frame: &str, report: &str, scale: f32) {
+    for line in report.lines() {
+        let fields: Vec<&str> = line.split('\t').collect();
+        let [role, label, dx, dy, _] = fields[..] else {
+            continue;
+        };
+        if role != "Button" || !WORDS_ONLY.contains(&label) {
+            continue;
+        }
+        let (dx, dy): (f32, f32) = (dx.parse().unwrap(), dy.parse().unwrap());
+        let limit = scale.max(1.);
+        assert!(
+            dx.abs() <= limit && dy.abs() <= limit,
+            "{frame}: {label} sits {dx} px across and {dy} px down from its middle"
+        );
+    }
+}
+
+/// The interface font is Inter, in its own weights, not a stand-in. Asked for
+/// a family it cannot find, the text system quietly uses the system font.
+fn check_interface_font(cx: &App) {
+    if pyde_app::platform::IS_MAC {
+        return;
+    }
+    let family = pyde_app::platform::UI_FAMILY;
+    let system = cx.text_system();
+    let measure = |weight: FontWeight| {
+        let mut font = font(family);
+        font.weight = weight;
+        let id = system.resolve_font(&font);
+        let wide = system.advance(id, px(100.), 'W').expect("a W").width;
+        (system.ascent(id, px(100.)), wide)
+    };
+    let (ascent, regular) = measure(FontWeight::NORMAL);
+    let (_, bold) = measure(FontWeight::BOLD);
+    // Inter rises 1984 units of 2048 above the baseline; Segoe UI rises 2210.
+    assert!(
+        (ascent.as_f32() - 96.875).abs() < 0.5,
+        "{family} is not Inter: ascent {ascent:?}"
+    );
+    assert!(
+        bold > regular,
+        "{family} has no bold: {regular:?} and {bold:?}"
+    );
 }
 
 /// Walk the production window with a fresh in-memory session. Give deferred
@@ -227,7 +286,10 @@ async fn matrix(handle: AnyWindowHandle, cx: &mut AsyncApp) {
     .await;
     handle
         .update(cx, |_, window, cx| {
-            assert!(window.find("submit-line").visible());
+            // The answer goes right after the question, on its line.
+            let output = workspace.read(cx).console(false);
+            assert!(output.typing());
+            assert_eq!(output.rows(), output.log.borrow().len());
             assert_eq!(window.find("run").label(), Some("Stop"));
             window.input("Ada", cx);
             window.press("enter", cx);
@@ -559,6 +621,7 @@ fn main() {
                 ..Settings::default()
             };
             pyde_app::init(settings, false, cx);
+            check_interface_font(cx);
             pyde_app::open_main_window(Vec::new(), cx);
             let window = cx
                 .windows()

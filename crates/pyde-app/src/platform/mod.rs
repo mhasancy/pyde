@@ -6,6 +6,8 @@
 use gpui_kit::component::{TITLE_BAR_HEIGHT, TitleBar};
 use gpui_kit::*;
 
+pub mod caption;
+
 /// Whether this is a Mac build.
 pub const IS_MAC: bool = cfg!(target_os = "macos");
 
@@ -67,25 +69,27 @@ pub fn confirm_button_first() -> bool {
     !IS_MAC
 }
 
-/// The system's own interface font.
+/// The interface font: the system's own on macOS, and Inter, bundled with the
+/// app, on Windows and Linux, as in PyDE 0.3.3. Both keep a label's capitals
+/// in the middle of its line.
 pub fn ui_font() -> &'static str {
-    #[cfg(target_os = "linux")]
-    {
-        // GPUI's Linux alias is a fixed family. Fontconfig resolves the
-        // desktop's UI alias to a family the text engine can actually load.
-        static FAMILY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-        FAMILY.get_or_init(|| {
-            read_setting("fc-match", &["-f", "%{family[0]}", "system-ui"])
-                .filter(|name| !name.is_empty())
-                .unwrap_or_else(|| ".SystemUIFont".into())
-        })
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        // DirectWrite and Core Text resolve the user's system font.
+    if IS_MAC {
+        // Core Text resolves the user's system font.
         ".SystemUIFont"
+    } else {
+        UI_FAMILY
     }
 }
+
+/// The bundled Inter, by the name each text engine files it under.
+/// DirectWrite names each weight of a variable font after its optical size
+/// as well, here "Text"; asked for plain "Inter Variable", it finds nothing
+/// and falls back to Segoe UI in one weight.
+pub const UI_FAMILY: &str = if IS_WINDOWS {
+    "Inter Variable Text"
+} else {
+    "Inter Variable"
+};
 
 /// Whether the learner asked their system for less motion. Moving parts,
 /// such as a spinning "running" icon, then stand still.
@@ -151,9 +155,13 @@ pub fn title_bar_leading_inset() -> Pixels {
 
 /// The width of the window buttons the app draws at the right of the title
 /// band: Minimise, Maximise and Close on Windows and Linux, none on macOS.
+/// Windows gets its own wider buttons (`caption`); Linux keeps GPUI Kit's,
+/// which follow the desktop's button layout.
 pub fn caption_buttons_width() -> Pixels {
     if IS_MAC {
         px(0.)
+    } else if IS_WINDOWS {
+        caption::width()
     } else {
         TITLE_BAR_HEIGHT * 3.
     }
@@ -261,6 +269,20 @@ mod tests {
         }
     }
 
+    /// PyDE 0.3.3 drew Windows and Linux in Inter, and macOS in its own font.
+    /// DirectWrite files Inter's weights under "Inter Variable Text"; asked
+    /// for the plain family it finds nothing and uses Segoe UI.
+    #[test]
+    fn the_interface_font_is_the_one_pyde_0_3_3_used() {
+        if IS_MAC {
+            assert_eq!(ui_font(), ".SystemUIFont");
+        } else if IS_WINDOWS {
+            assert_eq!(ui_font(), "Inter Variable Text");
+        } else {
+            assert_eq!(ui_font(), "Inter Variable");
+        }
+    }
+
     #[test]
     fn restored_windows_stay_on_an_attached_display() {
         let screen = Bounds::new(point(px(-1200.), px(0.)), size(px(1200.), px(800.)));
@@ -295,6 +317,9 @@ mod tests {
     #[test]
     fn only_windows_and_linux_draw_window_buttons() {
         assert_eq!(caption_buttons_width() == px(0.), IS_MAC);
+        if IS_WINDOWS {
+            assert_eq!(caption_buttons_width(), px(138.));
+        }
         assert_eq!(title_bar_leading_inset() > px(0.), IS_MAC);
     }
 }

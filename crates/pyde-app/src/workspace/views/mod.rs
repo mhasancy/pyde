@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::{InputEvent, InputState, Position};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -17,7 +17,7 @@ use gpui_kit::*;
 use pyde_core::report::{ErrorReport, FrameInfo, TraceSnapshot, ValueInfo};
 
 use super::{DockArea, Workspace};
-use crate::components::{BAR_HEIGHT, BODY, LABEL, SMALL, icon_button, rail_button, u};
+use crate::components::{BAR_HEIGHT, BODY, LABEL, Motion, SMALL, icon_button, rail_button, u};
 use crate::panels::{self, ViewId};
 
 /// How many runs the Plotter remembers.
@@ -109,11 +109,11 @@ fn hint(text: impl Into<SharedString>, cx: &App) -> AnyElement {
 
 /// A line of a list that does something when chosen. It is a button, so the
 /// keyboard reaches it and shows where it is.
-fn row(id: impl Into<ElementId>, depth: u32, content: impl IntoElement) -> Button {
-    Button::new(id)
+fn row(id: impl Into<ElementId>, depth: u32, content: impl IntoElement) -> Motion {
+    Motion::new(id)
         .ghost()
         .compact()
-        .w_full()
+        .grow()
         .h_auto()
         .min_h(u(28.))
         .flex_shrink_0()
