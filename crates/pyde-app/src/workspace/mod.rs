@@ -20,7 +20,7 @@ use std::time::Duration;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::input::{Diagnostic, DiagnosticSeverity};
 use gpui_kit::base::{Tab, Tabs};
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::{
     Editor, EditorState, InputEvent, InputState, Rope, RopeExt as _, TabSize,
 };
@@ -38,7 +38,10 @@ use pyde_core::theme::Mode;
 use crate::actions::*;
 use crate::appearance::{self, Prefs};
 use crate::assistant::Advice;
-use crate::components::{BAR_HEIGHT, BODY, LABEL, SMALL, icon_button, run_button, segmented, u};
+use crate::components::{
+    BAR_HEIGHT, BODY, INLINE_ICON, LABEL, Motion, SMALL, glyph, header_icon_button, icon_button,
+    run_button, segmented, u,
+};
 use crate::console::{Console, LogFont};
 use crate::document::{self, Document, Structure};
 use crate::focus::{after_command, focus_after_command};
@@ -55,6 +58,8 @@ use views::{PANEL_WIDTH, RAIL_WIDTH, ViewsState};
 /// Output's height below the editor, and its width when it sits on the right.
 const OUTPUT_HEIGHT: f32 = 190.;
 const OUTPUT_WIDTH: f32 = 340.;
+/// Where the Output's header glyph and its text start.
+const OUTPUT_INSET: f32 = 12.;
 
 /// How long typing must pause before the live check runs.
 const CHECK_DELAY: Duration = Duration::from_millis(300);
@@ -174,8 +179,8 @@ impl Workspace {
         ];
         subscriptions.extend(find_events);
 
-        let output = Console::new("Type your answer and press Enter", window, cx);
-        let shell = Console::new("Type a line of Python and press Enter", window, cx);
+        let output = Console::new("Answer for your program", window, cx);
+        let shell = Console::new("Python command", window, cx);
         subscriptions.extend([
             cx.subscribe_in(
                 &output.input,
@@ -752,7 +757,7 @@ impl Workspace {
             .min(window.viewport_size().width * 0.55)
     }
 
-    fn title_bar(&self, cx: &App) -> impl IntoElement + use<> {
+    fn title_bar(&self, window: &Window, cx: &App) -> AnyElement {
         let theme = cx.theme();
         let doc = self.active();
         let left = h_flex()
@@ -771,26 +776,36 @@ impl Workspace {
                     })
             })
             .when_some(self.menu_bar.clone(), |this, bar| {
-                this.pl(u(10.))
+                this.pl(u(12.))
                     .gap(u(8.))
-                    .child(img(dialogs::app_icon()).size(u(20.)).flex_shrink_0())
+                    // Windows title bars show a 16 px app icon.
+                    .child(img(dialogs::app_icon()).size(u(16.)).flex_shrink_0())
                     .child(bar)
             });
+        let content = h_flex()
+            .flex_1()
+            .h_full()
+            .items_center()
+            .child(left)
+            .child(div().flex_1())
+            // A narrow window keeps the room for the menus; View > Theme
+            // still changes the theme.
+            .when(!Self::compact(window), |this| {
+                this.child(div().pr(u(10.)).child(self.theme_button(cx)))
+            });
 
+        if platform::IS_WINDOWS {
+            return platform::caption::title_band(content, window, cx)
+                .h(u(BAR_HEIGHT))
+                .into_any_element();
+        }
         // Linux draws its own close button; it must ask about unsaved work
         // like the system's close does on Windows and macOS.
         TitleBar::new()
             .h(u(BAR_HEIGHT))
             .on_close_window(|_, window, cx| window.dispatch_action(Box::new(CloseWindow), cx))
-            .child(
-                h_flex()
-                    .flex_1()
-                    .h_full()
-                    .items_center()
-                    .child(left)
-                    .child(div().flex_1())
-                    .child(div().pr(u(10.)).child(self.theme_button(cx))),
-            )
+            .child(content)
+            .into_any_element()
     }
 
     fn theme_button(&self, cx: &App) -> impl IntoElement + use<> {
@@ -819,7 +834,7 @@ impl Workspace {
             .map(|path| path.display().to_string())
             .unwrap_or_else(|| format!("{} (not saved yet)", doc.name))
             .into();
-        let close = Button::new(("close-tab", id))
+        let close = Motion::new(("close-tab", id))
             .ghost()
             .xsmall()
             .size(u(24.))
@@ -962,91 +977,24 @@ impl Workspace {
         }
     }
 
-    /// The line where the learner types for the program, or for the shell.
-    fn console_input(&self, shell: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let console = if shell { &self.shell } else { &self.output };
+    /// The Output or the Shell.
+    pub fn console(&self, shell: bool) -> &Console {
+        if shell { &self.shell } else { &self.output }
+    }
+
+    /// Keys for the answer field, wherever it sits in the log: Up and Down
+    /// bring back earlier answers, and Ctrl+D ends the input.
+    fn answer_keys(
+        &self,
+        shell: bool,
+        body: Stateful<Div>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
         let entity = cx.entity().downgrade();
-        let prompt = if shell {
-            IconName::ChevronRight
-        } else {
-            IconName::CornerDownLeft
-        };
-        // A program waiting for an answer draws the eye to where it goes.
-        let asks = !shell && self.waiting_for_answer();
-        let submit_label = if shell {
-            "Run this line"
-        } else {
-            "Send answer"
-        };
-        let theme = cx.theme();
-        let row = h_flex()
-            .id(if shell { "shell-input" } else { "output-input" })
+        let body = body
             .key_context("ConsoleInput")
-            .flex_shrink_0()
-            .px(u(8.))
-            .py(u(4.))
-            .gap(u(6.))
-            .items_center()
-            .mx(u(10.))
-            .my(u(6.))
-            .rounded(u(12.))
-            .border_1()
-            .border_color(theme.input)
-            .bg(theme.background)
-            .when(asks, |this| {
-                this.border_1()
-                    .border_color(theme.primary)
-                    .bg(theme.primary.opacity(0.06))
-            })
-            .child(Icon::new(prompt).size(u(16.)).text_color(if asks {
-                theme.primary
-            } else {
-                theme.muted_foreground
-            }))
-            .child(
-                div().flex_1().child(
-                    gpui_kit::component::input::Input::new(&console.input)
-                        .aria_label(if shell {
-                            "Python command"
-                        } else {
-                            "Answer for your program"
-                        })
-                        .small()
-                        .appearance(false),
-                ),
-            )
-            .when(!shell, |this| {
-                this.child(
-                    Button::new("end-input")
-                        .ghost()
-                        .xsmall()
-                        .label("End input")
-                        .tooltip_with_action(
-                            "Tell the program there is no more input",
-                            &EndInput,
-                            Some("ConsoleInput"),
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| this.end_input(cx))),
-                )
-            })
-            .child(
-                icon_button("submit-line", IconName::ArrowUp, submit_label)
-                    .primary()
-                    .rounded_full()
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        if shell {
-                            this.send_shell_line(window, cx);
-                        } else {
-                            this.send_answer(window, cx);
-                        }
-                        this.input_for(shell)
-                            .read(cx)
-                            .focus_handle(cx)
-                            .focus(window, cx);
-                    })),
-            );
-        let row = row.on_action(cx.listener(|this, _: &EndInput, _, cx| this.end_input(cx)));
-        Console::history_keys(row, move |older, window, cx| {
+            .on_action(cx.listener(|this, _: &EndInput, _, cx| this.end_input(cx)));
+        Console::history_keys(body, move |older, window, cx| {
             entity
                 .update(cx, |this, cx| {
                     let console = if shell {
@@ -1073,7 +1021,7 @@ impl Workspace {
             cx,
         );
         let shell = self.shell_selected;
-        let clear = icon_button("clear", IconName::Eraser, "Clear").on_click(cx.listener(
+        let clear = header_icon_button("clear", IconName::Eraser, "Clear").on_click(cx.listener(
             move |this, _, _, cx| {
                 if shell {
                     this.shell.clear();
@@ -1083,9 +1031,8 @@ impl Workspace {
                 cx.notify();
             },
         ));
-        let show_input = shell || self.program_running();
-        let input = show_input.then(|| self.console_input(shell, cx));
-        let console = if shell { &self.shell } else { &self.output };
+        let console = self.console(shell);
+        let typing = console.typing();
         let empty = console.log.borrow().is_empty();
         let font_size =
             u(appearance::settings(cx).font_size as f32 - 1.).to_pixels(cx.theme().font_size);
@@ -1094,10 +1041,12 @@ impl Workspace {
             size: font_size,
             line_height: (font_size * 1.55).round(),
         });
+        let answer = console.input.read(cx).focus_handle(cx);
         let hint = if shell {
-            "Type a line of Python below and press Enter to try it at once."
+            "Type a line of Python and press Enter to try it at once."
         } else {
-            "What your program prints will appear here."
+            "Press F5 or Run to start your program. What it prints appears here, \
+             and you type your answers right in it."
         };
         let theme = cx.theme();
         let header = h_flex()
@@ -1107,7 +1056,9 @@ impl Workspace {
                 BAR_HEIGHT
             }))
             .flex_shrink_0()
-            .px(u(8.))
+            // The header's glyph starts on the same edge as the output text.
+            .pl(u(OUTPUT_INSET))
+            .pr(u(6.))
             .gap(u(8.))
             .items_center()
             .justify_between()
@@ -1119,17 +1070,16 @@ impl Workspace {
                     .gap(u(8.))
                     .items_center()
                     .child(
-                        Icon::new(IconName::SquareTerminal)
-                            .size(u(14.))
+                        glyph(IconName::SquareTerminal, INLINE_ICON)
                             .text_color(theme.muted_foreground),
                     )
                     .child(switch),
             )
             .child(clear.disabled(empty));
 
-        let body = if empty {
+        let body = if empty && !typing {
             div()
-                .px(u(12.))
+                .px(u(OUTPUT_INSET))
                 .py(u(8.))
                 .text_size(u(BODY))
                 .text_color(theme.muted_foreground)
@@ -1137,7 +1087,7 @@ impl Workspace {
                 .into_any_element()
         } else {
             log.size_full()
-                .px(u(12.))
+                .px(u(OUTPUT_INSET))
                 .py(u(if matches!(area, DockArea::Full) {
                     2.
                 } else {
@@ -1166,14 +1116,27 @@ impl Workspace {
             })
             .child(header)
             .child(
-                div()
-                    .id("output")
-                    .flex_1()
-                    .min_h_0()
-                    .bg(theme.background)
-                    .child(body),
+                self.answer_keys(
+                    shell,
+                    div()
+                        .id("output")
+                        .flex_1()
+                        .min_h_0()
+                        .bg(theme.background)
+                        // A click anywhere in the log is how the learner gets
+                        // back to typing, as in PyDE 0.3.3.
+                        .when(typing, |this| {
+                            this.cursor_text().on_mouse_down(
+                                MouseButton::Left,
+                                move |_, window, cx| {
+                                    answer.focus(window, cx);
+                                },
+                            )
+                        })
+                        .child(body),
+                    cx,
+                ),
             )
-            .children(input)
             .relative()
             .map(|this| match area {
                 DockArea::Side(_) => this.child(self.divider(Axis::Horizontal, OUTPUT_WIDTH, cx)),
@@ -1258,7 +1221,7 @@ impl Workspace {
         });
         let button =
             |id: &'static str, icon: IconName, label: &'static str, action: Box<dyn Action>| {
-                Button::new(id)
+                Motion::new(id)
                     .ghost()
                     .xsmall()
                     .h(u(28.))
@@ -1382,7 +1345,7 @@ impl Workspace {
         };
         let step =
             |id: &'static str, icon: IconName, tip: &'static str, action: Box<dyn Action>| {
-                Button::new(id)
+                Motion::new(id)
                     .ghost()
                     .xsmall()
                     .size(u(24.))
@@ -1550,6 +1513,10 @@ impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_views(window, cx);
         self.sync_run_menu(window, cx);
+        // The learner types for a running program, and into the Shell at any time.
+        let running = self.program_running();
+        self.output.set_typing(running);
+        self.shell.set_typing(true);
         let layout = panels::layout(cx).clone();
         let side_width = self.side_width(window, cx);
         let compact = Self::compact(window);
@@ -1610,7 +1577,7 @@ impl Render for Workspace {
             self.views_dock(DockArea::Side(side_width), cx)
                 .map(IntoElement::into_any_element)
         };
-        let title_bar = self.title_bar(cx);
+        let title_bar = self.title_bar(window, cx);
         let status_bar = self.status_bar(window, cx);
 
         let theme = cx.theme();
@@ -1628,7 +1595,15 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::focus_editor))
             .on_action(cx.listener(Self::on_close_window))
             .on_action(cx.listener(Self::on_quit))
-            .on_action(|_: &About, window, cx| after_command(window, cx, dialogs::about))
+            .on_action(cx.listener(|this, _: &About, window, cx| {
+                let python = match &this.python {
+                    PythonState::Found(version) => Some(version.clone()),
+                    PythonState::Looking | PythonState::Missing => None,
+                };
+                after_command(window, cx, move |window, cx| {
+                    dialogs::about(python, window, cx)
+                })
+            }))
             .on_action(|_: &OpenSettings, window, cx| after_command(window, cx, dialogs::settings))
             .on_action(|_: &ToggleFullScreen, window, _| window.toggle_fullscreen())
             .on_action(|_: &Minimize, window, _| window.minimize_window())

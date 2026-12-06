@@ -1,6 +1,5 @@
 //! The Edit menu's line commands, and Go to Line.
 
-use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Position, RopeExt as _};
 use gpui_kit::component::{ActiveTheme as _, WindowExt as _, v_flex};
 use gpui_kit::*;
@@ -8,7 +7,7 @@ use pyde_core::edit;
 
 use super::Workspace;
 use crate::actions::*;
-use crate::components::{BODY, u};
+use crate::components::{BODY, label_button, u};
 use crate::dialogs;
 use crate::focus::after_command;
 
@@ -119,6 +118,7 @@ impl Workspace {
 
         let shown = input.clone();
         window.open_dialog(cx, move |dialog, window, cx| {
+            let dialog = dialogs::calm(dialog);
             let go = go.clone();
             dialog
                 .title("Go to Line")
@@ -135,14 +135,11 @@ impl Workspace {
                         .child(Input::new(&shown).aria_label("Line number")),
                 )
                 .footer(dialogs::button_row(
-                    Button::new("go-to-line-ok")
-                        .label("Go")
-                        .on_click(move |_, window, cx| {
-                            go(window, cx);
-                        }),
+                    label_button("go-to-line-ok", "Go").on_click(move |_, window, cx| {
+                        go(window, cx);
+                    }),
                     Some(
-                        Button::new("go-to-line-cancel")
-                            .label("Cancel")
+                        label_button("go-to-line-cancel", "Cancel")
                             .on_click(|_, window, cx| window.close_dialog(cx)),
                     ),
                 ))

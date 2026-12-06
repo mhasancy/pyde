@@ -154,14 +154,16 @@ pub const LIGHT: Palette = Palette {
     error: hex(0xc91038),
     warning: hex(0x885b1e),
     success: hex(0x347227),
+    // PyDE 0.3.3's code colours: Catppuccin Latte hues, made vivid and then
+    // darkened just enough to read on white.
     syntax: Syntax {
-        keyword: hex(0x7041a1),
-        call: hex(0x19569e),
-        string: hex(0x276b4e),
-        number: hex(0x974500),
-        operator: hex(0x176280),
-        name: hex(0x202c3a),
-        comment: hex(0x657185),
+        keyword: hex(0x6f00ff),
+        call: hex(0x0063d0),
+        string: hex(0x167900),
+        number: hex(0xb24100),
+        operator: hex(0x00709c),
+        name: hex(0x1d1d1f),
+        comment: hex(0xa1a1a3),
         class: hex(0x965700),
     },
 };
@@ -180,14 +182,15 @@ pub const DARK: Palette = Palette {
     error: hex(0xf390ac),
     warning: hex(0xf9e2af),
     success: hex(0xa6e3a1),
+    // PyDE 0.3.3's code colours: Catppuccin Mocha hues on the macOS dark grey.
     syntax: Syntax {
         keyword: hex(0xcba6f7),
         call: hex(0x5eabff),
         string: hex(0xa6e3a1),
         number: hex(0xfab387),
         operator: hex(0x89dceb),
-        name: hex(0xf2f5f9),
-        comment: hex(0x95a2b5),
+        name: hex(0xf5f5f7),
+        comment: hex(0x6d6d70),
         class: hex(0xf9e2af),
     },
 };
@@ -243,13 +246,24 @@ mod tests {
                 ("number", code.number),
                 ("operator", code.operator),
                 ("name", code.name),
-                ("comment", code.comment),
                 ("class", code.class),
             ];
             for (what, colour) in words {
                 let ratio = colour.contrast(theme.background);
                 assert!(ratio >= 4.5, "{what}, dark {}: {ratio}", theme.dark);
             }
+        }
+    }
+
+    /// Comments are faded toward the page on purpose, as in PyDE 0.3.3, so
+    /// the code reads first. They must still be plain to see.
+    #[test]
+    fn comments_are_faded_but_visible() {
+        for theme in [&LIGHT, &DARK] {
+            let comment = theme.syntax.comment.contrast(theme.background);
+            let name = theme.syntax.name.contrast(theme.background);
+            assert!(comment >= 2.5, "dark {}: {comment}", theme.dark);
+            assert!(comment < name, "dark {}", theme.dark);
         }
     }
 

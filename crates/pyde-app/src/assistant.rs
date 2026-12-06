@@ -14,7 +14,7 @@ use gpui_kit::*;
 use pyde_core::ai::LocalModelStatus;
 use pyde_core::explain::Explanation;
 
-use crate::components::{BODY, LABEL, TITLE, chip, empty_state, u};
+use crate::components::{BODY, LABEL, Motion, TITLE, chip, empty_state, u};
 use crate::platform;
 use crate::workspace::Workspace;
 
@@ -361,7 +361,7 @@ fn explanation(explained: &Explained, cx: &mut Context<Workspace>) -> impl IntoE
         // The disclosure lines up with the text above it, at the left.
         .items_start()
         .child(
-            Button::new("original-message")
+            Motion::new("original-message")
                 .ghost()
                 .small()
                 .icon(
@@ -396,7 +396,7 @@ fn explanation(explained: &Explained, cx: &mut Context<Workspace>) -> impl IntoE
 }
 
 fn tutor_section(tutor: &Tutor, cx: &mut Context<Workspace>) -> impl IntoElement + use<> {
-    let ask = Button::new("ask-tutor")
+    let ask = Motion::new("ask-tutor")
         .primary()
         .small()
         .label(if matches!(tutor, Tutor::Ready) {
@@ -405,7 +405,7 @@ fn tutor_section(tutor: &Tutor, cx: &mut Context<Workspace>) -> impl IntoElement
             "Ask again"
         })
         .on_click(cx.listener(|this, _, _, cx| this.ask_tutor(cx)));
-    let refresh = Button::new("tutor-refresh")
+    let refresh = Motion::new("tutor-refresh")
         .ghost()
         .xsmall()
         .icon(Icon::new(IconName::RefreshCw).size(u(13.)))

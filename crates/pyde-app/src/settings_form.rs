@@ -5,7 +5,6 @@
 //! the Options dialog, and nothing changes until OK.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{
@@ -17,7 +16,7 @@ use pyde_core::settings::{FONT_SIZES, Settings, TAB_SIZES, UI_SCALES};
 use pyde_core::theme::Mode;
 
 use crate::appearance::{self, step_text_size};
-use crate::components::{BODY, LABEL, SMALL, segmented, u};
+use crate::components::{BODY, LABEL, Motion, SMALL, segmented, u};
 use crate::platform;
 
 const THEMES: [Mode; 3] = [Mode::Light, Mode::Dark, Mode::System];
@@ -270,7 +269,7 @@ impl Render for SettingsForm {
             .gap(u(6.))
             .items_center()
             .child(
-                Button::new("setting-text-smaller")
+                Motion::new("setting-text-smaller")
                     .small()
                     .icon(Icon::new(IconName::Minus))
                     .accessibility_label("Smaller text")
@@ -286,7 +285,7 @@ impl Render for SettingsForm {
                     .child(format!("{} px", draft.font_size)),
             )
             .child(
-                Button::new("setting-text-bigger")
+                Motion::new("setting-text-bigger")
                     .small()
                     .icon(Icon::new(IconName::Plus))
                     .accessibility_label("Bigger text")
@@ -312,7 +311,7 @@ impl Render for SettingsForm {
                 ),
             )
             .child(
-                Button::new("setting-python-test")
+                Motion::new("setting-python-test")
                     .small()
                     .label("Test")
                     .loading(self.python_check == Some(PythonCheck::Checking))

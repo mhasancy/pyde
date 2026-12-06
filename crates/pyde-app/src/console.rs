@@ -1,14 +1,16 @@
 //! One text panel below the editor: Output or Shell.
 //!
 //! A panel is the log of what was printed, drawn as a list that only lays out
-//! the lines on screen and follows new lines as they arrive, and a line where
-//! the learner types an answer, with the answers typed before a key press away.
+//! the lines on screen and follows new lines as they arrive. The learner
+//! types an answer right where the program asked for it, after the question
+//! on the same line, as in PyDE 0.3.3 and in a terminal. The answers typed
+//! before are a key press away.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::input::{InputState, MoveDown, MoveUp};
+use gpui_kit::component::input::{Input, InputState, MoveDown, MoveUp};
+use gpui_kit::component::{ActiveTheme as _, h_flex};
 use gpui_kit::*;
 
 use crate::output::{History, Kind, Line, OutputLog};
@@ -35,12 +37,19 @@ pub struct Console {
     measured: RefCell<Option<LogFont>>,
     /// How many lines the list knows about.
     shown: usize,
+    /// Whether the learner can type into this panel now.
+    typing: bool,
+    /// Whether the list ends with a line of its own for the answer, because
+    /// the log's last line has ended. Otherwise the answer goes after it.
+    tail: bool,
+    /// What a screen reader calls the answer field.
+    label: &'static str,
     pub input: Entity<InputState>,
     pub history: History,
 }
 
 impl Console {
-    pub fn new(placeholder: &'static str, window: &mut Window, cx: &mut App) -> Self {
+    pub fn new(label: &'static str, window: &mut Window, cx: &mut App) -> Self {
         let list = ListState::new(0, ListAlignment::Top, px(OVERDRAW));
         list.set_follow_mode(FollowMode::Tail);
         Self {
@@ -48,9 +57,31 @@ impl Console {
             list,
             measured: RefCell::new(None),
             shown: 0,
-            input: cx.new(|cx| InputState::new(window, cx).placeholder(placeholder)),
+            typing: false,
+            tail: false,
+            label,
+            input: cx.new(|cx| InputState::new(window, cx)),
             history: History::default(),
         }
+    }
+
+    /// Lets the learner type into the panel, or stops them. The answer
+    /// field appears after the last line, or on a line of its own.
+    pub fn set_typing(&mut self, typing: bool) {
+        if self.typing == typing {
+            return;
+        }
+        self.typing = typing;
+        if self.shown > 0 {
+            // The last line gains or loses the field, so it is measured again.
+            self.list.splice(self.shown - 1..self.shown, 1);
+        }
+        self.sync();
+    }
+
+    /// Whether the learner can type into the panel now.
+    pub fn typing(&self) -> bool {
+        self.typing
     }
 
     /// Adds text, and tells the list which lines to draw again.
@@ -77,20 +108,33 @@ impl Console {
 
     /// Brings the list up to date with the log.
     fn sync(&mut self) {
-        let (changes, len) = {
+        let (changes, len, open) = {
             let mut log = self.log.borrow_mut();
-            (log.take_changes(), log.len())
+            (log.take_changes(), log.len(), log.has_open_line())
         };
         if changes.dropped > 0 {
             let gone = changes.dropped.min(self.shown);
             self.list.splice(0..gone, 0);
             self.shown -= gone;
         }
+        // The answer's own line, when there is one, stays after the lines.
         let from = changes.from.unwrap_or(len).min(self.shown);
         if from < self.shown || len != self.shown {
             self.list.splice(from..self.shown, len - from);
             self.shown = len;
         }
+        let tail = self.typing && !open;
+        match (self.tail, tail) {
+            (false, true) => self.list.splice(self.shown..self.shown, 1),
+            (true, false) => self.list.splice(self.shown..self.shown + 1, 0),
+            _ => {}
+        }
+        self.tail = tail;
+    }
+
+    /// How many rows the list draws: the lines, and the answer's own line.
+    pub fn rows(&self) -> usize {
+        self.shown + usize::from(self.tail)
     }
 
     /// Shows the answer typed before the one in the input, or after it.
@@ -121,23 +165,37 @@ impl Console {
         self.log.borrow().ends_with_question()
     }
 
-    /// The lines, drawn in the code font in their colours.
+    /// The lines, drawn in the code font in their colours, with the answer
+    /// field after the last one while the learner can type.
     pub fn log_view(&self, font: LogFont) -> List {
         if needs_remeasure(&mut self.measured.borrow_mut(), &font) {
             self.list.remeasure();
         }
         let log = self.log.clone();
+        let field = self.typing.then(|| (self.input.clone(), self.label));
         list(self.list.clone(), move |index, _, cx| {
             let log = log.borrow();
-            let line = match log.line(index) {
-                Some(line) => line_element(line, cx),
-                None => div().into_any_element(),
+            let last = log.has_open_line().then(|| log.len() - 1);
+            let field = field
+                .as_ref()
+                .filter(|_| last == Some(index) || index >= log.len())
+                .map(|(input, label)| answer_field(input, label, &font, cx));
+            let row = match (log.line(index), field) {
+                (Some(line), Some(field)) => h_flex()
+                    .w_full()
+                    .items_start()
+                    .child(div().min_w_0().child(line_text(line, cx)))
+                    .child(field)
+                    .into_any_element(),
+                (Some(line), None) => line_element(line, cx),
+                (None, Some(field)) => field.into_any_element(),
+                (None, None) => div().into_any_element(),
             };
             div()
                 .font_family(font.family.clone())
                 .text_size(font.size)
                 .line_height(font.line_height)
-                .child(line)
+                .child(row)
                 .into_any_element()
         })
     }
@@ -177,7 +235,37 @@ fn expand_tabs(text: &str, column: &mut usize) -> String {
     out
 }
 
+/// The smallest room left for the answer after a long question, in
+/// characters, so the caret never ends up squeezed out of sight.
+const ANSWER_MIN_CHARS: f32 = 8.;
+
+/// Where the learner types, right after the question. It has no box, like
+/// the rest of the line, and draws the answer as the log will keep it.
+fn answer_field(input: &Entity<InputState>, label: &'static str, font: &LogFont, cx: &App) -> Div {
+    let theme = cx.theme();
+    let field = Input::new(input)
+        .appearance(false)
+        .aria_label(label)
+        .px_0()
+        .py_0()
+        .font_family(font.family.clone())
+        .text_size(font.size)
+        .line_height(font.line_height)
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(theme.success);
+    // `Input::h` sizes a many-line field; the style's height sizes this one.
+    let field = Styled::h(field, font.line_height);
+    div()
+        .flex_1()
+        .min_w(font.size * ANSWER_MIN_CHARS * 0.6)
+        .child(field)
+}
+
 fn line_element(line: &Line, cx: &App) -> AnyElement {
+    div().w_full().child(line_text(line, cx)).into_any_element()
+}
+
+fn line_text(line: &Line, cx: &App) -> StyledText {
     let theme = cx.theme();
     let mut text = String::new();
     let mut highlights = Vec::new();
@@ -191,10 +279,13 @@ fn line_element(line: &Line, cx: &App) -> AnyElement {
             Kind::Answer => theme.success,
             Kind::Note => theme.muted_foreground,
         };
+        // An answer stays as the learner typed it: green and semibold.
+        let font_weight = (span.kind == Kind::Answer).then_some(FontWeight::SEMIBOLD);
         highlights.push((
             start..text.len(),
             HighlightStyle {
                 color: Some(color),
+                font_weight,
                 ..HighlightStyle::default()
             },
         ));
@@ -203,10 +294,7 @@ fn line_element(line: &Line, cx: &App) -> AnyElement {
         // An empty line still takes up a line.
         text.push(' ');
     }
-    div()
-        .w_full()
-        .child(StyledText::new(text).with_highlights(highlights))
-        .into_any_element()
+    StyledText::new(text).with_highlights(highlights)
 }
 
 /// Remembers `font` and says whether the lines already laid out must be

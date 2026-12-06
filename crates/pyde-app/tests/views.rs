@@ -282,3 +282,16 @@ fn the_tools_and_help_dialogs_open() {
         cx.run_until_parked();
     }
 }
+
+/// A dialog rises 8 px as it fades in and a panel slides 16 px, as in PyDE
+/// 0.3.3, at every interface size.
+#[test]
+fn dialogs_and_panels_travel_as_in_pyde_0_3_3() {
+    use gpui_kit::component::ActiveTheme as _;
+    let (_, mut cx) = open();
+    cx.update(|_, cx| {
+        let motion = &cx.theme().motion;
+        assert_eq!(motion.distance_short, pyde_app::components::u(8.));
+        assert_eq!(motion.distance_medium, pyde_app::components::u(16.));
+    });
+}

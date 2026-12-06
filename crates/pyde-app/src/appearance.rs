@@ -6,6 +6,7 @@
 
 use std::borrow::Cow;
 
+use gpui_kit::component::highlighter::LanguageRegistry;
 use gpui_kit::component::theme::{Theme, ThemeMode, ThemeRegistry};
 use gpui_kit::*;
 use pyde_core::settings::Settings;
@@ -25,6 +26,29 @@ const FONTS: [&[u8]; 5] = [
     include_bytes!("../assets/fonts/JetBrainsMono-Bold.ttf"),
     include_bytes!("../assets/fonts/JetBrainsMono-BoldItalic.ttf"),
 ];
+
+/// Inter, the interface font PyDE 0.3.3 drew Windows and Linux in, with every
+/// weight from Thin to Black in one file. Its capitals sit in the middle of
+/// its line, so a label sits in the middle of its button. Segoe UI's sit
+/// almost a pixel low. macOS keeps its own font, as 0.3.3 did.
+#[cfg(not(target_os = "macos"))]
+const UI_FONT: Option<&[u8]> = Some(include_bytes!("../assets/fonts/InterVariable.ttf"));
+#[cfg(target_os = "macos")]
+const UI_FONT: Option<&[u8]> = None;
+
+/// What PyDE 0.3.3 coloured that the stock Python query leaves plain: the
+/// quote marks of a string, drawn bold so a string's ends are easy to find,
+/// and escapes such as `\n`.
+///
+/// The highlighter lets a later capture of a smaller range win over the
+/// string around it, so the quote marks go after the stock query. Of two
+/// captures of the same range the first wins, and the stock query names an
+/// escape `@escape`, which no theme colours, so escapes go before it.
+const PYTHON_QUOTES: &str = "
+(string_start) @string.special.symbol
+(string_end) @string.special.symbol
+";
+const PYTHON_ESCAPES: &str = "(escape_sequence) @string.escape\n";
 
 /// The interface's base size at 100 %. GPUI Kit makes it the window's `rem`,
 /// so every size given in `rem` grows with the "Interface size" setting.
@@ -52,11 +76,16 @@ pub fn persist(cx: &App) -> bool {
 
 /// Loads the fonts and the two themes, and remembers the settings.
 pub fn install(settings: Settings, persist: bool, cx: &mut App) {
-    let fonts = FONTS.iter().map(|font| Cow::Borrowed(*font)).collect();
+    let fonts = FONTS
+        .iter()
+        .chain(UI_FONT.iter())
+        .map(|font| Cow::Borrowed(*font))
+        .collect();
     if let Err(error) = cx.text_system().add_fonts(fonts) {
-        // The system's own monospace font takes over; the app still works.
-        eprintln!("PyDE could not load its code font: {error}");
+        // The system's own fonts take over; the app still works.
+        eprintln!("PyDE could not load its fonts: {error}");
     }
+    extend_python_highlights();
 
     let registry = ThemeRegistry::global_mut(cx);
     registry
@@ -70,6 +99,20 @@ pub fn install(settings: Settings, persist: bool, cx: &mut App) {
 
     cx.set_global(Prefs { settings, persist });
     apply(cx);
+}
+
+/// Adds PyDE's own captures to the Python grammar. The registry is shared by
+/// every window and every test in a process, so this runs once.
+fn extend_python_highlights() {
+    let registry = LanguageRegistry::singleton();
+    let Some(mut python) = registry.language("python") else {
+        return;
+    };
+    if python.highlights.contains("string_start") {
+        return;
+    }
+    python.highlights = format!("{PYTHON_ESCAPES}{}\n{PYTHON_QUOTES}", python.highlights).into();
+    registry.register("python", &python);
 }
 
 /// Puts the current settings into effect: the theme, the fonts and the sizes.
@@ -87,6 +130,9 @@ pub fn apply(cx: &mut App) {
         theme.mono_font_family = platform::mono_font().into();
         theme.font_size = px(BASE_SIZE * scale);
         theme.mono_font_size = px(settings.font_size as f32 * scale);
+        // PyDE 0.3.3 raised a dialog 8 px as it faded in, and slid a panel 16 px.
+        theme.motion.distance_short = crate::components::u(8.);
+        theme.motion.distance_medium = crate::components::u(16.);
     });
     cx.refresh_windows();
 }
@@ -231,11 +277,53 @@ mod tests {
             check("comment", code.comment);
             check("type", code.class);
             assert_eq!(syntax["comment"]["font_style"], "italic");
+            // As in PyDE 0.3.3: words that do something are bold, names medium.
+            for key in ["keyword", "function", "number", "boolean", "operator"] {
+                assert_eq!(syntax[key]["font_weight"], 700, "{name}: {key}");
+            }
+            assert_eq!(syntax["variable"]["font_weight"], 500, "{name}");
             assert_eq!(
                 theme["highlight"]["editor.background"].as_str(),
                 Some(hex(palette.background).as_str())
             );
         }
+    }
+
+    /// A string's quote marks are bold and its escapes coloured, while the
+    /// words inside stay in the plain string style.
+    #[test]
+    fn python_strings_show_bold_quotes_and_coloured_escapes() {
+        use gpui_kit::component::Rope;
+        use gpui_kit::component::highlighter::{HighlightTheme, SyntaxHighlighter};
+
+        extend_python_highlights();
+        let code = "name = \"a\\nb\"\n";
+        let mut highlighter = SyntaxHighlighter::new("python");
+        highlighter.update(None, &Rope::from_str(code), None);
+        let light: HighlightTheme = serde_json::from_value(serde_json::json!({
+            "name": "PyDE Light",
+            "appearance": "light",
+            "style": theme("PyDE Light")["highlight"],
+        }))
+        .expect("the highlight theme parses");
+        let styles = highlighter.styles(&(0..code.len()), &light);
+        let at = |offset: usize| {
+            styles
+                .iter()
+                .rev()
+                .find(|(range, _)| range.contains(&offset))
+                .map(|(_, style)| *style)
+                .unwrap_or_default()
+        };
+        let open = code.find('"').unwrap();
+        let close = code.rfind('"').unwrap();
+        let escape = code.find('\\').unwrap();
+        let inside = open + 1;
+        assert_eq!(at(open).font_weight, Some(FontWeight::BOLD), "{styles:?}");
+        assert_eq!(at(close).font_weight, Some(FontWeight::BOLD), "{styles:?}");
+        assert_ne!(at(inside).font_weight, Some(FontWeight::BOLD), "{styles:?}");
+        assert_eq!(at(inside).color, at(open).color, "{styles:?}");
+        assert_ne!(at(escape).color, at(inside).color, "{styles:?}");
     }
 
     #[test]

@@ -166,9 +166,25 @@ fn a_program_that_asks_gets_the_typed_answer() {
     });
     // The window shows that the program waits for the learner.
     assert!(workspace.read_with(&cx, |this, _| this.waiting_for_answer()));
+    // The answer is typed right after the question, with no line of its own.
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    workspace.read_with(&cx, |this, _| {
+        let output = this.console(false);
+        assert!(output.typing());
+        assert!(output.log.borrow().has_open_line());
+        assert_eq!(output.rows(), output.log.borrow().len());
+    });
     answer(&workspace, &mut cx, false, "Ada");
     wait_for(&workspace, &mut cx, "the program to end", finished);
     assert!(!workspace.read_with(&cx, |this, _| this.waiting_for_answer()));
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    workspace.read_with(&cx, |this, _| {
+        let output = this.console(false);
+        assert!(!output.typing(), "no field once the program has ended");
+        assert_eq!(output.rows(), output.log.borrow().len());
+    });
 
     let output = workspace.read_with(&cx, |this, _| this.output_text());
     assert!(output.contains("Your name? Ada"), "{output}");
@@ -216,6 +232,14 @@ fn the_shell_answers_a_line_of_python() {
     cx.dispatch_action(FocusShell);
     wait_for(&workspace, &mut cx, "the shell's prompt", |this| {
         this.shell_text().contains(">>>")
+    });
+    // The line is typed after the prompt, as in a terminal.
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    workspace.read_with(&cx, |this, _| {
+        let shell = this.console(true);
+        assert!(shell.typing());
+        assert_eq!(shell.rows(), shell.log.borrow().len());
     });
     answer(&workspace, &mut cx, true, "2 + 3");
     wait_for(&workspace, &mut cx, "the shell's answer", |this| {

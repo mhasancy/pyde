@@ -30,7 +30,7 @@ impl Workspace {
         frames: &[FrameInfo],
         jumpable: bool,
         cx: &mut Context<Self>,
-    ) -> Vec<Button> {
+    ) -> Vec<Motion> {
         let muted = cx.theme().muted_foreground;
         let mono = cx.theme().mono_font_family.clone();
         frames
@@ -207,7 +207,7 @@ impl Workspace {
                 cx,
             );
         };
-        let close = Button::new("close-inspector")
+        let close = Motion::new("close-inspector")
             .small()
             .label("Close")
             .on_click(cx.listener(|this, _, _, cx| {

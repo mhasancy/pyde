@@ -125,6 +125,12 @@ impl OutputLog {
             .join("\n")
     }
 
+    /// Whether the last line has not ended yet, so what comes next, an
+    /// answer included, goes on the same line.
+    pub fn has_open_line(&self) -> bool {
+        !self.ended && !self.lines.is_empty()
+    }
+
     /// Whether the program's last words are a line it has not ended, as
     /// `input("Your name? ")` leaves its question: the sign that it waits
     /// for an answer.
@@ -341,6 +347,21 @@ mod tests {
         // An error the program prints is not a question.
         log.push(Kind::Err, "Traceback");
         assert!(!log.ends_with_question());
+    }
+
+    /// The answer field goes after an open line, or on a line of its own.
+    #[test]
+    fn a_line_is_open_until_it_ends() {
+        let mut log = OutputLog::default();
+        assert!(!log.has_open_line(), "empty");
+        log.push(Kind::Out, "Hello\n");
+        assert!(!log.has_open_line(), "ended");
+        log.push(Kind::Out, ">>> ");
+        assert!(log.has_open_line(), "a prompt");
+        log.push(Kind::Answer, "1 + 1\n");
+        assert!(!log.has_open_line(), "answered");
+        log.note("Finished.");
+        assert!(!log.has_open_line(), "a note ends its line");
     }
 
     #[test]

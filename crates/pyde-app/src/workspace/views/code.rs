@@ -360,7 +360,7 @@ impl Workspace {
                         "Not saved yet"
                     }))
                     .child(
-                        Button::new("save-note")
+                        Motion::new("save-note")
                             .small()
                             .label("Save note")
                             .disabled(saved)
@@ -395,7 +395,7 @@ impl Workspace {
                     .small(),
             )
             .child(
-                Button::new("run-with-args")
+                Motion::new("run-with-args")
                     .small()
                     .label("Run with these words")
                     .on_click(
