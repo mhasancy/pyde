@@ -269,7 +269,7 @@ fn the_tools_and_help_dialogs_open() {
         Box::new(VisualizeProgram),
         Box::new(ConfigureInterpreter),
         Box::new(ShowHelp),
-        Box::new(VersionHistory),
+        Box::new(ShowFeatures),
         Box::new(SendFeedback),
     ];
     for action in dialogs {

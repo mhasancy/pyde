@@ -17,8 +17,12 @@ use gpui_kit::*;
 use pyde_core::report::{ErrorReport, FrameInfo, TraceSnapshot, ValueInfo};
 
 use super::{DockArea, Workspace};
-use crate::components::{BAR_HEIGHT, BODY, LABEL, Motion, SMALL, icon_button, rail_button, u};
+use crate::components::{
+    BAR_HEIGHT, BAR_HIT, BODY, ICON, LABEL, Motion, SMALL, icon_button, rail_button, u,
+};
+use crate::motion::reveal;
 use crate::panels::{self, ViewId};
+use gpui_kit::component::scroll::ScrollableElement as _;
 
 /// How many runs the Plotter remembers.
 const HISTORY: usize = 12;
@@ -26,7 +30,7 @@ const HISTORY: usize = 12;
 const MAX_ROWS: usize = 500;
 
 /// The views' icon rail and the open view beside it.
-pub(super) const RAIL_WIDTH: f32 = 48.;
+pub(super) const RAIL_WIDTH: f32 = 40.;
 pub(super) const PANEL_WIDTH: f32 = 320.;
 /// The views' height when they sit below the editor.
 const BOTTOM_HEIGHT: f32 = 240.;
@@ -259,8 +263,9 @@ impl Workspace {
             .border_color(theme.border)
             .children(buttons);
         if bottom {
+            // Lines above and below: one pixel taller, the same room inside.
             rail.flex_row()
-                .h(u(BAR_HEIGHT))
+                .h(u(BAR_HEIGHT + 1.))
                 .px(u(6.))
                 .overflow_x_scroll()
                 .border_t_1()
@@ -269,7 +274,9 @@ impl Workspace {
             rail.flex_col()
                 .w(u(RAIL_WIDTH))
                 .h_full()
-                .pt(u(6.))
+                // The first button lines up with the controls in the
+                // header beside it.
+                .pt(u((BAR_HEIGHT - 1. - BAR_HIT) / 2.))
                 .overflow_y_scroll()
                 .border_l_1()
         }
@@ -294,7 +301,7 @@ impl Workspace {
             .font_weight(FontWeight::SEMIBOLD)
             .child(
                 Icon::new(view.icon())
-                    .size(u(18.))
+                    .size(u(ICON))
                     .text_color(theme.muted_foreground),
             )
             .child(div().flex_1().min_w_0().truncate().child(view.label()))
@@ -304,13 +311,17 @@ impl Workspace {
             .min_w_0()
             .bg(theme.sidebar)
             .child(header)
+            // Choosing another view eases it in.
             .child(
-                div()
-                    .id(SharedString::from(format!("view-{}", view.key())))
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .child(content),
+                reveal(
+                    SharedString::from(format!("reveal-{}", view.key())),
+                    div()
+                        .id(SharedString::from(format!("view-{}", view.key())))
+                        .size_full()
+                        .child(content)
+                        .overflow_y_scrollbar(),
+                )
+                .fill(),
             )
     }
 

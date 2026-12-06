@@ -133,6 +133,9 @@ pub fn apply(cx: &mut App) {
         // PyDE 0.3.3 raised a dialog 8 px as it faded in, and slid a panel 16 px.
         theme.motion.distance_short = crate::components::u(8.);
         theme.motion.distance_medium = crate::components::u(16.);
+        // A learner should see at a glance that there is more to read, so a
+        // scroll bar stays in view instead of showing only while scrolling.
+        theme.scrollbar_mode = gpui_kit::component::scroll::ScrollbarMode::Always;
     });
     cx.refresh_windows();
 }

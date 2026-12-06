@@ -4,10 +4,10 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::dialog::{Dialog, DialogEntrance};
 use gpui_kit::component::notification::Notification;
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 
-use crate::components::{BODY, INLINE_ICON, LABEL, Motion, TITLE, glyph, label_button, u};
+use crate::components::{BODY, LABEL, Motion, SMALL, SMALL_ICON, TITLE, glyph, label_button, u};
 use crate::platform::{self, SettingsStyle};
 use crate::settings_form::{self, SettingsForm};
 use crate::{about, appearance};
@@ -36,7 +36,7 @@ pub fn button_row(ok: Motion, cancel: Option<Motion>) -> impl IntoElement {
 }
 
 /// Every dialog's buttons, pinned below its content so they never scroll
-/// away. A `utility` button that does not answer the dialog, such as Test or
+/// away, under a line across the dialog. A `utility` button that does not answer the dialog, such as Test or
 /// Copy, sits alone on the left. The answers sit on the right in the system's
 /// order: the main one (the first of `actions`, drawn in the accent) first on
 /// Windows and Linux and last on macOS, and Cancel or Close at the far end
@@ -58,12 +58,37 @@ pub fn footer(utility: Option<Motion>, actions: Vec<Motion>, cancel: Option<Moti
         actions.reverse();
         answers.children(cancel).children(actions)
     };
-    h_flex()
+    v_flex()
         .w_full()
-        .gap(u(8.))
-        .justify_between()
-        .child(div().children(utility))
-        .child(answers)
+        .gap(px(DIALOG_PADDING))
+        .child(FooterRule)
+        .child(
+            h_flex()
+                .w_full()
+                .gap(u(8.))
+                .justify_between()
+                .child(div().children(utility))
+                .child(answers),
+        )
+}
+
+/// GPUI Kit's dialog padding, which it sets in pixels, not in the interface
+/// size.
+pub const DIALOG_PADDING: f32 = 16.;
+
+/// The line between a dialog's content and its buttons, from edge to edge as
+/// desktop dialogs draw it. It reads the theme when drawn, so `footer` needs
+/// none.
+#[derive(IntoElement)]
+struct FooterRule;
+
+impl RenderOnce for FooterRule {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        div()
+            .h(px(1.))
+            .mx(px(-DIALOG_PADDING))
+            .bg(cx.theme().border)
+    }
 }
 
 pub fn app_icon() -> std::sync::Arc<Image> {
@@ -87,22 +112,10 @@ fn copy_button(id: &'static str, what: &'static str, text: String) -> Motion {
         .xsmall()
         .size(u(24.))
         .p_0()
-        .child(glyph(IconName::Copy, 14.))
+        .child(glyph(IconName::Copy, SMALL_ICON))
         .accessibility_label(what)
         .tooltip(what)
         .on_click(move |_, window, cx| copy(text.clone(), window, cx))
-}
-
-/// A round outlined button that opens a way to reach the author.
-fn contact_button(id: &'static str, label: &'static str, icon: Icon, url: String) -> Motion {
-    Motion::new(id)
-        .outline()
-        .size(u(36.))
-        .p_0()
-        .child(icon.size(u(INLINE_ICON)))
-        .accessibility_label(label)
-        .tooltip(label)
-        .on_click(move |_, _, cx| cx.open_url(&url))
 }
 
 /// A line across the dialog between its parts.
@@ -110,8 +123,28 @@ fn rule(cx: &App) -> Div {
     div().w_full().h(px(1.)).bg(cx.theme().border)
 }
 
-/// About PyDE: the app, the Python it uses, its author and its licence, as
-/// PyDE 0.3.3 showed them. `python` is the version found, if one was.
+/// One fact in About: its name on the left, the fact on the right.
+fn fact(name: &'static str, value: impl IntoElement, cx: &App) -> Div {
+    h_flex()
+        .w_full()
+        .min_h(u(28.))
+        .gap(u(16.))
+        .items_center()
+        .justify_between()
+        .text_size(u(LABEL))
+        .child(
+            div()
+                .flex_shrink_0()
+                .text_color(cx.theme().muted_foreground)
+                .child(name),
+        )
+        .child(h_flex().min_w_0().gap(u(2.)).items_center().child(value))
+}
+
+/// About PyDE, laid out as desktop apps lay it out: the icon, the name and
+/// what it is, then its version, the Python it found, the system, and how to
+/// write to the author, then the copyright and licence. `python` is the
+/// version found, if one was.
 pub fn about(python: Option<String>, window: &mut Window, cx: &mut App) {
     let icon = app_icon();
     window.open_dialog(cx, move |dialog, window, cx| {
@@ -122,135 +155,93 @@ pub fn about(python: Option<String>, window: &mut Window, cx: &mut App) {
         let header = v_flex()
             .gap(u(4.))
             .items_center()
-            .child(img(icon.clone()).size(u(64.)).mb(u(4.)))
+            .child(img(icon.clone()).size(u(64.)).mb(u(6.)))
             .child(
                 div()
-                    .text_size(u(TITLE + 6.))
+                    .text_size(u(TITLE + 4.))
                     .font_weight(FontWeight::BOLD)
                     .child(about::NAME),
             )
             .child(
-                h_flex()
-                    .gap(u(2.))
-                    .items_center()
-                    .text_size(u(LABEL))
-                    .text_color(muted)
-                    .child(format!("Version {}", about::version()))
-                    .child(copy_button("about-copy-details", "Copy details", details)),
-            )
-            .child(div().text_size(u(BODY)).child(about::TAGLINE))
-            .child(
                 div()
-                    .text_size(u(LABEL))
+                    .text_size(u(BODY))
                     .text_color(muted)
-                    .child(about::python_line(python.as_deref())),
+                    .child(about::TAGLINE),
             );
-        let contacts = v_flex()
-            .gap(u(8.))
-            .items_center()
-            .child(
-                h_flex()
-                    .gap(u(8.))
-                    .items_center()
-                    .child(contact_button(
-                        "about-whatsapp",
-                        "WhatsApp",
-                        glyph(IconName::MessageCircle, INLINE_ICON),
-                        about::whatsapp_link(),
-                    ))
-                    .child(contact_button(
-                        "about-email",
-                        "Email",
-                        glyph(IconName::Mail, INLINE_ICON),
-                        about::email_link(),
-                    ))
-                    .child(div().mx(u(4.)).w(px(1.)).h(u(20.)).bg(theme.border))
-                    .child(contact_button(
-                        "about-website",
-                        "Website",
-                        glyph(IconName::Globe, INLINE_ICON),
-                        about::WEBSITE.to_string(),
-                    ))
-                    .child(contact_button(
-                        "about-linkedin",
-                        "LinkedIn",
-                        Icon::empty().data(about::LINKEDIN_SVG),
-                        about::LINKEDIN.to_string(),
-                    )),
-            )
-            .child(
-                h_flex()
-                    .flex_wrap()
-                    .justify_center()
-                    .gap(u(12.))
-                    .text_size(u(LABEL))
-                    .text_color(muted)
-                    .child(
-                        h_flex()
-                            .gap(u(2.))
-                            .items_center()
-                            .child(about::EMAIL)
-                            .child(copy_button(
-                                "about-copy-email",
-                                "Copy email address",
-                                about::EMAIL.to_string(),
-                            )),
-                    )
-                    .child(
-                        h_flex()
-                            .gap(u(2.))
-                            .items_center()
-                            .child(about::whatsapp_number())
-                            .child(copy_button(
-                                "about-copy-whatsapp",
-                                "Copy WhatsApp number",
-                                about::whatsapp_number(),
-                            )),
-                    ),
-            );
-        let licence = v_flex()
-            .gap(u(8.))
-            .items_center()
-            .text_size(u(LABEL))
-            .text_color(muted)
-            .child(about::copyright())
+        let email = Motion::new("about-email")
+            .ghost()
+            .xsmall()
+            .h(u(24.))
+            .px(u(6.))
             .child(
                 h_flex()
                     .gap(u(6.))
                     .items_center()
-                    .child("Released under the")
-                    .child(
-                        h_flex()
-                            .gap(u(4.))
-                            .items_center()
-                            .px(u(6.))
-                            .py(u(2.))
-                            .rounded(u(6.))
-                            .border_1()
-                            .border_color(theme.border)
-                            .bg(theme.muted)
-                            .text_color(theme.foreground)
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(glyph(IconName::Scale, 12.))
-                            .child(format!("{} License", about::LICENSE)),
-                    ),
-            );
+                    .text_size(u(LABEL))
+                    .text_color(theme.link)
+                    .child(glyph(IconName::Mail, SMALL_ICON))
+                    .child(about::EMAIL),
+            )
+            .accessibility_label("Write an email to the author")
+            .tooltip("Write an email")
+            .on_click(|_, _, cx| cx.open_url(&about::email_link()));
+        let facts = v_flex()
+            .gap(u(2.))
+            .child(fact("Version", div().child(about::version()), cx))
+            .child(fact("Released", div().child(about::RELEASE_DATE), cx))
+            .child(fact(
+                "Python",
+                div()
+                    .truncate()
+                    .child(about::python_line(python.as_deref())),
+                cx,
+            ))
+            .child(fact("System", div().child(about::system()), cx))
+            .child(fact(
+                "Contact",
+                h_flex()
+                    .gap(u(2.))
+                    .items_center()
+                    .child(email)
+                    .child(copy_button(
+                        "about-copy-email",
+                        "Copy email address",
+                        about::EMAIL.to_string(),
+                    )),
+                cx,
+            ));
+        let licence = div()
+            .w_full()
+            .text_center()
+            .text_size(u(SMALL))
+            .text_color(muted)
+            .child(format!(
+                "{}. Released under the {} License.",
+                about::copyright(),
+                about::LICENSE
+            ));
+        let copy_details = label_button("about-copy-details", "Copy details")
+            .on_click(move |_, window, cx| copy(details.clone(), window, cx));
         dialog
             .title("About PyDE")
-            .w(width(window, 424.))
+            .w(width(window, 400.))
             .child(
                 v_flex()
                     .gap(u(16.))
                     .pt(u(8.))
-                    .pb(u(12.))
+                    .pb(u(4.))
                     .child(header)
                     .child(rule(cx))
-                    .child(contacts)
+                    .child(facts)
                     .child(rule(cx))
                     .child(licence),
             )
-            .footer(button_row(
-                label_button("about-ok", "OK").on_click(|_, window, cx| window.close_dialog(cx)),
+            .footer(footer(
+                Some(copy_details),
+                vec![
+                    label_button("about-ok", "OK")
+                        .on_click(|_, window, cx| window.close_dialog(cx)),
+                ],
                 None,
             ))
     });
@@ -309,6 +300,30 @@ mod tests {
                 source.matches("calm(dialog)").count(),
                 "a dialog in {file} opens without `calm`"
             );
+        }
+    }
+
+    /// Every dialog's buttons sit under the line `footer` draws.
+    #[test]
+    fn every_dialog_footer_has_its_line() {
+        for (file, source) in [
+            ("dialogs.rs", include_str!("dialogs.rs")),
+            ("tools.rs", include_str!("tools.rs")),
+            ("workspace/editing.rs", include_str!("workspace/editing.rs")),
+        ] {
+            for (at, _) in source.match_indices(".footer(") {
+                // This test's own text names the call in quotes.
+                if source[..at].ends_with('"') {
+                    continue;
+                }
+                let next = source[at + ".footer(".len()..].trim_start();
+                assert!(
+                    next.starts_with("footer(")
+                        || next.starts_with("button_row(")
+                        || next.starts_with("dialogs::button_row("),
+                    "a dialog in {file} draws its own footer"
+                );
+            }
         }
     }
 

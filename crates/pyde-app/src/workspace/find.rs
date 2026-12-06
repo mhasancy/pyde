@@ -4,9 +4,7 @@
 use std::ops::Range;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{
-    Input, InputEvent, InputState, RangeDecoration, RangeDecorationStyle,
-};
+use gpui_kit::component::input::{InputEvent, InputState, RangeDecoration, RangeDecorationStyle};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
@@ -14,7 +12,8 @@ use pyde_core::search::{self, Search, SearchOptions};
 
 use super::Workspace;
 use crate::actions::*;
-use crate::components::{LABEL, Motion, SMALL, icon_button, u};
+use crate::components::{LABEL, Motion, SMALL, SMALL_ICON, icon_button, u};
+use crate::field::field;
 use crate::focus::focus_after_command;
 
 /// The find bar's state. Its matches belong to the file on show.
@@ -323,18 +322,16 @@ impl Workspace {
             theme.muted_foreground
         };
         let field = |input: &Entity<InputState>, icon: IconName, suffix: Option<Div>| {
-            let mut field = Input::new(input)
-                .aria_label(if suffix.is_some() {
-                    "Find"
-                } else {
-                    "Replace with"
-                })
-                .small()
-                .prefix(
-                    Icon::new(icon)
-                        .size(u(14.))
-                        .text_color(theme.muted_foreground),
-                );
+            let (id, name) = if suffix.is_some() {
+                ("find-query", "Find")
+            } else {
+                ("find-replacement", "Replace with")
+            };
+            let mut field = field(id, input, name).prefix(
+                Icon::new(icon)
+                    .size(u(SMALL_ICON))
+                    .text_color(theme.muted_foreground),
+            );
             if let Some(suffix) = suffix {
                 field = field.suffix(suffix);
             }

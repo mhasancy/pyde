@@ -13,7 +13,7 @@ Priority: P1 is visible in every session or is missing information. P2 is a visi
 | 1 | P1 | `gpui-component-0.12.0/src/title_bar.rs:20, :263, :297`, used from `crates/pyde-app/src/workspace/mod.rs:782` | Minimise, Maximise and Close are narrower than in other Windows apps, and their glyphs look heavy and small-boxed. | The kit draws each caption button as `TITLE_BAR_HEIGHT` (34px) wide, with the kit's `small` icon. PyDE's band is 44px tall, so each button is 34 wide by 44 tall. Windows 11 uses 46px-wide buttons with 10px glyphs. |
 | 2 | P1 | `title_bar.rs:208-231` | Close turns PyDE's danger red (`#c91038`) on hover, not the Windows close red. Minimise and Maximise use the secondary control fill. | The kit takes caption hover colours from the theme's `danger` and `secondary_hover`. |
 | 3 | P1 | `crates/pyde-app/src/platform/mod.rs:154-160` | Nothing yet, but layout and drag areas use the wrong reserved width. | `caption_buttons_width()` returns `TITLE_BAR_HEIGHT * 3` (102px). It should be 3 x 46 = 138px. |
-| 4 | P1 | `crates/pyde-app/src/dialogs.rs:69-108` | About shows only the icon, name, version and tagline. | The Rust rebuild never ported the rest of the original About (`origin/main:src/features/about/about-dialog.tsx`, `src/config/about.ts`). Missing: a Copy version info button, the four contact buttons (WhatsApp, Email, Website, LinkedIn) with tooltips, the email address and WhatsApp number as copyable text, the copyright line with the author's name, and "Released under the MIT License". |
+| 4 | P1 | `crates/pyde-app/src/dialogs.rs:69-108` | About shows only the icon, name, version and tagline. | The Rust rebuild never ported the rest of the original About (`origin/main:src/features/about/about-dialog.tsx`, `src/config/about.ts`). Missing: a Copy version info button, contact buttons with tooltips, the email address as copyable text, the copyright line with the author's name, and "Released under the MIT License". |
 | 5 | P1 | `components.rs:46-70` (Run), `components.rs:108-147` (segmented), `dialogs.rs:25-58` (footer buttons), `workspace/mod.rs:1020-1030` (End input) | Button labels (OK, Run, Output and Shell, End input) look off-centre, mostly a pixel low or high. | The kit centres the text box (`button.rs:700-702`) with a line height of 1.25 (`button.rs:786`), and several of PyDE's buttons put the label in a child `div` with its own text size. The text box is centred, but the ink is not, because Segoe UI's ascent and descent are unequal at these sizes. This will be measured in step 1 before any fix is applied. |
 | 6 | P1 | Every caller of `Button::new` (23 dialog and footer uses in `dialogs.rs`, `tools.rs` and `workspace/editing.rs`, plus the workspace) | Buttons of the same role differ in height and padding. Dialog buttons are 32px with kit padding, End input is 20px, segments are 26px, and Run is 32px with its own padding. | There is no single PyDE button builder. Each call site sets its own size, and `icon_button` uses the kit's `.small()` density and then overrides the size again (`components.rs:73-85`). |
 | 7 | P2 | `gpui-component-0.12.0/src/styled.rs:250-262` | The focused OK button in About has a blue border with a pale blue band pressed against it, which reads as a doubled outline. | `focus_style` recolours the border to `ring` and paints a 50% ring flush outside it (`FOCUS_RING_OPACITY = 0.5`), with no gap. |
@@ -58,7 +58,7 @@ Add a `caption_buttons` element in `crates/pyde-app/src/platform/` and stop usin
 
 ### 3. About, restored (fix 4, and 12)
 
-- Move the author details into one `about` module (`crates/pyde-app/src/about.rs`) with the same fields as the original `about.ts`: app name, tagline, licence, copyright year, author name, website, email, LinkedIn and WhatsApp.
+- Move the author details into one `about` module (`crates/pyde-app/src/about.rs`) with the same fields as the original `about.ts`: app name, tagline, licence, copyright year, author name and email.
 - The body, top to bottom: 64px icon, PyDE, the version line with a Copy details button, the tagline, and a new line for the Python in use ("Python 3.12.4", or "Python not found yet. Choose one in Options."). Then a rule, the four contact buttons with tooltips and accessible names, and the email and number as small copyable text. Then a rule, the copyright line, and "Released under the MIT License" as a neutral chip.
 - Copy details copies the PyDE version, the Windows version and the Python version and path, which is what a bug report needs. A "Copied" tooltip confirms it.
 - The footer's bottom inset matches the top (24px), and OK goes through the new button builder.
@@ -110,7 +110,7 @@ In every capture:
 
 ## Before you approve
 
-- The About contact details (email, WhatsApp number, website and LinkedIn) are copied from `origin/main:src/config/about.ts`. Confirm they are still the ones you want shown in the app.
+- About gives the author's email as its only contact.
 - Choose the tagline: keep "A calm place to learn Python." or bring back the original.
 - The Windows caption glyphs come from the system icon font, which matches native apps exactly. If you would rather keep every glyph inside the app's own icon set, the kit's icons at 10px are the fallback.
 

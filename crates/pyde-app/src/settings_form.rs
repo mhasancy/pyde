@@ -5,7 +5,7 @@
 //! the Options dialog, and nothing changes until OK.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, Sizable as _, TitleBar, h_flex, v_flex,
@@ -16,8 +16,10 @@ use pyde_core::settings::{FONT_SIZES, Settings, TAB_SIZES, UI_SCALES};
 use pyde_core::theme::Mode;
 
 use crate::appearance::{self, step_text_size};
-use crate::components::{BODY, LABEL, Motion, SMALL, segmented, u};
+use crate::components::{BODY, LABEL, Motion, SMALL, SMALL_ICON, label_button, segmented, u};
+use crate::field::field;
 use crate::platform;
+use gpui_kit::component::scroll::ScrollableElement as _;
 
 const THEMES: [Mode; 3] = [Mode::Light, Mode::Dark, Mode::System];
 
@@ -271,7 +273,7 @@ impl Render for SettingsForm {
             .child(
                 Motion::new("setting-text-smaller")
                     .small()
-                    .icon(Icon::new(IconName::Minus))
+                    .icon(Icon::new(IconName::Minus).size(u(SMALL_ICON)))
                     .accessibility_label("Smaller text")
                     .tooltip("Smaller")
                     .disabled(draft.font_size <= FONT_SIZES.0)
@@ -287,7 +289,7 @@ impl Render for SettingsForm {
             .child(
                 Motion::new("setting-text-bigger")
                     .small()
-                    .icon(Icon::new(IconName::Plus))
+                    .icon(Icon::new(IconName::Plus).size(u(SMALL_ICON)))
                     .accessibility_label("Bigger text")
                     .tooltip("Bigger")
                     .disabled(draft.font_size >= FONT_SIZES.1)
@@ -304,16 +306,18 @@ impl Render for SettingsForm {
             .gap(u(6.))
             .items_center()
             .child(
-                div().w(u(190.)).max_w(relative(0.72)).min_w_0().child(
-                    Input::new(&self.python_path)
-                        .aria_label("Path to Python")
-                        .small(),
-                ),
+                div()
+                    .w(u(190.))
+                    .max_w(relative(0.72))
+                    .min_w_0()
+                    .child(field(
+                        "setting-python-path",
+                        &self.python_path,
+                        "Path to Python",
+                    )),
             )
             .child(
-                Motion::new("setting-python-test")
-                    .small()
-                    .label("Test")
+                label_button("setting-python-test", "Test")
                     .loading(self.python_check == Some(PythonCheck::Checking))
                     .on_click(cx.listener(|this, _, _, cx| this.test_python(cx))),
             );
@@ -327,11 +331,11 @@ impl Render for SettingsForm {
             PythonCheck::Fails(problem) => Some((theme.danger, problem.clone())),
         });
 
-        let model = div().w(u(190.)).max_w(relative(1.)).child(
-            Input::new(&self.local_model)
-                .aria_label("Local tutor model")
-                .small(),
-        );
+        let model = div().w(u(190.)).max_w(relative(1.)).child(field(
+            "setting-local-model",
+            &self.local_model,
+            "Local tutor model",
+        ));
 
         v_flex()
             .id("settings-form")
@@ -430,9 +434,9 @@ impl Render for SettingsWindow {
                 div()
                     .id("settings-scroll")
                     .flex_1()
-                    .overflow_y_scroll()
                     .p(u(20.))
-                    .child(self.form.clone()),
+                    .child(self.form.clone())
+                    .overflow_y_scrollbar(),
             )
     }
 }

@@ -89,7 +89,25 @@ pub fn menus(theme: Mode, recent: &[PathBuf], layout: &Layout, run: RunMenu) -> 
         tools_menu(),
         help_menu(),
     ]);
+    // Windows and Linux: Theme has its own place in the menu bar, after
+    // Help, where the band's palette button was. macOS keeps Help last, as
+    // every Mac app does, and puts Theme under View.
+    if !IS_MAC {
+        all.push(theme_menu(theme));
+    }
     all
+}
+
+/// Light, Dark, or the computer's own choice, with the current one ticked.
+fn theme_menu(theme: Mode) -> Menu {
+    menu(
+        "Theme",
+        vec![
+            ready(Mode::Light.label(), UseLight).checked(theme == Mode::Light),
+            ready(Mode::Dark.label(), UseDark).checked(theme == Mode::Dark),
+            ready(Mode::System.label(), UseSystem).checked(theme == Mode::System),
+        ],
+    )
 }
 
 /// macOS only: About, Settings, the system's Services, Hide and Quit.
@@ -233,32 +251,26 @@ fn view_menu(theme: Mode, layout: &Layout) -> Menu {
         );
     }
     let views = menu("Views", views);
-    let themes = menu(
-        "Theme",
-        vec![
-            ready(Mode::Light.label(), UseLight).checked(theme == Mode::Light),
-            ready(Mode::Dark.label(), UseDark).checked(theme == Mode::Dark),
-            ready(Mode::System.label(), UseSystem).checked(theme == Mode::System),
-        ],
-    );
-    menu(
-        "View",
-        vec![
-            MenuItem::submenu(views),
-            ready("Output and Shell", ToggleOutput).checked(layout.output_open),
-            ready("Swap Output and Views", SwapPanels).checked(layout.swapped),
-            MenuItem::separator(),
-            MenuItem::submenu(themes),
-            ready("Increase Text Size", IncreaseTextSize),
-            ready("Decrease Text Size", DecreaseTextSize),
-            MenuItem::separator(),
-            ready("Focus Editor", FocusEditor),
-            ready("Focus Shell", FocusShell),
-            MenuItem::separator(),
-            ready("Enter Full Screen", ToggleFullScreen),
-            ready("Minimize", Minimize),
-        ],
-    )
+    let mut items = vec![
+        MenuItem::submenu(views),
+        ready("Output and Shell", ToggleOutput).checked(layout.output_open),
+        ready("Swap Output and Views", SwapPanels).checked(layout.swapped),
+        MenuItem::separator(),
+    ];
+    if IS_MAC {
+        items.push(MenuItem::submenu(theme_menu(theme)));
+    }
+    items.extend([
+        ready("Increase Text Size", IncreaseTextSize),
+        ready("Decrease Text Size", DecreaseTextSize),
+        MenuItem::separator(),
+        ready("Focus Editor", FocusEditor),
+        ready("Focus Shell", FocusShell),
+        MenuItem::separator(),
+        ready("Enter Full Screen", ToggleFullScreen),
+        ready("Minimize", Minimize),
+    ]);
+    menu("View", items)
 }
 
 fn run_menu(run: RunMenu) -> Menu {
@@ -313,7 +325,7 @@ fn tools_menu() -> Menu {
 fn help_menu() -> Menu {
     let mut items = vec![
         ready("PyDE Help", ShowHelp),
-        ready("Version History", VersionHistory),
+        ready("PyDE Features", ShowFeatures),
         MenuItem::separator(),
         ready("Send Feedback…", SendFeedback),
         ready("Check for Updates…", CheckForUpdates),
@@ -510,7 +522,7 @@ mod tests {
             "Open System Shell…",
             "Open PyDE Program Folder…",
             "PyDE Help",
-            "Version History",
+            "PyDE Features",
             "Send Feedback…",
             "Check for Updates…",
             "About PyDE",
@@ -543,8 +555,15 @@ mod tests {
             assert_eq!(place("About PyDE").as_deref(), Some("Help"));
         }
         let titles: Vec<_> = menus.iter().map(|m| m.name.to_string()).collect();
-        let tail = &titles[titles.len() - 6..];
-        assert_eq!(tail, ["File", "Edit", "View", "Run", "Tools", "Help"]);
+        if IS_MAC {
+            let tail = &titles[titles.len() - 6..];
+            assert_eq!(tail, ["File", "Edit", "View", "Run", "Tools", "Help"]);
+        } else {
+            assert_eq!(
+                titles,
+                ["File", "Edit", "View", "Run", "Tools", "Help", "Theme"]
+            );
+        }
     }
 
     #[test]

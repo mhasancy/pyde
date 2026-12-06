@@ -14,7 +14,8 @@ use gpui_kit::*;
 use pyde_core::ai::LocalModelStatus;
 use pyde_core::explain::Explanation;
 
-use crate::components::{BODY, LABEL, Motion, TITLE, chip, empty_state, u};
+use crate::components::{BODY, ICON, LABEL, Motion, SMALL_ICON, TITLE, chip, empty_state, u};
+use crate::motion::reveal;
 use crate::platform;
 use crate::workspace::Workspace;
 
@@ -106,7 +107,19 @@ impl Explained {
 /// The panel's content for what the Assistant has to say. `asks` is true
 /// while the running program waits for an answer.
 pub fn content(advice: &Advice, asks: bool, cx: &mut Context<Workspace>) -> AnyElement {
-    match advice {
+    // Each new state eases in: a run starting, an error explained.
+    let key: SharedString = match advice {
+        Advice::Idle => "assistant-idle".into(),
+        Advice::Running if asks => "assistant-asks".into(),
+        Advice::Running => "assistant-running".into(),
+        Advice::AllGood => "assistant-good".into(),
+        Advice::Explained(explained) => format!(
+            "assistant-{}-{:?}",
+            explained.explanation.error_type, explained.explanation.line
+        )
+        .into(),
+    };
+    let state = match advice {
         Advice::Idle => empty_state(
             "Run your program",
             "If Python finds a problem, you’ll see what happened and how to fix it here.",
@@ -127,7 +140,8 @@ pub fn content(advice: &Advice, asks: bool, cx: &mut Context<Workspace>) -> AnyE
         .into_any_element(),
         Advice::AllGood => all_good(cx).into_any_element(),
         Advice::Explained(explained) => explanation(explained, cx).into_any_element(),
-    }
+    };
+    reveal(key, state).into_any_element()
 }
 
 /// The running state. The spinner turns, so it never looks stuck, and stands
@@ -140,7 +154,7 @@ fn running(title: &'static str, hint: &'static str, cx: &App) -> impl IntoElemen
         .child(
             // The same box as the other states' icons, so the words line up.
             div()
-                .size(u(18.))
+                .size(u(ICON))
                 .flex_shrink_0()
                 .flex()
                 .items_center()
@@ -178,7 +192,7 @@ fn all_good(cx: &App) -> impl IntoElement + use<> {
         .items_start()
         .child(
             Icon::new(IconName::CircleCheck)
-                .size(u(18.))
+                .size(u(ICON))
                 .text_color(theme.success),
         )
         .child(
@@ -348,7 +362,7 @@ fn explanation(explained: &Explained, cx: &mut Context<Workspace>) -> impl IntoE
                     .child(div().min_w_0().whitespace_normal().text_left().child(label))
                     .child(
                         Icon::new(IconName::ExternalLink)
-                            .size(u(12.))
+                            .size(u(SMALL_ICON))
                             .flex_shrink_0()
                             .mt(u(2.)),
                     ),
@@ -370,7 +384,7 @@ fn explanation(explained: &Explained, cx: &mut Context<Workspace>) -> impl IntoE
                     } else {
                         IconName::ChevronRight
                     })
-                    .size(u(12.)),
+                    .size(u(SMALL_ICON)),
                 )
                 .label("Python's original message")
                 .text_color(muted)
@@ -408,7 +422,7 @@ fn tutor_section(tutor: &Tutor, cx: &mut Context<Workspace>) -> impl IntoElement
     let refresh = Motion::new("tutor-refresh")
         .ghost()
         .xsmall()
-        .icon(Icon::new(IconName::RefreshCw).size(u(13.)))
+        .icon(Icon::new(IconName::RefreshCw).size(u(SMALL_ICON)))
         .accessibility_label("Look for the tutor again")
         .tooltip("Look for the tutor again")
         .on_click(cx.listener(|this, _, _, cx| this.check_tutor(cx)));
@@ -481,7 +495,7 @@ fn tutor_section(tutor: &Tutor, cx: &mut Context<Workspace>) -> impl IntoElement
                         .items_center()
                         .text_size(u(BODY))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child(Icon::new(IconName::GraduationCap).size(u(14.)))
+                        .child(Icon::new(IconName::GraduationCap).size(u(SMALL_ICON)))
                         .child("Local tutor"),
                 )
                 .child(refresh),

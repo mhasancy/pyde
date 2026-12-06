@@ -13,7 +13,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui_kit::base::{Transition, transition};
+use gpui_kit::base::{Keyframe, Keyframes, Timing, Transition, animate_keyframes, transition};
 use gpui_kit::component::button::{
     Button, ButtonCustomVariant, ButtonRounded, ButtonVariant, ButtonVariants,
 };
@@ -28,6 +28,10 @@ use crate::components::u;
 
 /// How long a change of colour takes: PyDE 0.3.3's `--motion-fast`.
 pub const FAST: Duration = Duration::from_millis(120);
+/// How long new content takes to settle: PyDE 0.3.3's `--motion-normal`.
+pub const NORMAL: Duration = Duration::from_millis(180);
+/// How far new content rises as it fades in.
+pub const RISE: f32 = 4.;
 /// How small a pressed button gets, as PyDE 0.3.3 scaled it.
 pub const PRESS_SCALE: f32 = 0.97;
 /// The focus ring's width and the gap between it and the button.
@@ -513,6 +517,58 @@ impl RenderOnce for Face {
             .children(ring)
             .child(layer)
             .child(button)
+    }
+}
+
+/// Content that fades in and rises [`RISE`] px into place over [`NORMAL`]
+/// whenever `key` is new: a different view, the other console, a bar that
+/// has just opened. The same key drawn again stays still. With reduced
+/// motion the content is simply there.
+pub fn reveal(key: impl Into<ElementId>, content: impl IntoElement) -> Reveal {
+    Reveal {
+        key: key.into(),
+        content: content.into_any_element(),
+        fill: false,
+    }
+}
+
+#[derive(IntoElement)]
+pub struct Reveal {
+    key: ElementId,
+    content: AnyElement,
+    fill: bool,
+}
+
+impl Reveal {
+    /// Take the room left in a column, as a panel's body does.
+    pub fn fill(mut self) -> Self {
+        self.fill = true;
+        self
+    }
+}
+
+impl RenderOnce for Reveal {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let frames = Keyframes::try_new([Keyframe::new(0., 0f32), Keyframe::new(1., 1f32)])
+            .expect("two frames, in order");
+        let easing = cx.theme().motion_tokens().easing_enter.clone();
+        let shown = animate_keyframes(
+            (self.key, "reveal"),
+            &frames,
+            Timing::new(NORMAL).ease(easing),
+            window,
+            cx,
+        )
+        .value;
+        div()
+            .relative()
+            .flex()
+            .flex_col()
+            .min_w_0()
+            .when(self.fill, |this| this.flex_1().min_h_0().size_full())
+            .top(u(RISE * (1. - shown)))
+            .opacity(shown)
+            .child(self.content)
     }
 }
 

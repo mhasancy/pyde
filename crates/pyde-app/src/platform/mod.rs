@@ -167,6 +167,42 @@ pub fn caption_buttons_width() -> Pixels {
     }
 }
 
+/// How much higher than asked GPUI opens a window on Windows. GPUI places a
+/// window as if its invisible resize border were split evenly above and
+/// below it, but PyDE draws its own title band, so the whole border is below.
+/// A window asked for at the top of the screen would open with the top of
+/// the band off it, and every control in the band would look too high.
+/// Opening asks this much lower and saving takes it back off, so the window
+/// opens exactly where it was. Elsewhere it is nothing.
+pub fn window_top_shift() -> Pixels {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::HiDpi::{GetDpiForSystem, GetSystemMetricsForDpi};
+        use windows_sys::Win32::UI::WindowsAndMessaging::{SM_CXPADDEDBORDER, SM_CYSIZEFRAME};
+        // SAFETY: both only read system settings.
+        let (dpi, border) = unsafe {
+            let dpi = GetDpiForSystem();
+            let border = GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi)
+                + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+            (dpi.max(1), border)
+        };
+        // GPUI takes off half the border, in device pixels.
+        px((border / 2) as f32 * 96. / dpi as f32)
+    }
+    #[cfg(not(windows))]
+    px(0.)
+}
+
+/// `bounds` moved down by `by`, whatever state the window is in.
+fn lowered(bounds: WindowBounds, by: Pixels) -> WindowBounds {
+    let move_down = |b: Bounds<Pixels>| Bounds::new(point(b.origin.x, b.origin.y + by), b.size);
+    match bounds {
+        WindowBounds::Windowed(b) => WindowBounds::Windowed(move_down(b)),
+        WindowBounds::Maximized(b) => WindowBounds::Maximized(move_down(b)),
+        WindowBounds::Fullscreen(b) => WindowBounds::Fullscreen(move_down(b)),
+    }
+}
+
 /// The options for the main window: the system's own chrome in a title bar
 /// the app draws into, and Mica behind the chrome on Windows 11.
 pub fn main_window_options(cx: &App) -> WindowOptions {
@@ -185,6 +221,7 @@ pub fn main_window_options(cx: &App) -> WindowOptions {
                 .map_or(preferred, |d| preferred.min(&d.visible_bounds().size));
             WindowBounds::centered(None, size, cx)
         });
+    let bounds = lowered(bounds, window_top_shift());
     WindowOptions {
         app_id: Some("io.pyde.PyDE".into()),
         window_bounds: Some(bounds),
@@ -200,7 +237,8 @@ pub fn main_window_options(cx: &App) -> WindowOptions {
 
 pub fn placement(window: &Window) -> pyde_core::layout::WindowPlacement {
     let state = window.window_bounds();
-    let b = state.get_bounds();
+    // GPUI reports the window where it asked for it, not where it is.
+    let b = lowered(state, -window_top_shift()).get_bounds();
     pyde_core::layout::WindowPlacement {
         bounds: [b.origin.x, b.origin.y, b.size.width, b.size.height]
             .map(|v| f32::from(v).round() as i32),
@@ -258,6 +296,28 @@ mod tests {
     use super::*;
     // `gpui_kit::*` brings GPUI's own `test` macro; these are plain tests.
     use core::prelude::v1::test;
+
+    /// Opening lowers the window and saving raises it by the same amount,
+    /// so a window opened and closed again stays where it was.
+    #[test]
+    fn a_window_stays_where_it_was() {
+        let shift = window_top_shift();
+        if IS_WINDOWS {
+            // Half of Windows' bottom border: a few pixels, never nothing.
+            assert!(shift > px(0.) && shift < px(12.), "{shift:?}");
+        } else {
+            assert_eq!(shift, px(0.));
+        }
+        let saved = Bounds::new(point(px(42.), px(0.)), size(px(1240.), px(720.)));
+        for state in [
+            WindowBounds::Windowed(saved),
+            WindowBounds::Maximized(saved),
+        ] {
+            let opened = lowered(state, shift);
+            assert_eq!(opened.get_bounds().origin.y, saved.origin.y + shift);
+            assert_eq!(lowered(opened, -shift).get_bounds(), saved);
+        }
+    }
 
     #[test]
     fn shortcuts_use_the_system_modifier() {
