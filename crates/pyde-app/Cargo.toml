@@ -19,8 +19,12 @@ futures = "0.3"
 lsp-types = "0.97"
 
 [target."cfg(windows)".dependencies]
-# Reads the system's "Show animations" setting.
-windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
+# Reads the system's "Show animations" setting and the size of a window's
+# resize border.
+windows-sys = { version = "0.61", features = [
+    "Win32_UI_HiDpi",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [build-dependencies]
 # Puts the icon and version details into the Windows program file. GPUI

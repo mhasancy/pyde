@@ -100,7 +100,7 @@ actions!(
         OpenProgramFolder,
         // Help
         ShowHelp,
-        VersionHistory,
+        ShowFeatures,
         CheckForUpdates,
         SendFeedback,
     ]

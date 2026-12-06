@@ -25,6 +25,15 @@ AppName=PyDE
 AppVersion={#Version}
 AppPublisher=Mahadi Hasan
 AppPublisherURL=https://github.com/mhasancy/pyde
+AppSupportURL=https://github.com/mhasancy/pyde/releases
+AppCopyright=Copyright (C) 2026 Mahadi Hasan
+VersionInfoVersion={#Version}.0
+VersionInfoCompany=Mahadi Hasan
+VersionInfoDescription=PyDE Setup
+VersionInfoProductName=PyDE
+UninstallDisplayName=PyDE
+DisableWelcomePage=no
+DisableDirPage=no
 DefaultDirName={autopf}\PyDE
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -39,8 +48,17 @@ CloseApplications=no
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+; Pictures drawn by tools\make_installer_art.py, one for each screen sharpness.
+WizardImageFile=wizard-large.bmp,wizard-large@2x.bmp
+WizardSmallImageFile=wizard-small.bmp,wizard-small@2x.bmp
 OutputDir=..\..\target\package
 OutputBaseFilename=PyDE_{#Version}_x64-setup
+
+[Messages]
+WelcomeLabel1=Welcome to PyDE {#Version}
+WelcomeLabel2=This will install PyDE, a Python IDE for beginners, on your computer.%n%nIt is a good idea to close other programs before you go on.
+FinishedHeadingLabel=PyDE is ready
+FinishedLabel=PyDE has been installed. Choose Finish to close Setup.
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked

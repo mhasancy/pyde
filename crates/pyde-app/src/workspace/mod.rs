@@ -17,14 +17,15 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use crate::motion::{mix, reveal};
 use gpui_kit::assets::IconName;
 use gpui_kit::base::input::{Diagnostic, DiagnosticSeverity};
-use gpui_kit::base::{Tab, Tabs};
+use gpui_kit::base::{Tab, Tabs, Transition, transition};
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::{
     Editor, EditorState, InputEvent, InputState, Rope, RopeExt as _, TabSize,
 };
-use gpui_kit::component::menu::{AppMenuBar, DropdownMenu as _};
+use gpui_kit::component::menu::AppMenuBar;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, Sizable as _, TitleBar, h_flex, v_flex,
@@ -33,14 +34,13 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use pyde_core::analysis::CodeProblem;
 use pyde_core::session::{self, Session, StoredDocument};
-use pyde_core::theme::Mode;
 
 use crate::actions::*;
 use crate::appearance::{self, Prefs};
 use crate::assistant::Advice;
 use crate::components::{
-    BAR_HEIGHT, BODY, INLINE_ICON, LABEL, Motion, SMALL, glyph, header_icon_button, icon_button,
-    run_button, segmented, u,
+    BAR_HEIGHT, BAR_HIT, BODY, ICON, LABEL, Motion, SMALL, SMALL_ICON, TITLE_HEIGHT, glyph,
+    icon_button, run_button, segmented, u,
 };
 use crate::console::{Console, LogFont};
 use crate::document::{self, Document, Structure};
@@ -787,44 +787,32 @@ impl Workspace {
             .h_full()
             .items_center()
             .child(left)
-            .child(div().flex_1())
-            // A narrow window keeps the room for the menus; View > Theme
-            // still changes the theme.
-            .when(!Self::compact(window), |this| {
-                this.child(div().pr(u(10.)).child(self.theme_button(cx)))
-            });
+            .child(div().flex_1());
 
         if platform::IS_WINDOWS {
             return platform::caption::title_band(content, window, cx)
-                .h(u(BAR_HEIGHT))
+                .h(u(TITLE_HEIGHT))
                 .into_any_element();
         }
         // Linux draws its own close button; it must ask about unsaved work
         // like the system's close does on Windows and macOS.
         TitleBar::new()
-            .h(u(BAR_HEIGHT))
+            .h(u(if platform::IS_MAC {
+                BAR_HEIGHT
+            } else {
+                TITLE_HEIGHT
+            }))
             .on_close_window(|_, window, cx| window.dispatch_action(Box::new(CloseWindow), cx))
             .child(content)
             .into_any_element()
     }
 
-    fn theme_button(&self, cx: &App) -> impl IntoElement + use<> {
-        let mode = appearance::settings(cx).theme;
-        icon_button("theme", IconName::Palette, "Theme").dropdown_menu_with_anchor(
-            Anchor::TopRight,
-            move |menu, _, _| {
-                menu.menu_with_check(Mode::Light.label(), mode == Mode::Light, Box::new(UseLight))
-                    .menu_with_check(Mode::Dark.label(), mode == Mode::Dark, Box::new(UseDark))
-                    .menu_with_check(
-                        Mode::System.label(),
-                        mode == Mode::System,
-                        Box::new(UseSystem),
-                    )
-            },
-        )
-    }
-
-    fn file_tab(&self, index: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn file_tab(
+        &self,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let doc = &self.docs[index];
         let active = index == self.active;
         let id = doc.id;
@@ -839,20 +827,52 @@ impl Workspace {
             .xsmall()
             .size(u(24.))
             .p_0()
-            .child(crate::components::glyph(IconName::X, 14.))
+            .child(crate::components::glyph(IconName::X, SMALL_ICON))
             .accessibility_label(SharedString::from(format!("Close {}", doc.name)))
             .tooltip("Close File")
             .on_click(cx.listener(move |this, _, window, cx| {
                 cx.stop_propagation();
                 this.close_document(id, window, cx);
             }));
+        // The tab's own hover listener serves its tooltip, so the pointer is
+        // watched from a wrapper, as `Motion` does.
+        let hovered = window.use_keyed_state(("tab-hover", id), cx, |_, _| false);
+        let policy = Transition::new(crate::motion::FAST)
+            .easing(cx.theme().motion_tokens().easing_enter.clone());
+        let lift = transition(
+            (ElementId::from(("tab", id)), "selected"),
+            if active { 1. } else { 0. },
+            policy.clone(),
+            window,
+            cx,
+        );
+        let hover = transition(
+            (ElementId::from(("tab", id)), "hovered"),
+            if *hovered.read(cx) { 1. } else { 0. },
+            policy,
+            window,
+            cx,
+        );
         let theme = cx.theme();
-        Tab::new(("tab", id))
+        let clear = theme.transparent;
+        let fill = mix(
+            mix(clear, theme.secondary_hover, hover),
+            theme.tab_active,
+            lift,
+        );
+        let edge = mix(clear, theme.border, lift);
+        let ink = mix(
+            theme.muted_foreground,
+            theme.tab_active_foreground,
+            lift.max(hover * 0.7),
+        );
+        let watch = hovered.clone();
+        let tab = Tab::new(("tab", id))
             .accessibility_label(doc.name.clone())
             .selected(active)
             .set_position(index + 1, self.docs.len())
             .when(doc.dirty, |this| this.aria_description("Unsaved changes"))
-            .h(u(30.))
+            .h(u(BAR_HIT))
             .flex_shrink_0()
             .pl(u(8.))
             .pr(u(2.))
@@ -861,23 +881,15 @@ impl Workspace {
             .rounded(u(7.))
             .text_size(u(LABEL))
             .cursor_pointer()
-            .when(active, |this| {
-                this.bg(theme.tab_active)
-                    .shadow_xs()
-                    .border_1()
-                    .border_color(theme.border)
-                    .text_color(theme.tab_active_foreground)
-            })
-            .when(!active, |this| {
-                this.border_1()
-                    .border_color(transparent_black())
-                    .text_color(theme.muted_foreground)
-                    .hover(|style| style.bg(theme.secondary_hover))
-            })
+            .bg(fill)
+            .border_1()
+            .border_color(edge)
+            .text_color(ink)
+            .when(active, |this| this.shadow_xs())
             .focus_visible(|style| style.border_color(theme.ring))
             .child(
                 Icon::new(IconName::FileCode)
-                    .size(u(16.))
+                    .size(u(ICON))
                     .text_color(theme.muted_foreground),
             )
             .child(div().max_w(u(194.)).truncate().child(doc.name.clone()))
@@ -890,12 +902,22 @@ impl Workspace {
             .on_mouse_down(
                 MouseButton::Middle,
                 cx.listener(move |this, _, window, cx| this.close_document(id, window, cx)),
-            )
+            );
+        div()
+            .id(("tab-hit", id))
+            .flex_shrink_0()
+            .on_hover(move |on, _, cx| {
+                watch.update(cx, |hovered, cx| {
+                    *hovered = *on;
+                    cx.notify();
+                });
+            })
+            .child(tab)
     }
 
-    fn file_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn file_tabs(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let tabs: Vec<_> = (0..self.docs.len())
-            .map(|index| self.file_tab(index, cx))
+            .map(|index| self.file_tab(index, window, cx))
             .collect();
         let new_file = icon_button("new-file", IconName::Plus, "New File")
             .on_click(|_, window, cx| window.dispatch_action(Box::new(NewFile), cx));
@@ -1021,7 +1043,7 @@ impl Workspace {
             cx,
         );
         let shell = self.shell_selected;
-        let clear = header_icon_button("clear", IconName::Eraser, "Clear").on_click(cx.listener(
+        let clear = icon_button("clear", IconName::Eraser, "Clear").on_click(cx.listener(
             move |this, _, _, cx| {
                 if shell {
                     this.shell.clear();
@@ -1049,12 +1071,11 @@ impl Workspace {
              and you type your answers right in it."
         };
         let theme = cx.theme();
+        // Below the editor the header has a line above it as well, so it
+        // is one pixel taller and keeps the same room inside.
+        let below = matches!(area, DockArea::Bottom);
         let header = h_flex()
-            .h(u(if matches!(area, DockArea::Full) {
-                36.
-            } else {
-                BAR_HEIGHT
-            }))
+            .h(u(if below { BAR_HEIGHT + 1. } else { BAR_HEIGHT }))
             .flex_shrink_0()
             // The header's glyph starts on the same edge as the output text.
             .pl(u(OUTPUT_INSET))
@@ -1063,16 +1084,14 @@ impl Workspace {
             .items_center()
             .justify_between()
             .bg(theme.title_bar)
-            .border_y_1()
+            .border_b_1()
+            .when(below, |this| this.border_t_1())
             .border_color(theme.border)
             .child(
                 h_flex()
                     .gap(u(8.))
                     .items_center()
-                    .child(
-                        glyph(IconName::SquareTerminal, INLINE_ICON)
-                            .text_color(theme.muted_foreground),
-                    )
+                    .child(glyph(IconName::SquareTerminal, ICON).text_color(theme.muted_foreground))
                     .child(switch),
             )
             .child(clear.disabled(empty));
@@ -1133,7 +1152,10 @@ impl Workspace {
                                 },
                             )
                         })
-                        .child(body),
+                        // Switching between Output and Shell eases the other in.
+                        .child(
+                            reveal(ElementId::from(("console", usize::from(shell))), body).fill(),
+                        ),
                     cx,
                 ),
             )
@@ -1226,7 +1248,7 @@ impl Workspace {
                     .xsmall()
                     .h(u(28.))
                     .accessibility_label(label)
-                    .child(crate::components::glyph(icon, 16.))
+                    .child(crate::components::glyph(icon, ICON))
                     .when(!narrow, |button| button.label(label))
                     .disabled(!paused)
                     .tooltip_with_action(label, action.as_ref(), None)
@@ -1240,7 +1262,7 @@ impl Workspace {
             .items_center()
             .child(
                 Icon::new(IconName::Bug)
-                    .size(u(14.))
+                    .size(u(ICON))
                     .text_color(theme.primary),
             )
             .child(
@@ -1350,7 +1372,7 @@ impl Workspace {
                     .xsmall()
                     .size(u(24.))
                     .p_0()
-                    .child(crate::components::glyph(icon, 14.))
+                    .child(crate::components::glyph(icon, SMALL_ICON))
                     .accessibility_label(tip)
                     .tooltip(tip)
                     .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx))
@@ -1539,9 +1561,9 @@ impl Render for Workspace {
             .flex_1()
             .min_w_0()
             .h_full()
-            .child(self.file_tabs(cx))
+            .child(self.file_tabs(window, cx))
             .children(debug_bar)
-            .children(find_bar)
+            .children(find_bar.map(|bar| reveal("find-bar", bar)))
             .child(
                 div()
                     .flex_1()
@@ -1563,10 +1585,14 @@ impl Render for Workspace {
         let side_panel = if compact {
             match self.page {
                 Page::Code => None,
-                Page::Console => Some(self.output_panel(DockArea::Full, cx).into_any_element()),
+                Page::Console => Some(
+                    reveal("page-console", self.output_panel(DockArea::Full, cx))
+                        .fill()
+                        .into_any_element(),
+                ),
                 Page::Views => self
                     .views_dock(DockArea::Full, cx)
-                    .map(IntoElement::into_any_element),
+                    .map(|dock| reveal("page-views", dock).fill().into_any_element()),
             }
         } else if layout.swapped {
             layout.output_open.then(|| {
@@ -1618,8 +1644,10 @@ impl Render for Workspace {
                 h_flex()
                     .flex_1()
                     .min_h_0()
-                    .when(!compact || self.page == Page::Code, |this| {
-                        this.child(editor_column)
+                    .map(|this| match (compact, self.page) {
+                        (true, Page::Code) => this.child(reveal("page-code", editor_column).fill()),
+                        (true, _) => this,
+                        (false, _) => this.child(editor_column),
                     })
                     .children(side_panel),
             )

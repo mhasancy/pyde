@@ -25,10 +25,25 @@ pub const SMALL: f32 = 12.;
 /// Panel and dialog titles.
 pub const TITLE: f32 = 18.;
 
-/// Tabs and panel headers share a baseline across the workspace.
-pub const BAR_HEIGHT: f32 = 44.;
-pub const ICON: f32 = 18.;
-pub const INLINE_ICON: f32 = 16.;
+/// The file strip, the panel headers and the rail share one height: 36 px
+/// inside and the 1 px line below. The line is inside an element's height,
+/// so a bar of 36 with its line would leave 35 rows, an odd number, and every
+/// even-height control in it would sit half a pixel high.
+pub const BAR_HEIGHT: f32 = 37.;
+/// A control inside a bar: a tab, an icon button, Run, the Output and Shell
+/// switch. It leaves 4 px above and below.
+pub const BAR_HIT: f32 = 28.;
+/// The title band on Windows and Linux: 32 px inside, as tall as Windows 11's
+/// own caption, and its line below, for the reason `BAR_HEIGHT` gives. macOS
+/// keeps `BAR_HEIGHT`, where the traffic lights are placed.
+pub const TITLE_HEIGHT: f32 = 33.;
+/// The app's two glyph sizes. Every glyph is drawn at one of them, so no
+/// icon looks heavier than its neighbour: `ICON` in buttons, tabs, headers,
+/// rails and lists, `SMALL_ICON` inside the 24 px controls (a tab's close, a
+/// copy button, a step button) and beside small text. The window buttons in
+/// the title band keep the system's 10 px glyphs (`caption::GLYPH_SIZE`).
+pub const ICON: f32 = 16.;
+pub const SMALL_ICON: f32 = 14.;
 pub const HIT: f32 = 32.;
 
 /// Keep the painted glyph independent of the kit's button density.
@@ -42,10 +57,11 @@ pub fn u(design_px: f32) -> Rems {
     rems(design_px / BASE_SIZE)
 }
 
-/// A button with words on it. The interface font keeps its capitals in the
-/// middle of the line, so the label needs no nudge to sit in the middle.
+/// A button with words on it, as tall as a text field so the two sit on one
+/// line. The interface font keeps its capitals in the middle of the line, so
+/// the label needs no nudge to sit in the middle.
 pub fn label_button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Motion {
-    Motion::new(id).label(label)
+    Motion::new(id).label(label).h(u(HIT)).px(u(14.))
 }
 
 /// The primary action in the editor's toolbar.
@@ -53,15 +69,15 @@ pub fn label_button(id: impl Into<ElementId>, label: impl Into<SharedString>) ->
 pub fn run_button(running: bool) -> Motion {
     let button = Motion::new("run")
         .rounded(ButtonRounded::Medium)
-        .h(u(HIT))
-        .px(u(14.))
+        .h(u(BAR_HIT))
+        .px(u(12.))
         .text_size(u(LABEL))
         .font_weight(FontWeight::SEMIBOLD);
     if running {
         button
             .danger()
             .accessibility_label("Stop")
-            .child(glyph(IconName::Square, INLINE_ICON))
+            .child(glyph(IconName::Square, ICON))
             .child(div().text_size(u(LABEL)).child("Stop"))
             .tooltip_with_action("Stop the program", &StopProgram, None)
             .on_click(|_, window, cx| window.dispatch_action(Box::new(StopProgram), cx))
@@ -69,7 +85,7 @@ pub fn run_button(running: bool) -> Motion {
         button
             .primary()
             .accessibility_label("Run")
-            .child(glyph(IconName::Play, INLINE_ICON))
+            .child(glyph(IconName::Play, ICON))
             .child(div().text_size(u(LABEL)).child("Run"))
             .tooltip_with_action("Run the program", &RunProgram, None)
             .on_click(|_, window, cx| window.dispatch_action(Box::new(RunProgram), cx))
@@ -79,16 +95,6 @@ pub fn run_button(running: bool) -> Motion {
 /// A quiet square icon button. `selected` tints it with the accent.
 pub fn icon_button(id: impl Into<ElementId>, icon: IconName, tooltip: &'static str) -> Motion {
     icon_button_with(id, icon, ICON, tooltip)
-}
-
-/// A quiet square icon button whose glyph matches inline glyphs beside it,
-/// such as the one in a panel header.
-pub fn header_icon_button(
-    id: impl Into<ElementId>,
-    icon: IconName,
-    tooltip: &'static str,
-) -> Motion {
-    icon_button_with(id, icon, INLINE_ICON, tooltip)
 }
 
 fn icon_button_with(
@@ -101,7 +107,7 @@ fn icon_button_with(
         .ghost()
         .small()
         .rounded(ButtonRounded::Size(px(7.)))
-        .size(u(HIT))
+        .size(u(BAR_HIT))
         .p_0()
         .child(glyph(icon, glyph_size))
         // With no words on it, the button is named by its tooltip, so a
@@ -142,8 +148,8 @@ pub fn rail_button(
 }
 
 /// How tall a segment is. With the track's 2 px inset on each side the
-/// switch is `HIT` tall, on the same line as the buttons beside it.
-pub const SEGMENT_HEIGHT: f32 = HIT - 4.;
+/// switch is `BAR_HIT` tall, on the same line as the buttons beside it.
+pub const SEGMENT_HEIGHT: f32 = BAR_HIT - 4.;
 
 /// Two or more choices in one rounded track, the chosen one on the page
 /// colour. Nothing casts a shadow at rest (`docs/DESIGN.md`).
@@ -260,6 +266,95 @@ mod tests {
     /// The Output and Shell switch sits on the 32 px control line.
     #[test]
     fn the_switch_is_as_tall_as_a_button() {
-        assert_eq!(SEGMENT_HEIGHT + 2. * 2., HIT);
+        assert_eq!(SEGMENT_HEIGHT + 2. * 2., BAR_HIT);
+    }
+}
+
+#[cfg(test)]
+mod title_tests {
+    // `gpui_kit::*` brings GPUI's own `test` macro; these are plain tests.
+    use core::prelude::v1::test;
+
+    #[test]
+    fn the_title_band_is_as_tall_as_a_windows_11_caption() {
+        let (title, bar) = (super::TITLE_HEIGHT, super::BAR_HEIGHT);
+        // 32 px inside, and the line.
+        assert_eq!(title - 1., 32.);
+        assert!(title < bar);
+    }
+
+    /// A bar's inside and its controls are both even, so each control has
+    /// as much room above it as below it.
+    #[test]
+    fn bar_controls_sit_in_the_middle() {
+        let (bar, hit) = (super::BAR_HEIGHT, super::BAR_HIT);
+        let room = (bar - 1.) - hit;
+        assert!(room > 0. && room % 2. == 0., "{room}");
+        let (title, glyph) = (super::TITLE_HEIGHT, crate::platform::caption::GLYPH_SIZE);
+        assert_eq!(((title - 1.) - glyph) % 2., 0.);
+    }
+}
+
+#[cfg(test)]
+mod icon_tests {
+    // `gpui_kit::*` brings GPUI's own `test` macro; these are plain tests.
+    use core::prelude::v1::test;
+
+    const SOURCES: [(&str, &str); 9] = [
+        ("assistant.rs", include_str!("assistant.rs")),
+        ("components.rs", include_str!("components.rs")),
+        ("dialogs.rs", include_str!("dialogs.rs")),
+        ("settings_form.rs", include_str!("settings_form.rs")),
+        ("platform/caption.rs", include_str!("platform/caption.rs")),
+        ("workspace/mod.rs", include_str!("workspace/mod.rs")),
+        ("workspace/find.rs", include_str!("workspace/find.rs")),
+        (
+            "workspace/views/mod.rs",
+            include_str!("workspace/views/mod.rs"),
+        ),
+        (
+            "workspace/views/code.rs",
+            include_str!("workspace/views/code.rs"),
+        ),
+    ];
+    /// The sizes a glyph may take, by name. A number in their place is a
+    /// glyph that does not match its neighbours.
+    const NAMED: [&str; 4] = ["ICON", "SMALL_ICON", "GLYPH_SIZE", "glyph_size"];
+
+    fn named(size: &str) -> bool {
+        NAMED.iter().any(|name| size.trim() == *name)
+    }
+
+    #[test]
+    fn every_glyph_takes_a_size_from_the_scale() {
+        for (file, source) in SOURCES {
+            for (at, _) in source.match_indices("glyph(") {
+                let call = &source[at..];
+                // Skip the definition, other names ending in `glyph` and
+                // this test's own text.
+                if source[..at].ends_with("fn ") || source[..at].ends_with('_') {
+                    continue;
+                }
+                let args = &call["glyph(".len()..call.find(')').unwrap()];
+                let Some((_, size)) = args.split_once(',') else {
+                    continue;
+                };
+                assert!(named(size), "{file}: glyph({args}) is not on the scale");
+            }
+            for (at, _) in source.match_indices("Icon::new(") {
+                let near = &source[at..(at + 90).min(source.len())];
+                if let Some(size) = near.split(".size(u(").nth(1) {
+                    let size = &size[..size.find(')').unwrap()];
+                    // `glyph` itself passes on the size it was given.
+                    if file == "components.rs" && size == "size" {
+                        continue;
+                    }
+                    assert!(
+                        named(size),
+                        "{file}: an icon is {size} px, not on the scale"
+                    );
+                }
+            }
+        }
     }
 }

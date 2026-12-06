@@ -107,7 +107,7 @@ is in place from phase 3; one that is not built yet is greyed out.
 | PyDE Help | n/a | `Dialog`, `text` | 6 | Yes |
 | Version History | Yes (`versions`) | `Dialog` | 6 | Yes |
 | Check for Updates… | Yes (signed, see RELEASING.md) | `Notification` | 8 | Implemented. A signed live update remains a release check. |
-| Send Feedback… (email or WhatsApp, as `main` does) | Yes (`feedback`) | | 6 | Yes |
+| Send Feedback… (email) | Yes (`feedback`) | | 6 | Yes |
 | About PyDE | n/a | `Dialog` (Windows), app menu (macOS) | 3 | Yes (a dialog on both for now) |
 
 ## Settings

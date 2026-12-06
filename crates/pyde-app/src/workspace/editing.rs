@@ -1,6 +1,6 @@
 //! The Edit menu's line commands, and Go to Line.
 
-use gpui_kit::component::input::{Input, InputEvent, InputState, Position, RopeExt as _};
+use gpui_kit::component::input::{InputEvent, InputState, Position, RopeExt as _};
 use gpui_kit::component::{ActiveTheme as _, WindowExt as _, v_flex};
 use gpui_kit::*;
 use pyde_core::edit;
@@ -9,6 +9,7 @@ use super::Workspace;
 use crate::actions::*;
 use crate::components::{BODY, label_button, u};
 use crate::dialogs;
+use crate::field::field;
 use crate::focus::after_command;
 
 impl Workspace {
@@ -132,7 +133,7 @@ impl Workspace {
                                 .text_color(cx.theme().muted_foreground)
                                 .child(format!("Line number, from 1 to {lines}:")),
                         )
-                        .child(Input::new(&shown).aria_label("Line number")),
+                        .child(field("go-to-line-number", &shown, "Line number")),
                 )
                 .footer(dialogs::button_row(
                     label_button("go-to-line-ok", "Go").on_click(move |_, window, cx| {

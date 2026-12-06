@@ -3,8 +3,11 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::components::label_button;
+use crate::field::field;
+
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::input::{Input, Textarea, TextareaState};
+use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::notification::Notification;
 use pyde_core::files::FileEntry;
 
@@ -131,7 +134,7 @@ impl Workspace {
                         let content = h_flex()
                             .gap(u(6.))
                             .items_center()
-                            .child(Icon::new(icon).size(u(16.)).text_color(muted))
+                            .child(Icon::new(icon).size(u(ICON)).text_color(muted))
                             .child(div().min_w_0().truncate().child(name.clone()));
                         row(("entry", index), 0, content)
                             .accessibility_label(name.clone())
@@ -389,18 +392,15 @@ impl Workspace {
                          Put quotes around text with spaces.",
                     ),
             )
+            .child(field(
+                "program-arguments",
+                &self.views.args,
+                "Program arguments",
+            ))
             .child(
-                Input::new(&self.views.args)
-                    .aria_label("Program arguments")
-                    .small(),
-            )
-            .child(
-                Motion::new("run-with-args")
-                    .small()
-                    .label("Run with these words")
-                    .on_click(
-                        cx.listener(|this, _, window, cx| this.run_program(None, window, cx)),
-                    ),
+                label_button("run-with-args", "Run with these words").on_click(
+                    cx.listener(|this, _, window, cx| this.run_program(None, window, cx)),
+                ),
             )
             .into_any_element()
     }

@@ -1,27 +1,27 @@
 //! The dialogs and commands of the Run, Tools and Help menus: Visualize,
 //! Configure Interpreter, Manage Packages, the system shell, the program's
-//! folder, Help, Version History, Send Feedback and Check for Updates.
+//! folder, Help, Features, Send Feedback and Check for Updates.
 
 use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::input::{InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex,
 };
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use pyde_core::python::{PackageInfo, PythonCache};
-use pyde_core::versions::VERSIONS;
 use pyde_core::{feedback, terminal, update};
 
 use crate::actions::*;
 use crate::appearance;
 use crate::components::{BODY, LABEL, Motion, SMALL, label_button, u};
 use crate::dialogs::{self, button_row, footer};
+use crate::field::field;
 use crate::focus::after_command;
 use crate::panels::{self, ViewId};
 use crate::platform::{self, IS_MAC};
+use gpui_kit::component::scroll::ScrollableElement as _;
 
 /// How many packages the list draws; the search box finds the rest.
 const MAX_PACKAGES: usize = 300;
@@ -35,7 +35,7 @@ pub fn actions(root: Stateful<Div>, _: &mut App) -> Stateful<Div> {
         .on_action(|_: &OpenSystemShell, window, cx| open_system_shell(window, cx))
         .on_action(|_: &OpenProgramFolder, window, cx| open_program_folder(window, cx))
         .on_action(|_: &ShowHelp, window, cx| after_command(window, cx, help))
-        .on_action(|_: &VersionHistory, window, cx| after_command(window, cx, version_history))
+        .on_action(|_: &ShowFeatures, window, cx| after_command(window, cx, features))
         .on_action(|_: &SendFeedback, window, cx| after_command(window, cx, send_feedback))
         .on_action(|_: &CheckForUpdates, window, cx| check_for_updates(window, cx))
 }
@@ -173,8 +173,10 @@ fn scrolling(id: &'static str, content: impl IntoElement) -> impl IntoElement {
     div()
         .id(id)
         .max_h(u(420.))
-        .overflow_y_scroll()
+        // Room for the scroll bar, so it never sits on the words.
+        .pr(u(12.))
         .child(content)
+        .overflow_y_scrollbar()
 }
 
 fn close_button(id: &'static str) -> Motion {
@@ -307,47 +309,90 @@ fn help(window: &mut Window, cx: &mut App) {
     });
 }
 
-fn version_history(window: &mut Window, cx: &mut App) {
+/// Help > PyDE Features: what PyDE can do, in groups, in plain English.
+fn features_list() -> [(&'static str, &'static [&'static str]); 5] {
+    [
+        (
+            "Write and run",
+            &[
+                "An editor that colours Python as you type, with Find, Replace and Go to Line.",
+                "Run with one button. Answer a program's questions right in Output.",
+                "A Python Shell to try a line at a time.",
+                "Program arguments, for programs that read sys.argv.",
+            ],
+        ),
+        (
+            "Learn from mistakes",
+            &[
+                "The Assistant explains every error in plain English and says what to try next.",
+                "Python's own message is one click away.",
+                "An optional tutor that runs on this computer only.",
+            ],
+        ),
+        (
+            "See how a program runs",
+            &[
+                "Debug Slowly stops at every line. Step into a call, step out or run on.",
+                "Variables, Stack and Heap show the values while the program waits.",
+                "Bird's Eye Trace records the values on every line it ran.",
+                "Object Inspector, Program Tree and Plotter look deeper.",
+            ],
+        ),
+        (
+            "Organise your work",
+            &[
+                "Several files open at once in tabs.",
+                "Files, Outline, TODO and Notes views beside the editor.",
+                "Manage Packages installs extra libraries for your Python.",
+            ],
+        ),
+        (
+            "Make it yours",
+            &[
+                "Light and dark themes, or the system's choice.",
+                "Separate sizes for the code and for the interface.",
+                "Panels you can resize, swap and hide. PyDE remembers them.",
+                "Your code never leaves this computer.",
+            ],
+        ),
+    ]
+}
+
+fn features(window: &mut Window, cx: &mut App) {
     window.open_dialog(cx, |dialog, window, cx| {
         let dialog = dialogs::calm(dialog);
         let muted = cx.theme().muted_foreground;
-        let releases = v_flex()
-            .gap(u(14.))
-            .children(VERSIONS.iter().map(|release| {
+        let groups = v_flex()
+            .gap(u(16.))
+            .children(features_list().into_iter().map(|(title, items)| {
                 v_flex()
                     .gap(u(4.))
                     .child(
                         div()
                             .text_size(u(BODY))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(format!("Version {} ({})", release.version, release.date)),
+                            .child(title),
                     )
-                    .when(!release.summary.is_empty(), |this| {
-                        this.child(div().text_size(u(LABEL)).child(release.summary))
-                    })
-                    .children(release.sections.iter().map(|section| {
-                        v_flex()
-                            .gap(u(2.))
+                    .children(items.iter().map(|item| {
+                        h_flex()
+                            .gap(u(8.))
+                            .items_start()
                             .text_size(u(LABEL))
-                            .child(div().text_color(muted).child(section.title))
-                            .children(
-                                section
-                                    .items
-                                    .iter()
-                                    .map(|item| div().pl(u(10.)).child(format!("• {item}"))),
-                            )
+                            .line_height(u(20.))
+                            .child(div().text_color(muted).child("•"))
+                            .child(div().flex_1().min_w_0().child(*item))
                     }))
             }));
         dialog
-            .title("Version history")
+            .title("PyDE Features")
             .w(dialogs::width(window, 520.))
-            .child(scrolling("versions", releases))
-            .footer(button_row(close_button("versions-close"), None))
+            .child(scrolling("features", groups))
+            .footer(button_row(close_button("features-close"), None))
     });
 }
 
-/// Help > Send Feedback: written here, sent from the learner's own email app
-/// or WhatsApp.
+/// Help > Send Feedback: written here, sent from the learner's own email
+/// app.
 struct Feedback {
     text: Entity<TextareaState>,
 }
@@ -372,7 +417,7 @@ impl Render for Feedback {
             .child(Textarea::new(&self.text).h(u(130.)))
             .child(div().text_size(u(SMALL)).text_color(muted).child(
                 "The PyDE version is added for you. Nothing is sent until you send it from \
-                 your email or WhatsApp.",
+                 your email app.",
             ))
     }
 }
@@ -415,14 +460,9 @@ fn send_feedback(window: &mut Window, cx: &mut App) {
             .child(form.clone())
             .footer(footer(
                 Some(copy),
-                vec![
-                    send("feedback-email", "Email", |message| {
-                        feedback::email_link(message)
-                    }),
-                    send("feedback-whatsapp", "WhatsApp", |message| {
-                        feedback::whatsapp_link(message)
-                    }),
-                ],
+                vec![send("feedback-email", "Email", |message| {
+                    feedback::email_link(message)
+                })],
                 Some(close_button("feedback-close")),
             ))
     });
@@ -516,12 +556,10 @@ impl Render for Interpreter {
                     .child(
                         div()
                             .flex_1()
-                            .child(Input::new(&self.path).aria_label("Path to Python").small()),
+                            .child(field("python-path", &self.path, "Path to Python")),
                     )
                     .child(
-                        Motion::new("python-browse")
-                            .small()
-                            .label("Browse…")
+                        label_button("python-browse", "Browse…")
                             .on_click(cx.listener(|this, _, window, cx| this.browse(window, cx))),
                     ),
             )
@@ -753,32 +791,29 @@ impl Render for Packages {
                 "Packages are extra libraries your programs can use. These are installed for \
                  the Python PyDE runs.",
             ))
-            .child(
-                Input::new(&self.search)
-                    .aria_label("Find an installed package")
-                    .small(),
-            )
+            .child(field(
+                "package-search",
+                &self.search,
+                "Find an installed package",
+            ))
             .child(
                 div()
                     .id("package-list")
                     .h(u(220.))
-                    .overflow_y_scroll()
-                    .child(rows),
+                    .pr(u(12.))
+                    .child(rows)
+                    .overflow_y_scrollbar(),
             )
             .child(
                 h_flex()
                     .gap(u(8.))
+                    .child(div().flex_1().child(field(
+                        "package-wanted",
+                        &self.wanted,
+                        "Package to install",
+                    )))
                     .child(
-                        div().flex_1().child(
-                            Input::new(&self.wanted)
-                                .aria_label("Package to install")
-                                .small(),
-                        ),
-                    )
-                    .child(
-                        Motion::new("install")
-                            .small()
-                            .label("Install")
+                        label_button("install", "Install")
                             .disabled(nothing_wanted)
                             .on_click(cx.listener(|this, _, window, cx| this.install(window, cx))),
                     ),
@@ -848,6 +883,20 @@ mod tests {
     fn help_speaks_calmly() {
         for (title, text) in help_topics() {
             assert!(!title.contains('!') && !text.contains('!'), "{title}");
+        }
+    }
+
+    /// Features lists what PyDE does, calmly, with no release numbers.
+    #[test]
+    fn features_say_what_pyde_does() {
+        let groups = features_list();
+        assert!(groups.iter().all(|(_, items)| !items.is_empty()));
+        for (title, items) in groups {
+            for item in items {
+                assert!(!item.contains('!'), "{title}: {item}");
+                assert!(item.ends_with('.'), "{title}: {item}");
+                assert!(!item.contains("Version"), "{title}: {item}");
+            }
         }
     }
 }

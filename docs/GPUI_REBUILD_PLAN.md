@@ -204,7 +204,7 @@ end of the plan to the start.
   opening files from Explorer stay in phase 8. Headless tests are in
   `crates/pyde-app/tests/views.rs`. Screenshots:
   `docs/screenshots/app-windows-views-*.png`. Not yet checked: installing a
-  package, the email and WhatsApp links, opening the system shell and the
+  package, the email link, opening the system shell and the
   program folder, and a Mac. Panels cannot be resized by dragging yet.
 
 ### Phase 7: polish pass (done)

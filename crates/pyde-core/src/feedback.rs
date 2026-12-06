@@ -1,11 +1,9 @@
-//! Help > Send Feedback: the message and the links that open it in the
-//! learner's own email app or WhatsApp. Nothing is sent by PyDE itself, and
-//! no account is needed.
+//! Help > Send Feedback: the message and the link that opens it in the
+//! learner's own email app. Nothing is sent by PyDE itself, and no account
+//! is needed.
 
 /// Where feedback goes, as `main` has it.
 const EMAIL: &str = "mhasancy@gmail.com";
-/// Digits only, with the country code.
-const WHATSAPP: &str = "8801621737078";
 
 /// What the learner wrote, with the version added so a report can be traced.
 pub fn message(text: &str, version: &str) -> String {
@@ -18,10 +16,6 @@ pub fn email_link(message: &str) -> String {
         encode("PyDE feedback"),
         encode(message)
     )
-}
-
-pub fn whatsapp_link(message: &str) -> String {
-    format!("https://wa.me/{WHATSAPP}?text={}", encode(message))
 }
 
 /// Percent-encodes everything but letters, digits and `-_.~`, so no part of
@@ -55,6 +49,5 @@ mod tests {
         let link = email_link("a&cc=x@y.z #é");
         assert!(link.ends_with("&body=a%26cc%3Dx%40y.z%20%23%C3%A9"));
         assert_eq!(link.matches('&').count(), 1);
-        assert!(whatsapp_link("a b").ends_with("?text=a%20b"));
     }
 }

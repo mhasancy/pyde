@@ -12,6 +12,7 @@ pub mod components;
 pub mod console;
 pub mod dialogs;
 pub mod document;
+pub mod field;
 pub mod focus;
 pub mod menus;
 pub mod motion;

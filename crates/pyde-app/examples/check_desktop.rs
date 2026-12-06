@@ -128,7 +128,11 @@ async fn gallery(handle: AnyWindowHandle, cx: &mut AsyncApp) {
         }
         handle
             .update(cx, |_, window, cx| {
-                window.click("theme", cx);
+                // Theme, the last menu in the bar on Windows and Linux.
+                window
+                    .within("app-menu-bar")
+                    .within(ElementId::Integer(6))
+                    .click("menu", cx);
                 window.render_frame(cx);
                 assert!(!window.find_all_by_role(Role::MenuItem).is_empty());
                 capture_frame(window, &format!("{theme}-menu"));
@@ -141,7 +145,7 @@ async fn gallery(handle: AnyWindowHandle, cx: &mut AsyncApp) {
         let dialogs: &[(&str, Box<dyn Action>)] = &[
             ("about", Box::new(About)),
             ("help", Box::new(ShowHelp)),
-            ("history", Box::new(VersionHistory)),
+            ("features", Box::new(ShowFeatures)),
             ("feedback", Box::new(SendFeedback)),
             ("interpreter", Box::new(ConfigureInterpreter)),
             ("packages", Box::new(ManagePackages)),
