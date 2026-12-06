@@ -31,7 +31,7 @@ is in place from phase 3; one that is not built yet is greyed out.
 | Ask before closing with unsaved changes | Yes | GPUI `window.prompt` (native) | 4 | Yes |
 | Reopen last session on start | Yes (`session`) | | 4 | Yes |
 | Open a `.py` file named on the command line | Yes | | 4 | Yes |
-| Open a `.py` file from Finder or Explorer | **No** | GPUI `on_open_urls` | 8 | |
+| Open a `.py` file from Finder or Explorer | Yes (file paths and URLs) | GPUI `on_open_urls` on macOS, command-line paths on Windows | 8 | Implemented. File-manager handoff still needs a native check. |
 
 ## Edit menu
 
@@ -54,6 +54,7 @@ is in place from phase 3; one that is not built yet is greyed out.
 | --- | --- | --- | --- | --- |
 | Views dock, each view shown or hidden | n/a | `Dock` | 6 | Yes |
 | Output and Shell panel | Yes | `Dock`, `Tab` | 5 | Yes |
+| Resize the panels and restore their sizes | Yes (`layout`) | Draggable, keyboard-focusable dividers | Desktop overhaul | Yes, checked in a native Windows window |
 | Output on the right, views at the bottom (swap) | n/a | `Dock` layout | 6 | Yes |
 | Increase, Decrease Text Size | Yes (`settings::FONT_SIZES`) | `Theme::font_size` | 3 | Yes |
 | Focus Editor, Focus Shell | n/a | GPUI focus handles | 5 | Yes |
@@ -105,7 +106,7 @@ is in place from phase 3; one that is not built yet is greyed out.
 | Local tutor (Ollama) | Yes (`ai`) | `Select`, `text` | 5 | Yes |
 | PyDE Help | n/a | `Dialog`, `text` | 6 | Yes |
 | Version History | Yes (`versions`) | `Dialog` | 6 | Yes |
-| Check for Updates… | Yes (signed, see RELEASING.md) | `Notification` | 8 | |
+| Check for Updates… | Yes (signed, see RELEASING.md) | `Notification` | 8 | Implemented. A signed live update remains a release check. |
 | Send Feedback… (email or WhatsApp, as `main` does) | Yes (`feedback`) | | 6 | Yes |
 | About PyDE | n/a | `Dialog` (Windows), app menu (macOS) | 3 | Yes (a dialog on both for now) |
 
@@ -131,9 +132,5 @@ These are on `main`, but the rebuild leaves them out on purpose:
   app.
 
 ## Open questions
-
-- **Resizing panels.** `main` lets the learner drag the edges of Output and
-  the views. The rebuild's panels have fixed sizes. Still open after phase 7:
-  the design critique did not flag it, so it waits for a decision.
 
 - **Updates off Windows.** The app installs updates itself on Windows only.
