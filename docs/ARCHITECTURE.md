@@ -49,7 +49,8 @@ explanation can never make a fact wrong.
    own folder, the way a terminal would. An unsaved document is sent as
    `code`, and the runner writes it into a private folder.
 2. `runner.rs` resolves Python through `PythonCache` (probed once, then
-   remembered), and prepares a per-run folder.
+   remembered), and prepares a per-run folder. An installed PyDE carries its
+   own Python (see below), which comes before any on the system.
 3. If a warm Python is waiting for a program, it is handed one over a JSON
    line and its start-up cost is skipped. Otherwise a new process is started.
 4. The child gets its own process group (Unix) or a job object (Windows), so
@@ -64,6 +65,36 @@ explanation can never make a fact wrong.
    and sends `Exited`.
 8. The interface appends the output, and on `Exited` the explainer picks the
    first rule that matches.
+
+## The Python that comes with PyDE
+
+Every installer carries a full CPython from
+[python-build-standalone](https://github.com/astral-sh/python-build-standalone),
+with Tk and pip, so a learner installs nothing else and `turtle` works.
+`tools/fetch_python.py` downloads it, checks its pinned SHA-256, leaves out
+Python's own test suites and compiles every module ahead of time. It sits in a
+`python` folder: next to `pyde.exe` on Windows, in `Contents/Resources` in the
+Mac app and in `/usr/lib/pyde` for the Debian package. `bundled.rs` finds it
+from the program's own path.
+
+That folder may be read-only and every update replaces it, so the learner's
+packages never go there. On first use `bundled.rs` makes a virtual environment,
+`packages`, in PyDE's data folder. It borrows the bundled standard library, Tk
+and pip (`--system-site-packages`), so it takes one short process. Programs,
+the Shell, Manage Packages and Run in a Terminal all use its interpreter, so
+pip installs into it without an environment variable that a Mac terminal
+window would not pass on.
+
+Each start reads its `pyvenv.cfg`. If PyDE was moved (a Mac app dragged out of
+its disk image) or the file shows venv was cut short, venv runs again with
+`--upgrade` and the packages stay. If the bundled Python is a new feature
+release, the old folder is renamed `packages-python3.X` and a new one is made,
+because compiled packages for the old release may not load. A new environment
+is made under `packages.partial` and renamed when done, so closing PyDE midway
+never leaves half of one.
+
+A development build has no `python` folder and uses the system's Python, as
+before.
 
 ## The live check
 

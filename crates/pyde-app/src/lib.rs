@@ -60,6 +60,8 @@ fn files_from_args() -> Vec<PathBuf> {
 
 /// Starts the app and opens its window.
 pub fn run() {
+    // Before anything looks for Python: an installed PyDE carries its own.
+    pyde_core::bundled::locate();
     let mut settings = pyde_core::settings::load();
     if let Some(theme) = theme_from_args() {
         settings.theme = theme;

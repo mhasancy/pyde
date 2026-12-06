@@ -24,6 +24,10 @@ are all Rust. It runs on Windows, macOS and Linux and works fully offline.
 - **Optional local tutor.** If [Ollama](https://ollama.com) is installed, you
   can ask a local model for a longer explanation. It runs on your computer, so
   your code never leaves it.
+- **Python included.** The installers carry Python 3.14 with Tk and pip, so
+  there is nothing else to install and `turtle` works. Packages you install go
+  to PyDE's own folder, and you can still choose another Python under Run >
+  Configure Interpreter.
 - **Modern UI.** One Light theme and one Dark theme, or "Same as my computer".
 - **Small and fast.** One native window with no browser and no JavaScript. A
   Python process is warmed up ahead of time, and output is streamed in batches
@@ -58,7 +62,10 @@ in Rust are better:
 
 ## Install and run
 
-You need **Rust 1.100 or newer** and **Python 3.10 or newer**.
+You need **Rust 1.100 or newer** and **Python 3.10 or newer**. A development
+build runs programs with the system's Python; only the installers carry their
+own. `python tools/fetch_python.py` downloads that one, for the installers and
+for the tests that check it.
 
 ```sh
 cargo run --release -p pyde-app
