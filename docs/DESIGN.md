@@ -1,188 +1,57 @@
-# PyDE design system (GPUI)
+﻿# PyDE desktop design
 
-This is the design of `main` v0.3.3 (see its `DESIGN.md`), carried over to
-GPUI. Two things change on purpose:
+PyDE keeps the current file, its result and the Assistant visible together when the window has room. A learner can run the visible file, answer a question and read an explanation without changing windows.
 
-- **One Light and one Dark theme.** No Catppuccin flavours and no accent
-  picker.
-- **Native window chrome on each system.** Main drew Mac traffic lights on
-  every system. Here, Windows gets Windows buttons and macOS gets the real
-  traffic lights.
-
-The app itself follows this design from phase 3, with the themes in
-`crates/pyde-app/themes/pyde.json`:
-
-| Dark | Light | Options |
+| Light workspace | Dark workspace | Options |
 | --- | --- | --- |
-| ![](screenshots/app-windows-dark.png) | ![](screenshots/app-windows-light.png) | ![](screenshots/app-windows-options-light.png) |
+| ![Light workspace](screenshots/overhaul/after/light.png) | ![Dark workspace](screenshots/overhaul/after/dark.png) | ![Options in light mode](screenshots/overhaul/after/light-settings.png) |
 
-`--theme light` or `--theme dark` starts the app in that theme for one run,
-without changing the settings:
+## Type and geometry
 
-```powershell
-.\tools\build.ps1 run -p pyde-app -- --theme dark
-```
+The interface uses the platform UI family through DirectWrite or Core Text. On Linux, fontconfig resolves the desktop's system UI family. JetBrains Mono ships with the app for code, the shell and program output. Ligatures are disabled so a learner can see each character they typed. Editor text size and interface scale are independent preferences.
 
-The mock in `spike/gpui/src/mock.rs` was the reference for a finished run
-and an explained error. Since phase 5 the app shows both itself (see
-`docs/screenshots/app-windows-error-*.png`); the mock stays only to compare
-against until the polish pass. Run it with:
+| Role | Size at the default scale |
+| --- | --- |
+| Panel heading | 18 px, semibold |
+| Body and instructional text | 14 px with a 21 px prose line |
+| File tabs, actions and form labels | 13 px |
+| Status and supporting details | 12 px |
+| Code and console | 15 and 14 px by default |
+| File strip and panel headers | 44 px |
+| Toolbar control and painted glyph | 32 px target, 18 px standalone glyph, 16 px inline glyph |
+| Status controls and tab close | 24 px target, 14 px glyph |
 
-```powershell
-.\tools\build.ps1 run --manifest-path spike/gpui/Cargo.toml -- --scene error --theme light
-```
+Use the shared button and glyph constructors in `components.rs`. The glyph is a child with an explicit size so a change to the button's density preserves its visual weight. Keep a text label beside the primary action. Give icon-only controls a name, tooltip and visible keyboard focus.
 
-`--scene` is `finished` or `error`. `--theme` is `light` or `dark`.
-
-| | Finished run | Error |
-| --- | --- | --- |
-| Dark | ![](screenshots/mock-dark-finished.png) | ![](screenshots/mock-dark-error.png) |
-| Light | ![](screenshots/mock-light-finished.png) | ![](screenshots/mock-light-error.png) |
-
-## North star
-
-A calm, Mac-style learning workspace. The code and its result are easy to
-read. Controls are compact, surfaces are quiet neutrals, and one clear blue
-marks the action, the selection and the focus.
-
-## Colour
-
-Two layers of neutral surface: **content** (editor, output) and **chrome**
-(title band, tab strip, panel headers, Assistant, status bar).
+## Colour and feedback
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| Content | `#ffffff` | `#1e1e1e` |
-| Chrome | `#f5f5f7` | `#2b2b2b` |
-| Menus | `#f5f5f7` | `#323232` |
-| Border | `#e5e5ea` | `#353535` |
-| Control fill | `#e5e5ea` | `#414141` |
-| Text | `#1d1d1f` | `#f5f5f7` |
-| Secondary text | `#636366` | `#b5b5ba` |
-| Accent (blue) | `#0360c7` | `#6db2fe` |
-| Text on accent | `#ffffff` | `#191919` |
-| Error | `#c91038` | `#f390ac` |
-| Success | `#347227` | `#a6e3a1` |
-| Warning | `#885b1e` | `#f9e2af` |
+| Editor and output | `#ffffff` | `#171d26` |
+| Window chrome | `#f2f5f9` | `#202833` |
+| Menu | `#f2f5f9` | `#2c3644` |
+| Border and secondary control fill | `#dce2eb` | `#343f50` |
+| Text | `#202c3a` | `#f2f5f9` |
+| Supporting text | `#526173` | `#bdcada` |
+| Action and focus | `#285abb` | `#90b6ff` |
+| Text on action | `#ffffff` | `#131d2b` |
 
-- Blue is used only for the primary action (Run), the selected item, focus
-  rings and links. Everything else is neutral.
-- All text keeps at least 4.5:1 contrast on the surface it sits on. The
-  values above are main's, after its contrast adjustment.
-- Dark menus sit a step lighter than the chrome. Their edge is only a faint
-  ring, which is lost against a surface of the same colour.
+Run is a rounded blue button, Stop uses the danger colour and a square glyph. Status messages pair a word with a coloured dot. Pressed buttons, selected tabs, focused controls and disabled commands have distinct treatments. Secondary labels and syntax colours are checked against their reading surfaces. Both themes have their own palette and can follow the operating system. The platform's reduced-motion preference governs animation.
 
-### Code colours
+The full surface, syntax and interaction tokens are in [the native theme](../crates/pyde-app/themes/pyde.json). The [Rust palette](../crates/pyde-core/src/theme.rs) supplies the matching program colours and contrast tests.
 
-From main's editor theme, which brightens hues in Dark and saturates them in
-Light so they stay readable.
+## Workspace
 
-| What | Light | Dark | Weight |
-| --- | --- | --- | --- |
-| Keywords (`for`, `if`, `def`) | `#6f00ff` | `#cba6f7` | bold |
-| Calls (`print`, `input`) | `#0063d0` | `#5eabff` | bold |
-| Strings | `#167900` | `#a6e3a1` | regular |
-| Numbers, `True`, `False`, `None` | `#b24100` | `#fab387` | bold |
-| Operators | `#00709c` | `#89dceb` | bold |
-| Names | text colour | text colour | medium |
-| Comments | `#76767b` | `#86868a` | italic |
-| Classes and types | `#965700` | `#f9e2af` | regular |
+The native title band contains application menus on Windows and Linux. macOS uses the system menu bar and traffic lights. The theme picker stays beside the window controls. Run and Stop sit on the file strip over the editor. File tabs scroll, indicate unsaved work and expose their name and close action to assistive technology.
 
-## Type
+Output and Shell share a panel. Their input appears where the learner needs to type. Clear becomes available when the selected console has text. The dock shows the active view's name and icon. One open view needs only its header. Multiple views and collapsed views use an icon rail. Each long surface scrolls independently.
 
-- **Interface:** the system's own font. That is Segoe UI Variable on Windows,
-  SF Pro on macOS, and the desktop's `system-ui` choice on Linux (resolved
-  through fontconfig). Body 14 px, labels 13 px, small print 12 px, titles
-  18 px semibold. Prose sits on a 21 px line for easy reading.
-- **Code:** JetBrains Mono, 15 px in the editor and 14 px in the output.
-  Bundle it with the app, because most learners' computers do not have it.
-- **No ligatures.** `!=`, `<=` and `==` appear exactly as typed.
+Drag a panel edge to resize it, or focus the edge and use its arrow keys. PyDE saves the preferred dimensions and window placement. When a monitor disappears, the window opens on an available display. Below 800 logical interface pixels, Code, Console and Views each get the available width, with a selector below the title band. Enlarging the window restores the split layout.
 
-## Shape
+## Dialogs and writing
 
-| Element | Radius |
-| --- | --- |
-| Run and other primary actions | capsule |
-| Chips (error name, line number) | capsule |
-| Icon buttons, file tabs, segmented controls | 7 to 8 px |
-| Inputs and selects | 10 px |
-| Settings groups | 14 px |
-| Menus and popovers | 16 px |
-| Dialogs | 24 px |
+Use a plain title that the platform accessibility tree can announce. Keep the dialog within the viewport and leave its footer visible above scrolling content. Put helper actions beside the field they affect or at the opposite end of the footer from confirmation. macOS settings apply immediately in a separate window. Windows and Linux stage changes until OK.
 
-Controls get a shallow shadow. Menus get a soft floating shadow. Dialogs get a
-wide shadow over a dimmed window.
+Use plain English, sentence case for descriptions, and a specific next action when a learner encounters a problem. Find, Go to Line, input requests and dialogs take keyboard focus when opened. Escape closes a dialog. Menus use the platform's shortcuts and disable commands that cannot currently act.
 
-## Motion
-
-Little moves. The one loop is the Assistant's spinner while a program runs,
-so the window never looks stuck. When the system asks for less motion
-(Windows animation effects off, macOS Reduce motion, GNOME animations off),
-it stands still.
-
-## Layout
-
-The title band, the file tab strip, the Output header and the view headers
-share one height (42 px at 100 %), so every horizontal edge lines up.
-
-From top to bottom:
-
-1. **Title band** (chrome). Windows: the menus on the left and the window
-   buttons at the far right. macOS: the traffic lights and the file name on
-   the left; the menus live in the system menu bar. On both, the theme button
-   and Run end where the editor column ends, over the code they act on. The
-   band above the side panel holds nothing else.
-2. **File tab strip** (chrome). Each file is a raised rounded tab, with its
-   icon, its name, a dot when unsaved, and a close button. The strip scrolls
-   when the files do not fit; Ctrl+Tab and Ctrl+Shift+Tab move between files
-   and bring the chosen tab into view.
-3. **Editor** (content), with Output and Shell below it. The Output header is
-   chrome, holding a segmented Output/Shell switch and a clear button. Under
-   the lines sits the answer box: a rounded, bordered composer with a round
-   send button, like the message box in a chat app. While a program waits for
-   `input()`, the composer is outlined in the accent.
-4. **On the right:** a narrow icon rail for the views, then the open view
-   (Assistant by default) on chrome. The side takes at most 42 % of the
-   window, so the code always keeps the larger share.
-5. **Status bar** (chrome). On the left, a coloured dot with the run state and
-   the Python version. On the right, the cursor position, spaces, encoding and
-   the text size with − and +.
-
-The window never scrolls as a whole. Each panel scrolls on its own.
-
-## Dialogs and menus
-
-- **Dialog title:** 18 px semibold, with 6 px under it (`dialogs::title`).
-- **Dialog buttons** sit in a footer pinned under the body, in the system's
-  order (`dialogs::footer`). The first action is the primary one. A helper
-  action, such as Copy, Test or Reload list, sits alone at the far left.
-- **Waiting** shows a small spinner on the button or line that started it.
-- **The keyboard follows the command.** Find, Go to Line and every dialog
-  take the typing when they open, from a shortcut or from the menu bar
-  (`focus.rs`).
-- **Menus:** a command that cannot act now is greyed out, never hidden. No
-  menu holds more than 20 entries, separators included (`menus::MENU_ROOM`):
-  the drawn menu bar scrolls a longer menu and squeezes its rows.
-
-## Writing
-
-- Plain words, short sentences, no exclamation marks. A finished run says
-  "Your program finished", not a cheer.
-- The Assistant always says what to do next, as numbered steps.
-
-## Platform rules
-
-| | Windows | macOS |
-| --- | --- | --- |
-| Window buttons | Right: Minimise, Maximise, Close, with Snap Layouts | Left: traffic lights |
-| Menus | In the title band | System menu bar |
-| Settings | Tools > Options… | PyDE > Settings… (⌘,) |
-| Backdrop | Mica allowed on chrome only | Vibrancy allowed on chrome only |
-| Dialog buttons | OK then Cancel | Cancel then OK |
-| App icon | In the program file (`build.rs`): window, taskbar, Alt+Tab, Explorer | From the app bundle, once packaging is built |
-
-Content surfaces stay opaque on every system.
-
-The app icon is a white "P" with a yellow dot on a tile in the Run blue. It
-is drawn from plain shapes by `tools/make_icon.py`, so it can be redrawn the
-same way on any machine; About shows it too.
+The architecture decision, native gallery, test results and limits of the platform evidence are recorded in [the overhaul report](DESKTOP_OVERHAUL.md).
