@@ -14,8 +14,9 @@ are all Rust. It runs on Windows, macOS and Linux and works fully offline.
   variables involved and gives hints to fix it. It covers 55+ of the most common
   beginner mistakes, with a "Learn more" link to Python's own documentation.
 - **Learning tools.** A step debugger (Step over / into / out, Run to line,
-  Continue), a bird's-eye trace of up to 500 line records, and a Shell tab
-  (interactive Python prompt) next to Output.
+  Continue, with a Debug button beside Run), a bird's-eye trace of up to 500
+  line records, and a Shell: when your program ends, type its names at the
+  `>>>` prompt to see their values, as in Thonny.
 - **Thonny's views.** A dock with Assistant, Files, Outline, Program tree, TODO,
   Notes, Exception, Stack, Variables, Heap, Object inspector, Program arguments
   and Plotter.
@@ -129,7 +130,7 @@ A list of things to try, in the order that makes them easiest to see:
 | Mistakes are found | Change `name` to `nam`, press **F5** | The Assistant explains it, and the line is marked in red |
 | Mistakes are found early | Type `print(nme)` without running | It is underlined straight away, before you even press F5 |
 | The debugger steps | Press **Ctrl+F5**, then **F6** | A bar appears with the step buttons, and the Variables view shows the names in scope |
-| The shell works | Click the **Shell** tab | `>>>` appears; type `2 + 3` and press **Enter** |
+| The shell works | Run `score = 7`, then type `score * 2` below the output | `>>>` appears after the run, and the answer is `14` |
 | The themes work | Click the **◐** button | Pick Light or Dark, and an accent colour |
 | The views work | **View** menu | Files, Outline, Program tree, TODO, Notes, Exception, Stack, Variables, Heap, Object inspector, Program arguments, Plotter |
 | Files come back | Close the app, start it again | The files you had open are open again |
@@ -207,8 +208,6 @@ ships on Windows has no C compiler.
 
 - The editor has no completion popup yet. The helper that answers questions
   about the standard library is there, but nothing asks it yet.
-- The Shell is a separate program from your Run, so it does not share names
-  with it. Thonny does.
 - The learner's code runs with the learner's own permissions. It is **not**
   sandboxed.
 - There are no installers yet, and the app is unsigned.

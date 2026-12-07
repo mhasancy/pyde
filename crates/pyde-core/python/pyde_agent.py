@@ -28,6 +28,12 @@ Modes
     Connect to ``127.0.0.1:PORT`` for the debugger channel. The desktop owns the
     listening socket, so the agent never prints anything to stdout that would
     have to be filtered out of the learner's own output.
+
+``pyde_agent.py --repl --notify-port PORT ...``
+    After the program ends, write the reports, send one JSON line
+    ``{"code": N}`` to ``127.0.0.1:PORT`` and keep going as a ``>>>`` shell on
+    the program's own names, as Thonny does. The line tells the desktop that
+    the program is done while the process lives on.
 """
 
 from __future__ import annotations
@@ -923,6 +929,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--debug-port", type=int, default=None)
     parser.add_argument("--display-name", default=None)
     parser.add_argument("--repl", action="store_true")
+    parser.add_argument("--notify-port", type=int, default=None)
     parser.add_argument("script")
     parser.add_argument("script_args", nargs=argparse.REMAINDER)
     if "--" in argv:
@@ -973,12 +980,44 @@ def write_trace(path: str, records: list[dict], skipped: bool) -> None:
         pass
 
 
+def notify_finished(port: int, status: int) -> None:
+    """Tell the desktop the program is done; the shell comes next.
+
+    The output is flushed first, so everything the program printed is in the
+    pipes before the desktop hears that it ended.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except (OSError, ValueError):
+            pass
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as conn:
+            conn.sendall((json.dumps({"code": status}) + "\n").encode("utf-8"))
+            # The desktop answers once it has shown that the program ended,
+            # so the first prompt never comes before that.
+            conn.recv(16)
+    except OSError:
+        pass
+
+
 def run_repl(namespace: dict) -> None:
     """An interactive console on the program's own names."""
     import code
 
     console = code.InteractiveConsole(namespace)
     console.interact(banner="", exitmsg="")
+
+
+def finish(args: argparse.Namespace, namespace: dict, status: int) -> int:
+    if args.repl:
+        if args.notify_port:
+            notify_finished(args.notify_port, status)
+        try:
+            run_repl(namespace)
+        except SystemExit:
+            pass
+    return status
 
 
 def main(argv: list[str]) -> int:
@@ -1012,7 +1051,7 @@ def main(argv: list[str]) -> int:
         sys.stderr.write("".join(traceback.format_exception_only(type(exc), exc)))
         report = syntax_report(exc, display, [])
         write_report(args.report, lambda: report)
-        return 1
+        return finish(args, namespace, 1)
 
     debugger = None
     if args.debug and args.debug_port:
@@ -1051,13 +1090,7 @@ def main(argv: list[str]) -> int:
         write_trace(args.trace, tracer.records, tracer.skipped)
     if args.globals:
         write_globals(args.globals, namespace)
-    if args.repl:
-        try:
-            run_repl(namespace)
-        except SystemExit:
-            pass
-
-    return status
+    return finish(args, namespace, status)
 
 
 if __name__ == "__main__":

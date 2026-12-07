@@ -71,17 +71,16 @@ fn wait_for(
         }
         assert!(
             Instant::now() < deadline,
-            "timed out waiting for {what}; output was:\n{}\nshell was:\n{}",
-            workspace.read_with(cx, |this, _| this.output_text()),
-            workspace.read_with(cx, |this, _| this.shell_text())
+            "timed out waiting for {what}; the Shell showed:\n{}",
+            workspace.read_with(cx, |this, _| this.output_text())
         );
         std::thread::sleep(Duration::from_millis(20));
     }
 }
 
-/// Types a line into the Output or Shell input and presses Enter.
-fn answer(workspace: &Entity<Workspace>, cx: &mut VisualTestContext, shell: bool, text: &str) {
-    let input = workspace.read_with(cx, |this, _| this.input_for(shell).clone());
+/// Types a line below the output and presses Enter.
+fn answer(workspace: &Entity<Workspace>, cx: &mut VisualTestContext, text: &str) {
+    let input = workspace.read_with(cx, |this, _| this.answer_input().clone());
     let text = text.to_string();
     cx.update(|window, cx| {
         input.update(cx, |state, cx| {
@@ -170,25 +169,95 @@ fn a_program_that_asks_gets_the_typed_answer() {
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     workspace.read_with(&cx, |this, _| {
-        let output = this.console(false);
+        let output = this.console();
         assert!(output.typing());
         assert!(output.log.borrow().has_open_line());
         assert_eq!(output.rows(), output.log.borrow().len());
     });
-    answer(&workspace, &mut cx, false, "Ada");
-    wait_for(&workspace, &mut cx, "the program to end", finished);
+    answer(&workspace, &mut cx, "Ada");
+    wait_for(&workspace, &mut cx, "the shell after the program", |this| {
+        finished(this) && this.output_text().contains(">>>")
+    });
     assert!(!workspace.read_with(&cx, |this, _| this.waiting_for_answer()));
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     workspace.read_with(&cx, |this, _| {
-        let output = this.console(false);
-        assert!(!output.typing(), "no field once the program has ended");
+        let output = this.console();
+        assert!(
+            output.typing(),
+            "the shell takes lines once the program ends"
+        );
         assert_eq!(output.rows(), output.log.borrow().len());
     });
 
     let output = workspace.read_with(&cx, |this, _| this.output_text());
     assert!(output.contains("Your name? Ada"), "{output}");
     assert!(output.contains("Hi Ada"), "{output}");
+    // The order is the program's own: its output, then the end, then `>>>`.
+    let hi = output.find("Hi Ada").expect("printed");
+    let end = output.find("Finished in").expect("ended");
+    assert!(hi < end, "{output}");
+}
+
+#[test]
+fn the_shell_keeps_the_programs_names_after_a_run() {
+    if !has_python() {
+        return;
+    }
+    let (workspace, mut cx) = open();
+    type_text(&workspace, &mut cx, "score = 7\nprint('done')\n");
+    cx.dispatch_action(RunProgram);
+    wait_for(&workspace, &mut cx, "the shell after the program", |this| {
+        finished(this) && this.output_text().contains(">>>")
+    });
+    workspace.read_with(&cx, |this, _| {
+        assert!(!this.program_running(), "Run is offered again");
+        assert!(this.shell_takes_lines());
+    });
+    answer(&workspace, &mut cx, "score * 2");
+    wait_for(
+        &workspace,
+        &mut cx,
+        "the value of the program's name",
+        |this| this.output_text().lines().any(|line| line.trim() == "14"),
+    );
+    // Run again starts afresh: the old shell and its names are gone.
+    type_text(&workspace, &mut cx, "print('again')\n");
+    cx.dispatch_action(RunProgram);
+    wait_for(&workspace, &mut cx, "the second run's shell", |this| {
+        finished(this) && this.output_text().contains(">>>")
+    });
+    assert!(!workspace.read_with(&cx, |this, _| this.output_text().contains("14")));
+    answer(&workspace, &mut cx, "'score' in dir()");
+    wait_for(&workspace, &mut cx, "the fresh names", |this| {
+        this.output_text()
+            .lines()
+            .any(|line| line.trim() == "False")
+    });
+    cx.dispatch_action(StopShell);
+    cx.run_until_parked();
+}
+
+#[test]
+fn a_program_with_an_error_still_leaves_its_names() {
+    if !has_python() {
+        return;
+    }
+    let (workspace, mut cx) = open();
+    type_text(&workspace, &mut cx, "total = 3\nprint(totl)\n");
+    cx.dispatch_action(RunProgram);
+    wait_for(&workspace, &mut cx, "the error and the shell", |this| {
+        this.program_status() == Some(&Status::Failed) && this.output_text().contains(">>>")
+    });
+    answer(&workspace, &mut cx, "total + 1");
+    wait_for(
+        &workspace,
+        &mut cx,
+        "the name set before the error",
+        |this| this.output_text().lines().any(|line| line.trim() == "4"),
+    );
+    cx.dispatch_action(StopShell);
+    cx.run_until_parked();
 }
 
 #[test]
@@ -231,36 +300,53 @@ fn the_shell_answers_a_line_of_python() {
     let (workspace, mut cx) = open();
     cx.dispatch_action(FocusShell);
     wait_for(&workspace, &mut cx, "the shell's prompt", |this| {
-        this.shell_text().contains(">>>")
+        this.output_text().contains(">>>")
     });
     // The line is typed after the prompt, as in a terminal.
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     workspace.read_with(&cx, |this, _| {
-        let shell = this.console(true);
+        let shell = this.console();
         assert!(shell.typing());
         assert_eq!(shell.rows(), shell.log.borrow().len());
     });
-    answer(&workspace, &mut cx, true, "2 + 3");
+    answer(&workspace, &mut cx, "2 + 3");
     wait_for(&workspace, &mut cx, "the shell's answer", |this| {
-        this.shell_text().lines().any(|line| line.trim() == "5")
+        this.output_text().lines().any(|line| line.trim() == "5")
     });
-    assert!(workspace.read_with(&cx, |this, _| this.shell_text().contains(">>> 2 + 3")));
+    assert!(workspace.read_with(&cx, |this, _| this.output_text().contains(">>> 2 + 3")));
     cx.dispatch_action(StopShell);
     wait_for(&workspace, &mut cx, "the shell to stop", |this| {
-        this.shell_text().contains("The shell has stopped")
+        !this.shell_takes_lines() && this.output_text().contains("The shell has ended")
     });
 }
 
 #[test]
-fn choosing_the_shell_or_output_moves_the_keys_there() {
+fn a_line_typed_with_nothing_running_starts_a_shell() {
     if !has_python() {
         return;
     }
     let (workspace, mut cx) = open();
-    let focused = |cx: &mut VisualTestContext, shell: bool| {
+    answer(&workspace, &mut cx, "6 * 7");
+    wait_for(&workspace, &mut cx, "the answer", |this| {
+        this.output_text().lines().any(|line| line.trim() == "42")
+    });
+    // The line sits after the first prompt, as in a terminal.
+    let shown = workspace.read_with(&cx, |this, _| this.output_text());
+    assert!(shown.starts_with(">>> 6 * 7"), "{shown}");
+    cx.dispatch_action(StopShell);
+    cx.run_until_parked();
+}
+
+#[test]
+fn the_keys_go_to_the_shell_only_while_it_takes_lines() {
+    if !has_python() {
+        return;
+    }
+    let (workspace, mut cx) = open();
+    let focused = |cx: &mut VisualTestContext| {
         let (input, editor) = workspace.read_with(cx, |this, _| {
-            (this.input_for(shell).clone(), this.editor().clone())
+            (this.answer_input().clone(), this.editor().clone())
         });
         cx.update(|window, cx| {
             (
@@ -269,28 +355,17 @@ fn choosing_the_shell_or_output_moves_the_keys_there() {
             )
         })
     };
-    workspace.update_in(&mut cx, |this, window, cx| {
-        this.choose_console(true, window, cx)
-    });
+    cx.dispatch_action(FocusShell);
     cx.run_until_parked();
-    assert_eq!(
-        focused(&mut cx, true),
-        (true, false),
-        "typing goes to the shell"
-    );
-    // With no program running, Output has no box to type in, so the keys
-    // go back to the code.
-    workspace.update_in(&mut cx, |this, window, cx| {
-        this.choose_console(false, window, cx)
-    });
-    cx.run_until_parked();
-    assert_eq!(
-        focused(&mut cx, false),
-        (false, true),
-        "typing goes to the code"
-    );
+    assert_eq!(focused(&mut cx), (true, false), "typing goes to the shell");
     cx.dispatch_action(StopShell);
+    wait_for(&workspace, &mut cx, "the shell to stop", |this| {
+        !this.shell_takes_lines()
+    });
+    // With nothing to type for, the keys go back to the code.
+    workspace.update_in(&mut cx, |this, window, cx| this.show_output(window, cx));
     cx.run_until_parked();
+    assert_eq!(focused(&mut cx), (false, true), "typing goes to the code");
 }
 
 #[test]
