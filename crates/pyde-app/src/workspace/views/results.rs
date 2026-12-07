@@ -274,6 +274,27 @@ impl Workspace {
         let source: Vec<&str> = self.last_source.lines().collect();
         let muted = cx.theme().muted_foreground;
         let mono = cx.theme().mono_font_family.clone();
+        let current = self.views.trace_step;
+        let shown = trace.lines.len().min(MAX_ROWS);
+        let place = match current {
+            Some(step) => format!("Step {} of {shown}", step + 1),
+            None => format!("{shown} steps recorded"),
+        };
+        let controls = h_flex()
+            .px(u(12.))
+            .py(u(4.))
+            .gap(u(4.))
+            .child(
+                icon_button("trace-earlier", IconName::ChevronLeft, "Step Back")
+                    .disabled(current == Some(0) || shown == 0)
+                    .on_click(cx.listener(|this, _, _, cx| this.step_trace(false, cx))),
+            )
+            .child(
+                icon_button("trace-later", IconName::ChevronRight, "Step Forward")
+                    .disabled(current == Some(shown.saturating_sub(1)) || shown == 0)
+                    .on_click(cx.listener(|this, _, _, cx| this.step_trace(true, cx))),
+            )
+            .child(div().text_size(u(SMALL)).text_color(muted).child(place));
         let rows: Vec<_> = trace
             .lines
             .iter()
@@ -302,7 +323,8 @@ impl Workspace {
                     )
                     .child(h_flex().flex_wrap().gap(u(4.)).children(chips));
                 row(("trace", index), 0, content)
-                    .accessibility_label(format!("Line {line}"))
+                    .toggled(current == Some(index))
+                    .accessibility_label(format!("Step {}, line {line}", index + 1))
                     .disabled(!jumpable)
                     .on_click(
                         cx.listener(move |this, _, window, cx| this.jump_to_line(line, window, cx)),
@@ -311,6 +333,7 @@ impl Workspace {
             .collect();
         v_flex()
             .py(u(4.))
+            .child(controls)
             .children(rows)
             .when(trace.skipped, |this| {
                 this.child(hint(
@@ -322,10 +345,12 @@ impl Workspace {
     }
 
     pub(super) fn plotter_view(&self, cx: &mut Context<Self>) -> AnyElement {
-        let series = pyde_core::plot::series(&self.views.history);
+        let series = self.views.plot.series.clone();
         if series.is_empty() {
             return hint(
-                "Run a program that ends with some numbers, and each run adds a point.",
+                "Print numbers while your program runs, such as print(temp) in a loop, and \
+                 they are drawn here. Words before a number name its line: \
+                 print(\"speed\", speed).",
                 cx,
             );
         }
@@ -335,14 +360,14 @@ impl Workspace {
             .enumerate()
             .map(|(index, series)| {
                 let last = series.values.last().copied().unwrap_or_default();
-                let runs = series.values.len();
+                let count = series.values.len();
                 let points: Vec<(SharedString, f64)> = series
                     .values
                     .iter()
                     .enumerate()
-                    .map(|(run, value)| ((run + 1).to_string().into(), *value))
+                    .map(|(at, value)| ((at + 1).to_string().into(), *value))
                     .collect();
-                let label = format!("{} over {runs} runs, now {last}", series.name);
+                let label = format!("{}: {count} values, the last is {last}", series.name);
                 v_flex()
                     .gap(u(4.))
                     .child(
@@ -350,7 +375,7 @@ impl Workspace {
                             .justify_between()
                             .text_size(u(LABEL))
                             .child(series.name.clone())
-                            .child(div().text_color(muted).child(format!("now {last}"))),
+                            .child(div().text_color(muted).child(format!("last {last}"))),
                     )
                     .child(
                         div().h(u(90.)).child(
@@ -358,8 +383,8 @@ impl Workspace {
                                 .id(("plot", index))
                                 .x(|point| point.0.clone())
                                 .y(|point| point.1)
-                                // One run is one point, which a line alone would not show.
-                                .dot()
+                                // A single point, which a line alone would not show.
+                                .when(count == 1, |chart| chart.dot())
                                 .accessibility_label(label)
                                 .appear(false),
                         ),

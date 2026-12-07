@@ -14,7 +14,9 @@ use gpui_kit::*;
 use pyde_core::ai::LocalModelStatus;
 use pyde_core::explain::Explanation;
 
-use crate::components::{BODY, ICON, LABEL, Motion, SMALL_ICON, TITLE, chip, empty_state, u};
+use crate::components::{
+    BODY, ICON, LABEL, Motion, SMALL_ICON, TITLE, chip, empty_state, readable, u,
+};
 use crate::motion::reveal;
 use crate::platform;
 use crate::workspace::Workspace;
@@ -171,16 +173,14 @@ fn running(title: &'static str, hint: &'static str, cx: &App) -> impl IntoElemen
                 .min_w_0()
                 .gap(u(2.))
                 .child(
-                    div()
+                    readable("running-title", title)
                         .text_size(u(BODY))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(title),
+                        .font_weight(FontWeight::SEMIBOLD),
                 )
                 .child(
-                    div()
+                    readable("running-hint", hint)
                         .text_size(u(LABEL))
-                        .text_color(theme.muted_foreground)
-                        .child(hint),
+                        .text_color(theme.muted_foreground),
                 ),
         )
 }
@@ -201,16 +201,17 @@ fn all_good(cx: &App) -> impl IntoElement + use<> {
                 .min_w_0()
                 .gap(u(2.))
                 .child(
-                    div()
+                    readable("finished-title", "Your program finished")
                         .text_size(u(BODY))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child("Your program finished"),
+                        .font_weight(FontWeight::SEMIBOLD),
                 )
                 .child(
-                    div()
-                        .text_size(u(LABEL))
-                        .text_color(theme.muted_foreground)
-                        .child("Change something and run it again to experiment."),
+                    readable(
+                        "finished-hint",
+                        "Change something and run it again to experiment.",
+                    )
+                    .text_size(u(LABEL))
+                    .text_color(theme.muted_foreground),
                 ),
         )
 }

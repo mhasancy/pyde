@@ -252,19 +252,30 @@ pub fn empty_state(title: &'static str, hint: &'static str, cx: &App) -> impl In
             .flex_col()
             .gap(u(6.))
             .child(
-                div()
+                readable("empty-title", title)
                     .text_size(u(TITLE))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(title),
+                    .font_weight(FontWeight::SEMIBOLD),
             )
             .child(
-                div()
+                readable("empty-hint", hint)
                     .text_size(u(BODY))
                     .line_height(u(21.))
-                    .text_color(theme.muted_foreground)
-                    .child(hint),
+                    .text_color(theme.muted_foreground),
             ),
     )
+}
+
+/// Words a screen reader can find and read. Plain text has no place in the
+/// accessibility tree of its own; it needs an element with an id and a role.
+pub fn readable(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
+    let text = text.into();
+    div()
+        .id(id)
+        .role(Role::Label)
+        // Windows reads a label's words from its value.
+        .aria_label(text.clone())
+        .aria_value(text.clone())
+        .child(text)
 }
 
 #[cfg(test)]

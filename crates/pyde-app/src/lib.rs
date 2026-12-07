@@ -47,13 +47,19 @@ fn theme_from_args() -> Option<Mode> {
 /// The Python files named on the command line, to open at start. Anything
 /// after `--theme` is that flag's value, not a file.
 fn files_from_args() -> Vec<PathBuf> {
+    files_in(std::env::args().skip(1))
+}
+
+fn files_in(mut args: impl Iterator<Item = String>) -> Vec<PathBuf> {
     let mut files = Vec::new();
-    let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         if arg == "--theme" {
             args.next();
         } else if !arg.starts_with("--") {
-            files.push(PathBuf::from(arg));
+            // A program runs in its own folder, so a path relative to where
+            // PyDE was started would point at the wrong place there.
+            let path = PathBuf::from(arg);
+            files.push(std::path::absolute(&path).unwrap_or(path));
         }
     }
     files
@@ -248,5 +254,21 @@ fn open_files(files: Vec<PathBuf>, cx: &mut App) {
     });
     if !shown {
         open_main_window(files, cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    // `gpui_kit::*` brings GPUI's own `test` macro; these are plain tests.
+    use core::prelude::v1::test;
+
+    #[test]
+    fn files_named_on_the_command_line_become_whole_paths() {
+        let args = ["--theme", "dark", "examples/loops.py"].map(String::from);
+        let files = files_in(args.into_iter());
+        assert_eq!(files.len(), 1);
+        assert!(files[0].is_absolute(), "{:?}", files[0]);
+        assert!(files[0].ends_with("examples/loops.py"));
     }
 }

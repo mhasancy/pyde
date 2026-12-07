@@ -93,6 +93,8 @@ pub struct RunRequest {
     pub debug: Option<DebugMode>,
     /// Whether this is the interactive shell.
     pub repl: Option<bool>,
+    /// One-based lines where Continue stops while debugging.
+    pub breakpoints: Option<Vec<u32>>,
 }
 
 /// One stop of the debugger.
@@ -189,6 +191,7 @@ pub struct Prepared {
     pub args: Vec<String>,
     pub debug: Option<DebugMode>,
     pub repl: bool,
+    pub breakpoints: Vec<u32>,
 }
 
 /// Decide what to run, and write the unsaved source out if needed.
@@ -236,6 +239,7 @@ pub fn prepare(
             args,
             debug: request.debug,
             repl: request.repl.unwrap_or(false),
+            breakpoints: request.breakpoints.clone().unwrap_or_default(),
         });
     }
     let display_name = request
@@ -257,6 +261,7 @@ pub fn prepare(
         args,
         debug: request.debug,
         repl: request.repl.unwrap_or(false),
+        breakpoints: request.breakpoints.clone().unwrap_or_default(),
     })
 }
 
@@ -517,6 +522,10 @@ impl Runs {
         }
         if let Some(port) = debug_port {
             args.extend(["--debug-port".into(), port.to_string().into()]);
+            if !prepared.breakpoints.is_empty() {
+                let lines: Vec<String> = prepared.breakpoints.iter().map(u32::to_string).collect();
+                args.extend(["--breakpoints".into(), lines.join(",").into()]);
+            }
         }
         if prepared.repl {
             args.push("--repl".into());

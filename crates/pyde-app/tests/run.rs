@@ -369,6 +369,99 @@ fn the_keys_go_to_the_shell_only_while_it_takes_lines() {
 }
 
 #[test]
+fn a_click_beside_a_line_number_sets_a_breakpoint() {
+    let (workspace, mut cx) = open();
+    type_text(
+        &workspace,
+        &mut cx,
+        "a = 1
+b = 2
+c = 3
+",
+    );
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let editor = workspace.read_with(&cx, |this, _| this.editor().clone());
+    let at = cx.update(|_, cx| {
+        let state = editor.read(cx);
+        let row = state.row_bounds(1).expect("the second row is laid out");
+        let left = state.input_bounds().origin.x;
+        gpui_kit::point(left + gpui_kit::px(4.), row.center().y)
+    });
+    let hit = cx.update(|_, cx| editor.read(cx).hit_test(at));
+    assert!(
+        matches!(
+            hit,
+            Some(gpui_kit::component::input::InputHit {
+                area: gpui_kit::component::input::InputHitArea::Gutter { .. },
+                ..
+            })
+        ),
+        "{hit:?}"
+    );
+    cx.simulate_click(at, gpui_kit::Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(
+        workspace.read_with(&cx, |this, cx| this.active().breakpoint_lines(cx)),
+        [2]
+    );
+}
+
+#[test]
+fn continue_stops_at_a_breakpoint() {
+    if !has_python() {
+        return;
+    }
+    let (workspace, mut cx) = open();
+    type_text(
+        &workspace,
+        &mut cx,
+        "total = 0
+for n in range(3):
+    total += n
+print(total)
+",
+    );
+    // The cursor goes to line 3, and F9 puts a breakpoint there.
+    let editor = workspace.read_with(&cx, |this, _| this.editor().clone());
+    cx.update(|window, cx| {
+        editor.update(cx, |state, cx| {
+            state.set_cursor_position(gpui_kit::component::input::Position::new(2, 0), window, cx)
+        })
+    });
+    cx.dispatch_action(ToggleBreakpoint);
+    cx.run_until_parked();
+    assert_eq!(
+        workspace.read_with(&cx, |this, cx| this.active().breakpoint_lines(cx)),
+        [3]
+    );
+    let paused_line = |this: &Workspace| match this.program_status() {
+        Some(Status::Paused { line, .. }) => Some(*line),
+        _ => None,
+    };
+    cx.dispatch_action(DebugSlowly);
+    wait_for(&workspace, &mut cx, "the first pause", |this| {
+        paused_line(this) == Some(1)
+    });
+    // Continue runs on to the breakpoint, once for each turn of the loop.
+    for _ in 0..3 {
+        cx.dispatch_action(Continue);
+        wait_for(&workspace, &mut cx, "the breakpoint", |this| {
+            paused_line(this) == Some(3)
+        });
+    }
+    cx.dispatch_action(Continue);
+    wait_for(&workspace, &mut cx, "the end", finished);
+    assert!(workspace.read_with(&cx, |this, _| this.output_text().contains('3')));
+    // F9 again takes the breakpoint away.
+    cx.dispatch_action(ToggleBreakpoint);
+    cx.run_until_parked();
+    assert!(workspace.read_with(&cx, |this, cx| {
+        this.active().breakpoint_lines(cx).is_empty()
+    }));
+}
+
+#[test]
 fn the_debugger_pauses_steps_and_continues() {
     if !has_python() {
         return;

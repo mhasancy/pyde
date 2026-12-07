@@ -7,6 +7,14 @@
 
 use gpui_kit::{Action, SharedString, actions};
 
+/// Opens an example program in a new, unsaved tab.
+#[derive(Clone, Debug, PartialEq, Action)]
+#[action(namespace = pyde, no_json)]
+pub struct NewFromExample {
+    /// The example's file name, as `pyde_core::examples` lists it.
+    pub file_name: SharedString,
+}
+
 /// Opens one of the recently opened files.
 #[derive(Clone, Debug, PartialEq, Action)]
 #[action(namespace = pyde, no_json)]
@@ -85,6 +93,7 @@ actions!(
         StepInto,
         StepOut,
         RunToLine,
+        ToggleBreakpoint,
         Continue,
         RecordValues,
         RunInTerminal,
