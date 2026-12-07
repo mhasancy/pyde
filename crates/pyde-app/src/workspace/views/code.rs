@@ -1,4 +1,4 @@
-//! The views about the files: Files, Outline, Program tree, TODO, Notes and
+//! The views about the files: Files, Outline, Program tree, TODO and
 //! Program arguments.
 
 use std::path::{Path, PathBuf};
@@ -7,7 +7,6 @@ use crate::components::label_button;
 use crate::field::field;
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::notification::Notification;
 use pyde_core::files::FileEntry;
 
@@ -21,17 +20,6 @@ pub(super) struct Folder {
     dir: Option<PathBuf>,
     entries: Option<Result<Vec<FileEntry>, String>>,
     loading: Option<Task<()>>,
-}
-
-/// The notes of one program.
-pub(super) struct Note {
-    input: Entity<TextareaState>,
-    saved: String,
-    /// Notes that could not be read are never written over.
-    problem: Option<String>,
-    /// The text a failed save has already been reported for at closing.
-    warned: Option<String>,
-    _events: Subscription,
 }
 
 fn is_python(path: &Path) -> bool {
@@ -252,131 +240,6 @@ impl Workspace {
             "Write a comment with TODO in it, and this lists what you still want to do.",
             cx,
         )
-    }
-
-    /// Reads the notes of the program on show, once.
-    pub(super) fn sync_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(program) = self.active().path.clone() else {
-            return;
-        };
-        if self.views.notes.contains_key(&program) {
-            return;
-        }
-        let (saved, problem) = match pyde_core::notes::load(&program) {
-            Ok(text) => (text, None),
-            Err(problem) => (String::new(), Some(problem)),
-        };
-        let text = saved.clone();
-        let input = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .placeholder("What should you remember about this program?")
-                .default_value(text)
-        });
-        let events = cx.subscribe(&input, |_, _, _: &InputEvent, cx| cx.notify());
-        self.views.notes.insert(
-            program,
-            Note {
-                input,
-                saved,
-                problem,
-                warned: None,
-                _events: events,
-            },
-        );
-    }
-
-    /// The notes typed for the program on show, for tests.
-    pub fn note_input(&self) -> Option<Entity<TextareaState>> {
-        let program = self.active().path.as_ref()?;
-        self.views.notes.get(program).map(|note| note.input.clone())
-    }
-
-    /// Writes the notes of one program next to it, if they have changed.
-    fn save_note(&mut self, program: &Path, cx: &App) -> Result<(), String> {
-        let Some(note) = self.views.notes.get_mut(program) else {
-            return Ok(());
-        };
-        let text = note.input.read(cx).value().to_string();
-        if note.problem.is_some() || text == note.saved {
-            return Ok(());
-        }
-        pyde_core::notes::save(program, &text)?;
-        note.saved = text;
-        Ok(())
-    }
-
-    /// Writes every changed note, as the window closes. When one cannot be
-    /// written, says so and returns `false`, so the window stays open. Closing
-    /// again leaves without it, so a read-only folder never traps anyone.
-    pub(in crate::workspace) fn save_notes_or_say(
-        &mut self,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> bool {
-        let programs: Vec<PathBuf> = self.views.notes.keys().cloned().collect();
-        let mut may_close = true;
-        for program in programs {
-            let Err(error) = self.save_note(&program, cx) else {
-                continue;
-            };
-            let Some(note) = self.views.notes.get_mut(&program) else {
-                continue;
-            };
-            let text = note.input.read(cx).value().to_string();
-            if note.warned.as_ref() == Some(&text) {
-                continue;
-            }
-            note.warned = Some(text);
-            let message = format!(
-                "PyDE could not save your notes. Copy them somewhere safe, or close again \
-                 to leave without them. {error}"
-            );
-            window.push_notification(Notification::error(message), cx);
-            may_close = false;
-        }
-        may_close
-    }
-
-    pub(super) fn notes_view(&self, cx: &mut Context<Self>) -> AnyElement {
-        let Some(program) = self.active().path.clone() else {
-            return hint("Save the program first. Then write your notes here.", cx);
-        };
-        let Some(note) = self.views.notes.get(&program) else {
-            return hint("Reading the notes…", cx);
-        };
-        if let Some(problem) = &note.problem {
-            return hint(format!("The notes could not be read. {problem}"), cx);
-        }
-        let saved = note.input.read(cx).value().as_ref() == note.saved;
-        let muted = cx.theme().muted_foreground;
-        v_flex()
-            .p(u(10.))
-            .gap(u(8.))
-            .child(Textarea::new(&note.input).h(u(160.)))
-            .child(
-                h_flex()
-                    .justify_between()
-                    .items_center()
-                    .child(div().text_size(u(SMALL)).text_color(muted).child(if saved {
-                        "Saved"
-                    } else {
-                        "Not saved yet"
-                    }))
-                    .child(
-                        Motion::new("save-note")
-                            .small()
-                            .label("Save note")
-                            .disabled(saved)
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                if let Err(error) = this.save_note(&program, cx) {
-                                    let message = format!("PyDE could not save the notes. {error}");
-                                    window.push_notification(Notification::error(message), cx);
-                                }
-                                cx.notify();
-                            })),
-                    ),
-            )
-            .into_any_element()
     }
 
     pub(super) fn args_view(&self, cx: &mut Context<Self>) -> AnyElement {

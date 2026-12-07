@@ -17,7 +17,6 @@ pub enum ViewId {
     Outline,
     ProgramTree,
     Todo,
-    Notes,
     Exception,
     Stack,
     Variables,
@@ -29,14 +28,13 @@ pub enum ViewId {
 
 impl ViewId {
     /// Every view, in the order the menu and the rail show them.
-    pub const ALL: [ViewId; 14] = [
+    pub const ALL: [ViewId; 13] = [
         ViewId::Assistant,
         ViewId::Birdseye,
         ViewId::Files,
         ViewId::Outline,
         ViewId::ProgramTree,
         ViewId::Todo,
-        ViewId::Notes,
         ViewId::Exception,
         ViewId::Stack,
         ViewId::Variables,
@@ -55,7 +53,6 @@ impl ViewId {
             ViewId::Outline => "outline",
             ViewId::ProgramTree => "tree",
             ViewId::Todo => "todo",
-            ViewId::Notes => "notes",
             ViewId::Exception => "exception",
             ViewId::Stack => "stack",
             ViewId::Variables => "variables",
@@ -79,7 +76,6 @@ impl ViewId {
             ViewId::Outline => "Outline",
             ViewId::ProgramTree => "Program Tree",
             ViewId::Todo => "TODO",
-            ViewId::Notes => "Notes",
             ViewId::Exception => "Exception",
             ViewId::Stack => "Stack",
             ViewId::Variables => "Variables",
@@ -98,7 +94,6 @@ impl ViewId {
             ViewId::Outline => IconName::ListTree,
             ViewId::ProgramTree => IconName::Workflow,
             ViewId::Todo => IconName::ListTodo,
-            ViewId::Notes => IconName::StickyNote,
             ViewId::Exception => IconName::OctagonAlert,
             ViewId::Stack => IconName::Layers,
             ViewId::Variables => IconName::Variable,
@@ -107,6 +102,19 @@ impl ViewId {
             ViewId::Arguments => IconName::Keyboard,
             ViewId::Plotter => IconName::ChartNoAxesColumn,
         }
+    }
+
+    /// Views for teachers and curious learners, kept under View > Views >
+    /// More Views so the first list stays short.
+    pub fn is_more(self) -> bool {
+        matches!(
+            self,
+            ViewId::ProgramTree
+                | ViewId::Todo
+                | ViewId::Exception
+                | ViewId::Heap
+                | ViewId::Inspector
+        )
     }
 
     /// The menu command that ticks or unticks the view.
@@ -118,7 +126,6 @@ impl ViewId {
             ViewId::Outline => Box::new(ShowOutline),
             ViewId::ProgramTree => Box::new(ShowProgramTree),
             ViewId::Todo => Box::new(ShowTodo),
-            ViewId::Notes => Box::new(ShowNotes),
             ViewId::Exception => Box::new(ShowException),
             ViewId::Stack => Box::new(ShowStack),
             ViewId::Variables => Box::new(ShowVariables),
@@ -231,12 +238,26 @@ mod tests {
 
     #[test]
     fn rail_returns_when_the_only_view_is_collapsed() {
-        let mut layout = Layout::default();
+        let mut layout = Layout {
+            views: vec!["assistant".into()],
+            ..Layout::default()
+        };
         assert!(!needs_rail(&layout));
         layout.active = None;
         assert!(needs_rail(&layout));
         add(&mut layout, ViewId::Outline);
         assert!(needs_rail(&layout));
+    }
+
+    #[test]
+    fn a_layout_from_before_notes_went_keeps_its_other_views() {
+        let layout = Layout {
+            views: vec!["notes".into(), "files".into()],
+            active: Some("notes".into()),
+            ..Layout::default()
+        };
+        assert_eq!(open_views(&layout), [ViewId::Files]);
+        assert_eq!(active(&layout), None);
     }
 
     #[test]
@@ -248,7 +269,10 @@ mod tests {
 
     #[test]
     fn unticking_the_view_on_show_puts_another_on_top() {
-        let mut layout = Layout::default();
+        let mut layout = Layout {
+            views: vec!["assistant".into()],
+            ..Layout::default()
+        };
         toggle_in(&mut layout, ViewId::Files);
         assert_eq!(active(&layout), Some(ViewId::Files));
         toggle_in(&mut layout, ViewId::Files);

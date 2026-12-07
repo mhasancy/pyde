@@ -63,7 +63,6 @@ actions!(
         ShowOutline,
         ShowProgramTree,
         ShowTodo,
-        ShowNotes,
         ShowException,
         ShowStack,
         ShowVariables,
@@ -92,7 +91,6 @@ actions!(
         StopProgram,
         StopShell,
         EndInput,
-        VisualizeProgram,
         ConfigureInterpreter,
         // Tools
         ManagePackages,

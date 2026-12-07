@@ -5,9 +5,6 @@
 mod code;
 mod results;
 
-use std::collections::HashMap;
-use std::path::PathBuf;
-
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::{InputEvent, InputState, Position};
@@ -53,7 +50,6 @@ pub(super) struct ViewsState {
     inspected: Option<ValueInfo>,
     pub args: Entity<InputState>,
     folder: code::Folder,
-    notes: HashMap<PathBuf, code::Note>,
 }
 
 impl ViewsState {
@@ -82,7 +78,6 @@ impl ViewsState {
             inspected: None,
             args,
             folder: code::Folder::default(),
-            notes: HashMap::new(),
         };
         (state, events)
     }
@@ -194,11 +189,9 @@ impl Workspace {
     }
 
     /// Brings what a view remembers up to date with the file on show.
-    pub(super) fn sync_views(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        match panels::active(panels::layout(cx)) {
-            Some(ViewId::Files) => self.sync_folder(cx),
-            Some(ViewId::Notes) => self.sync_note(window, cx),
-            _ => {}
+    pub(super) fn sync_views(&mut self, cx: &mut Context<Self>) {
+        if panels::active(panels::layout(cx)) == Some(ViewId::Files) {
+            self.sync_folder(cx);
         }
     }
 
@@ -217,7 +210,6 @@ impl Workspace {
             ViewId::Outline => self.outline_view(cx),
             ViewId::ProgramTree => self.tree_view(cx),
             ViewId::Todo => self.todo_view(cx),
-            ViewId::Notes => self.notes_view(cx),
             ViewId::Exception => self.exception_view(cx),
             ViewId::Stack => self.stack_view(cx),
             ViewId::Variables => self.values_view(false, cx),

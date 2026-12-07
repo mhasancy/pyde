@@ -1,5 +1,5 @@
-//! The dialogs and commands of the Run, Tools and Help menus: Visualize,
-//! Configure Interpreter, Manage Packages, the system shell, the program's
+//! The dialogs and commands of the Run, Tools and Help menus: Configure
+//! Interpreter, Manage Packages, the system shell, the program's
 //! folder, Help, Features, Send Feedback and Check for Updates.
 
 use gpui_kit::component::button::ButtonVariants as _;
@@ -19,7 +19,6 @@ use crate::components::{BODY, LABEL, Motion, SMALL, label_button, u};
 use crate::dialogs::{self, button_row, footer};
 use crate::field::field;
 use crate::focus::after_command;
-use crate::panels::{self, ViewId};
 use crate::platform::{self, IS_MAC};
 use gpui_kit::component::scroll::ScrollableElement as _;
 
@@ -29,8 +28,7 @@ const MAX_PACKAGES: usize = 300;
 /// Adds these commands to the workspace. The dialogs open once the menu they
 /// were chosen from has closed, so they take the keys.
 pub fn actions(root: Stateful<Div>, _: &mut App) -> Stateful<Div> {
-    root.on_action(|_: &VisualizeProgram, window, cx| after_command(window, cx, visualize))
-        .on_action(|_: &ConfigureInterpreter, window, cx| after_command(window, cx, interpreter))
+    root.on_action(|_: &ConfigureInterpreter, window, cx| after_command(window, cx, interpreter))
         .on_action(|_: &ManagePackages, window, cx| after_command(window, cx, packages))
         .on_action(|_: &OpenSystemShell, window, cx| open_system_shell(window, cx))
         .on_action(|_: &OpenProgramFolder, window, cx| open_program_folder(window, cx))
@@ -183,40 +181,6 @@ fn close_button(id: &'static str) -> Motion {
     label_button(id, "Close").on_click(|_, window, cx| window.close_dialog(cx))
 }
 
-/// Run > Visualize Program. Python Tutor would send the code away, so PyDE
-/// points at its own views, which keep it on this computer.
-fn visualize(window: &mut Window, cx: &mut App) {
-    window.open_dialog(cx, |dialog, window, _| {
-        let dialog = dialogs::calm(dialog);
-        let text = v_flex()
-            .gap(u(8.))
-            .text_size(u(BODY))
-            .child("Your code stays on this computer. Two views show how it runs.")
-            .child("Bird's eye trace runs your program and shows the values on every line it ran.")
-            .child("Stack and Variables show the calls and values while the debugger waits.");
-        dialog
-            .title("Visualize the program")
-            .w(dialogs::width(window, 440.))
-            .child(text)
-            .footer(footer(
-                None,
-                vec![
-                    label_button("visualize-trace", "Trace my program").on_click(
-                        |_, window, cx| {
-                            window.close_dialog(cx);
-                            window.dispatch_action(Box::new(RecordValues), cx);
-                        },
-                    ),
-                    label_button("visualize-stack", "Open Stack view").on_click(|_, window, cx| {
-                        window.close_dialog(cx);
-                        panels::show(ViewId::Stack, cx);
-                    }),
-                ],
-                Some(close_button("visualize-close")),
-            ))
-    });
-}
-
 /// Help > PyDE Help. The topics, in plain English.
 fn help_topics() -> [(&'static str, String); 8] {
     let key = |mac: &'static str, other: &'static str| if IS_MAC { mac } else { other };
@@ -228,8 +192,8 @@ fn help_topics() -> [(&'static str, String); 8] {
             "Write and run a program",
             format!(
                 "Type Python code in the editor. Press {save} to save, then F5 to run. What the \
-                 program prints appears in Output. When it asks a question, type your answer \
-                 below Output and press Enter."
+                 program prints appears in the Shell. When it asks a question, type your answer \
+                 there and press Enter. When it ends, type a name from it to see its value."
             ),
         ),
         (
@@ -241,7 +205,7 @@ fn help_topics() -> [(&'static str, String); 8] {
         (
             "Watch a program run",
             format!(
-                "Run > Debug Slowly makes the program wait at every line. The marked line is \
+                "Debug, beside Run, makes the program wait at every line. The marked line is \
                  where it waits, and the bar above the editor shows the values. F6 goes to the \
                  next line, F7 follows a call, F8 finishes the function and {go_on} runs on."
             ),
@@ -263,8 +227,8 @@ fn help_topics() -> [(&'static str, String); 8] {
         (
             "Views",
             format!(
-                "View > Views adds views such as Files, Outline, Variables and Notes. View > \
-                 Swap Output and Views changes where they sit. {settings} opens {}.",
+                "View > Views adds views such as Files, Outline and Variables; More Views \
+                 has the rest. View > Swap Output and Views changes where they sit. {settings} opens {}.",
                 platform::settings_title()
             ),
         ),
@@ -316,8 +280,8 @@ fn features_list() -> [(&'static str, &'static [&'static str]); 5] {
             "Write and run",
             &[
                 "An editor that colours Python as you type, with Find, Replace and Go to Line.",
-                "Run with one button. Answer a program's questions right in Output.",
-                "A Python Shell to try a line at a time.",
+                "Run with one button. Answer a program's questions right in the Shell.",
+                "After a run, the Shell knows your program's names, so you can look at them.",
                 "Program arguments, for programs that read sys.argv.",
             ],
         ),
@@ -332,7 +296,7 @@ fn features_list() -> [(&'static str, &'static [&'static str]); 5] {
         (
             "See how a program runs",
             &[
-                "Debug Slowly stops at every line. Step into a call, step out or run on.",
+                "Debug stops at every line. Step into a call, step out or run on.",
                 "Variables, Stack and Heap show the values while the program waits.",
                 "Bird's Eye Trace records the values on every line it ran.",
                 "Object Inspector, Program Tree and Plotter look deeper.",
@@ -342,7 +306,7 @@ fn features_list() -> [(&'static str, &'static [&'static str]); 5] {
             "Organise your work",
             &[
                 "Several files open at once in tabs.",
-                "Files, Outline, TODO and Notes views beside the editor.",
+                "Files, Outline and TODO views beside the editor.",
                 "Manage Packages installs extra libraries for your Python.",
             ],
         ),
