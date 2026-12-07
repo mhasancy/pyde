@@ -1,6 +1,7 @@
 # Releasing
 
-1. Set the version in `Cargo.toml`, run the checks and commit.
+1. Set the version in `Cargo.toml`, add its entry to `CHANGELOG.md`, run the
+   checks and commit.
 2. Push a tag `vX.Y.Z`. The Package workflow builds the files, signs them
    with the `TAURI_SIGNING_PRIVATE_KEY` secret, writes `latest.json` and
    creates a draft release.
