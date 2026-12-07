@@ -17,12 +17,12 @@ use super::{DockArea, Workspace};
 use crate::components::{
     BAR_HEIGHT, BAR_HIT, BODY, ICON, LABEL, Motion, SMALL, icon_button, rail_button, u,
 };
+use crate::document::RunMarker;
 use crate::motion::reveal;
 use crate::panels::{self, ViewId};
 use gpui_kit::component::scroll::ScrollableElement as _;
 
 /// How many runs the Plotter remembers.
-const HISTORY: usize = 12;
 /// The most rows a list draws, so a huge file or folder stays quick.
 const MAX_ROWS: usize = 500;
 
@@ -45,9 +45,12 @@ pub(super) struct Findings {
 
 pub(super) struct ViewsState {
     pub findings: Findings,
-    /// The final values of the latest runs, oldest first.
-    history: Vec<Vec<ValueInfo>>,
+    /// The numbers the program printed, for the Plotter.
+    pub plot: pyde_core::plot::LivePlot,
     inspected: Option<ValueInfo>,
+    /// The recorded line the learner has stepped to in the Bird's eye trace,
+    /// counted from the first.
+    pub trace_step: Option<usize>,
     pub args: Entity<InputState>,
     folder: code::Folder,
 }
@@ -74,22 +77,17 @@ impl ViewsState {
         );
         let state = Self {
             findings: Findings::default(),
-            history: Vec::new(),
+            plot: Default::default(),
             inspected: None,
+            trace_step: None,
             args,
             folder: code::Folder::default(),
         };
         (state, events)
     }
 
-    /// Keeps the final values of a run for the Variables view and the Plotter.
+    /// Keeps the final values of a run for the Variables view.
     pub fn ran(&mut self, variables: Option<Vec<ValueInfo>>) {
-        if let Some(values) = variables.as_ref().filter(|values| !values.is_empty()) {
-            self.history.push(values.clone());
-            if self.history.len() > HISTORY {
-                self.history.remove(0);
-            }
-        }
         self.findings.variables = variables;
     }
 }
@@ -147,11 +145,13 @@ impl Workspace {
             .unwrap_or_default()
     }
 
-    /// Each name the Plotter draws, with how many runs it has a point for.
+    /// Each line the Plotter draws, with how many points it has.
     pub fn plotted(&self) -> Vec<(String, usize)> {
-        pyde_core::plot::series(&self.views.history)
-            .into_iter()
-            .map(|series| (series.name, series.values.len()))
+        self.views
+            .plot
+            .series
+            .iter()
+            .map(|series| (series.name.clone(), series.values.len()))
             .collect()
     }
 
@@ -161,6 +161,46 @@ impl Workspace {
         trace
             .map(|trace| trace.lines.iter().map(|record| record.line).collect())
             .unwrap_or_default()
+    }
+
+    /// The recorded step on show, and its line.
+    pub fn trace_position(&self) -> Option<(usize, u32)> {
+        let step = self.views.trace_step?;
+        let trace = self.views.findings.trace.as_ref()?;
+        Some((step, trace.lines.get(step)?.line))
+    }
+
+    /// Walks one recorded step later or earlier, and marks its line in the
+    /// editor, so a finished run can be replayed in both directions.
+    pub fn step_trace(&mut self, later: bool, cx: &mut Context<Self>) {
+        let Some(count) = self
+            .views
+            .findings
+            .trace
+            .as_ref()
+            .map(|trace| trace.lines.len().min(MAX_ROWS))
+        else {
+            return;
+        };
+        if count == 0 {
+            return;
+        }
+        let step = match (self.views.trace_step, later) {
+            (None, true) => 0,
+            (None, false) => count - 1,
+            (Some(step), true) => (step + 1).min(count - 1),
+            (Some(step), false) => step.saturating_sub(1),
+        };
+        self.views.trace_step = Some(step);
+        // The marks only mean something on the text that ran.
+        if self.showing_the_run(cx)
+            && let Some((_, line)) = self.trace_position()
+        {
+            let row = line.saturating_sub(1) as usize;
+            let index = self.active;
+            self.docs[index].set_marker(Some(RunMarker { row, paused: true }), cx);
+        }
+        cx.notify();
     }
 
     /// The error the Exception view shows now.

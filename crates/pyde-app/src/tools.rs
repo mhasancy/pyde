@@ -280,6 +280,7 @@ fn features_list() -> [(&'static str, &'static [&'static str]); 5] {
             "Write and run",
             &[
                 "An editor that colours Python as you type, with Find, Replace and Go to Line.",
+                "Every use of the name under the cursor lights up; a function's own names are in italics.",
                 "Run with one button. Answer a program's questions right in the Shell.",
                 "After a run, the Shell knows your program's names, so you can look at them.",
                 "Program arguments, for programs that read sys.argv.",
@@ -297,9 +298,11 @@ fn features_list() -> [(&'static str, &'static [&'static str]); 5] {
             "See how a program runs",
             &[
                 "Debug stops at every line. Step into a call, step out or run on.",
+                "Click beside a line number, or press F9, and Continue stops there.",
                 "Variables, Stack and Heap show the values while the program waits.",
-                "Bird's Eye Trace records the values on every line it ran.",
-                "Object Inspector, Program Tree and Plotter look deeper.",
+                "Bird's Eye Trace records the values on every line it ran; step back and forth through them.",
+                "Plotter draws the numbers your program prints, while it runs.",
+                "Object Inspector and Program Tree look deeper.",
             ],
         ),
         (

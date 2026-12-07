@@ -11,6 +11,7 @@ use std::rc::Rc;
 
 use gpui_kit::component::input::{Input, InputState, MoveDown, MoveUp};
 use gpui_kit::component::{ActiveTheme as _, h_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::output::{History, Kind, Line, OutputLog};
@@ -180,6 +181,9 @@ impl Console {
                 .as_ref()
                 .filter(|_| last == Some(index) || index >= log.len())
                 .map(|(input, label)| answer_field(input, label, &font, cx));
+            // Each line is read out on its own, so a screen reader can walk
+            // the Shell line by line.
+            let spoken = log.line(index).and_then(spoken);
             let row = match (log.line(index), field) {
                 (Some(line), Some(field)) => h_flex()
                     .w_full()
@@ -192,6 +196,12 @@ impl Console {
                 (None, None) => div().into_any_element(),
             };
             div()
+                .id(("shell-line", index))
+                .when_some(spoken, |this, text| {
+                    this.role(Role::Label)
+                        .aria_label(text.clone())
+                        .aria_value(text)
+                })
                 .font_family(font.family.clone())
                 .text_size(font.size)
                 .line_height(font.line_height)
@@ -265,6 +275,13 @@ fn line_element(line: &Line, cx: &App) -> AnyElement {
     div().w_full().child(line_text(line, cx)).into_any_element()
 }
 
+/// What a screen reader says for a line: its words, or nothing for a blank
+/// one, which would only be read out as "blank".
+fn spoken(line: &Line) -> Option<String> {
+    let text: String = line.spans.iter().map(|span| span.text.as_str()).collect();
+    (!text.trim().is_empty()).then_some(text)
+}
+
 fn line_text(line: &Line, cx: &App) -> StyledText {
     let theme = cx.theme();
     let mut text = String::new();
@@ -313,6 +330,31 @@ mod tests {
     use super::*;
     // `gpui_kit::*` brings GPUI's own `test` macro; these are plain tests.
     use core::prelude::v1::test;
+
+    #[test]
+    fn a_line_is_read_out_whole_and_a_blank_one_not_at_all() {
+        use crate::output::Span;
+        let line = Line {
+            spans: vec![
+                Span {
+                    kind: Kind::Out,
+                    text: "Your name? ".into(),
+                },
+                Span {
+                    kind: Kind::Answer,
+                    text: "Ada".into(),
+                },
+            ],
+        };
+        assert_eq!(spoken(&line).as_deref(), Some("Your name? Ada"));
+        let blank = Line {
+            spans: vec![Span {
+                kind: Kind::Out,
+                text: "   ".into(),
+            }],
+        };
+        assert_eq!(spoken(&blank), None);
+    }
 
     fn font(size: f32) -> LogFont {
         LogFont {

@@ -169,12 +169,29 @@ fn recent_menu(recent: &[PathBuf]) -> Menu {
     menu("Recent Files", items)
 }
 
+fn examples_menu() -> Menu {
+    let items = pyde_core::examples::EXAMPLES
+        .iter()
+        .map(|example| MenuItem::Action {
+            name: example.title.into(),
+            action: Box::new(NewFromExample {
+                file_name: example.file_name.into(),
+            }),
+            os_action: None,
+            checked: false,
+            disabled: false,
+        })
+        .collect();
+    menu("New from Example", items)
+}
+
 fn file_menu(recent: &[PathBuf]) -> Menu {
     let mut items = vec![ready("New File", NewFile)];
     if IS_MAC {
         items.push(ready("New Tab", NewTab));
     }
     items.extend([
+        MenuItem::submenu(examples_menu()),
         ready("Open…", Open),
         MenuItem::submenu(recent_menu(recent)),
         MenuItem::separator(),
@@ -187,7 +204,6 @@ fn file_menu(recent: &[PathBuf]) -> Menu {
         ready("Save Copy…", SaveCopy),
         ready("Save All Files", SaveAll),
         ready("Move / Rename…", MoveRename),
-        MenuItem::separator(),
         ready("Print…", Print),
         MenuItem::separator(),
         ready("Next File", NextFile),
@@ -301,6 +317,7 @@ fn run_menu(run: RunMenu) -> Menu {
             step("Step Out", Box::new(StepOut)),
             step("Run to Line", Box::new(RunToLine)),
             step("Continue", Box::new(Continue)),
+            ready("Toggle Breakpoint", ToggleBreakpoint),
             MenuItem::separator(),
             ready("Record Values on Every Line", RecordValues),
             MenuItem::separator(),
@@ -382,6 +399,7 @@ pub fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("f8", StepOut, None),
         KeyBinding::new(primary!("f8"), RunToLine, None),
         KeyBinding::new(primary!("f12"), Continue, None),
+        KeyBinding::new("f9", ToggleBreakpoint, None),
         KeyBinding::new("ctrl-f2", StopProgram, None),
         // Ctrl+D ends input in a terminal too.
         KeyBinding::new("ctrl-d", EndInput, Some("ConsoleInput")),
@@ -457,6 +475,10 @@ mod tests {
         ));
         let expected = [
             "New File",
+            "Ask a Question",
+            "Repeat with a Loop",
+            "Draw with a Turtle",
+            "Guessing Game",
             "Open…",
             "No Recent Files",
             "Close File",

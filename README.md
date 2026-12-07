@@ -6,7 +6,9 @@ code editor, the static analysis, the error explainer and the process handling
 are all Rust. It runs on Windows, macOS and Linux and works fully offline.
 
 - **Write and run Python.** A code editor with syntax colouring, undo per file,
-  and a live check that underlines mistakes while you type. Run (<kbd>F5</kbd>)
+  and a live check that underlines mistakes while you type, the first one
+  clearest. Every use of the name under the cursor lights up, and a function's
+  own names are in italics, as in Thonny. Run (<kbd>F5</kbd>)
   and Stop (<kbd>Ctrl</kbd>+<kbd>F2</kbd>); programs can ask for `input()` right
   where the prompt appears. Stop ends runaway loops and their child processes.
 - **Errors explained in plain English.** When a program crashes, the Assistant
@@ -14,9 +16,14 @@ are all Rust. It runs on Windows, macOS and Linux and works fully offline.
   variables involved and gives hints to fix it. It covers 55+ of the most common
   beginner mistakes, with a "Learn more" link to Python's own documentation.
 - **Learning tools.** A step debugger (Step over / into / out, Run to line,
-  Continue, with a Debug button beside Run), a bird's-eye trace of up to 500
-  line records, and a Shell: when your program ends, type its names at the
+  Continue, with a Debug button beside Run) and breakpoints: click beside a
+  line number, or press <kbd>F9</kbd>, and Continue stops there. A bird's-eye
+  trace of up to 500 line records that you can step back and forth through
+  after the run, and a Shell: when your program ends, type its names at the
   `>>>` prompt to see their values, as in Thonny.
+- **Works with a screen reader.** Narrator reads the code, the Shell line by
+  line, the Assistant's explanation and the status bar;
+  `tools/check-screen-reader.ps1` checks that nothing is left without a name.
 - **Thonny's views.** A dock with Assistant and Variables on first start.
   View > Views adds Files, Outline, Stack, Program arguments, Plotter and the
   Bird's eye trace; More Views has Program tree, TODO, Exception, Heap and
@@ -37,12 +44,6 @@ are all Rust. It runs on Windows, macOS and Linux and works fully offline.
   code come back after an unexpected close.
 
 > The app is early. Installers are unsigned, and the work is not finished.
->
-> **The window is being rebuilt on [GPUI](https://www.gpui.rs/)**, with each
-> system's own window buttons and menus. The new shell opens, switches themes
-> and saves settings; editing files, running and the Assistant return in
-> phases 4 and 5 of [the rebuild plan](docs/GPUI_REBUILD_PLAN.md). Until then,
-> their menu items are greyed out.
 
 | The editor with a live check | The Assistant explaining a mistake |
 | ---------------------------- | --------------------------------- |
@@ -89,7 +90,7 @@ cargo +stable-x86_64-pc-windows-msvc build --release
 
 1. Start the app. It opens with a small program that asks your name.
 2. Press **F5**, or use the **Run** button, to run it.
-3. Type your answer in the Output panel, right under the question, and press
+3. Type your answer in the Shell, right under the question, and press
    **Enter**.
 4. Change the program and run it again.
 5. Break it on purpose: change `name` to `nam` and run it. The Assistant
@@ -126,11 +127,17 @@ A list of things to try, in the order that makes them easiest to see:
 
 | What | How | What should happen |
 | ---- | --- | ---- |
-| The program runs | Press **F5** | The Output panel asks your name |
+| The program runs | Press **F5** | The Shell asks your name |
 | You can answer | Type `Ada` and press **Enter** | `Hello, Ada!` appears, your answer in green |
 | Mistakes are found | Change `name` to `nam`, press **F5** | The Assistant explains it, and the line is marked in red |
 | Mistakes are found early | Type `print(nme)` without running | It is underlined straight away, before you even press F5 |
+| Examples open | **File** > **New from Example** > **Guessing Game** | A new tab with the game; press F5 and guess |
+| Names light up | Put the cursor on a name | Its other uses get a soft background |
+| The Plotter draws | Open **Plotter**, then run `for i in range(20): print(i * i)` | A line rises as the program prints |
 | The debugger steps | Press **Ctrl+F5**, then **F6** | A bar appears with the step buttons, and the Variables view shows the names in scope |
+| Breakpoints stop | Click beside line 3's number, press **Ctrl+F5**, then **Ctrl+F12** | A red mark sits beside the line, and Continue stops on it |
+| A run replays | **Run** > **Record Values on Every Line**, then the arrows in **Bird's Eye Trace** | Each step marks its line in the editor, going back as well as forward |
+| A screen reader can follow | Start Narrator (**Ctrl+Win+Enter**), press **F5** | It reads the Shell's lines and the Assistant's explanation |
 | The shell works | Run `score = 7`, then type `score * 2` below the output | `>>>` appears after the run, and the answer is `14` |
 | The themes work | Click the **◐** button | Pick Light or Dark, and an accent colour |
 | The views work | **View** > **Views** | Files, Outline, Stack, Variables, Program arguments, Plotter; **More Views** has Program tree, TODO, Exception, Heap, Object inspector |
@@ -153,6 +160,7 @@ Run the tests with:
 | Debug (nicer / faster)       | <kbd>Ctrl</kbd>+<kbd>F5</kbd> / <kbd>Shift</kbd>+<kbd>F5</kbd>             |
 | Step over / into / out       | <kbd>F6</kbd> / <kbd>F7</kbd> / <kbd>F8</kbd>                              |
 | Run to line / Continue       | <kbd>Ctrl</kbd>+<kbd>F8</kbd> / <kbd>Ctrl</kbd>+<kbd>F12</kbd>             |
+| Set or take away a breakpoint | <kbd>F9</kbd>                                                            |
 | Stop                         | <kbd>Ctrl</kbd>+<kbd>F2</kbd>                                             |
 | New / Open / Save / Save as  | <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>Ctrl</kbd>+<kbd>O</kbd> / <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> |
 | Save all / Close / Close all | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>W</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd> |
@@ -163,8 +171,8 @@ Run the tests with:
 | Next file                    | <kbd>Ctrl</kbd>+<kbd>Tab</kbd>                                            |
 
 The Edit menu lists more (comment toggles, find and replace, indent), each with
-its shortcut. In the Output panel, <kbd>Ctrl</kbd>+<kbd>D</kbd> sends
-end-of-file to the program, and the up and down arrows recall earlier answers.
+its shortcut. In the Shell, <kbd>Ctrl</kbd>+<kbd>D</kbd> sends end-of-file to
+the program, and the up and down arrows recall earlier answers.
 
 ## Project layout
 
@@ -173,20 +181,30 @@ crates/pyde-core/       everything that is not the window
   python/pyde_agent.py  the Python agent: runs the program, reports the facts
   src/
     analysis.rs         the live check
+    bundled.rs          the Python inside the installers, and the packages folder
+    examples.rs         File > New from Example
     explain/            the rules that turn facts into plain English
+    i18n.rs             the learner's words in the learner's language
+    names.rs            which name each word means, for lighting up its uses
+    plot.rs             the numbers the Plotter draws
     process.rs          starting, watching and killing processes
     python.rs           finding an interpreter
-    runner.rs           the run pipeline: output, warm start, debugger
-    syntax.rs           the parser: colours, outline, program tree, names
+    runner.rs           the run pipeline: output, warm start, debugger, shell
+    search.rs           Find and Replace, with whole words and regular expressions
+    syntax.rs           the parser: outline, program tree, missing names
     theme.rs            the palettes, the accents and the contrast floor
 crates/pyde-app/        the window
   src/
-    editor.rs           the code editor
-    menus.rs            the menu bar
-    output.rs           the output buffer and the answer box
-    views.rs            the dock of views
-    window.rs           the layout
-examples/                small programs for trying the debugger
+    workspace/          the window's content: files, editing, find, run, views
+    document.rs         one open file and its editor
+    code_help.rs        the completion list and the parameter hint
+    console.rs          the Shell panel and its answer line
+    menus.rs            the menu bar and the shortcuts
+    panels.rs           which views are open and where the panels sit
+    tools.rs            the Run, Tools and Help dialogs
+examples/               the programs File > New from Example opens
+packaging/              the Windows, macOS and Debian installers
+tools/                  build helpers: the bundled Python, the screen reader check
 ```
 
 More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) ·
@@ -207,15 +225,17 @@ ships on Windows has no C compiler.
 
 ## What still needs work
 
-- The editor has no completion popup yet. The helper that answers questions
-  about the standard library is there, but nothing asks it yet.
 - The learner's code runs with the learner's own permissions. It is **not**
   sandboxed.
-- There are no installers yet, and the app is unsigned.
-- The file association for `.py` files is not registered yet, but the app
-  opens a file named on the command line.
-- Find and replace is a plain dialog, without the regular expressions or the
-  whole-word setting the original has.
+- The installers have no paid code signature, so Windows and macOS warn on
+  first start.
+- PyDE speaks English only. Thonny ships in many languages. The words go
+  through `pyde_core::i18n` (the status bar does already), so a language is a
+  new table there, but most screens still need moving onto it.
+- The editor's fold arrows have no name for a screen reader; they come from
+  GPUI Kit, the widget library.
+- The macOS and Debian installers are built in CI only; this has not yet been
+  tried on a real Mac or Linux desktop.
 
 ## License
 

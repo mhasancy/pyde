@@ -24,6 +24,9 @@ Modes
     writes one JSON answer per line to stdout. Used for module member lists and
     builtin signatures.
 
+``pyde_agent.py --debug nice|fast --breakpoints 3,7 ...``
+    Continue runs on to the next of these lines instead of to the end.
+
 ``pyde_agent.py --debug-port PORT ...``
     Connect to ``127.0.0.1:PORT`` for the debugger channel. The desktop owns the
     listening socket, so the agent never prints anything to stdout that would
@@ -40,6 +43,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import bdb
 import collections
 import difflib
 import errno
@@ -559,10 +563,11 @@ class MonitorDebugger(PauseReport):
     Continue runs at full speed.
     """
 
-    def __init__(self, channel: DebugChannel, display: str, mode: str):
+    def __init__(self, channel: DebugChannel, display: str, mode: str, breaks=()):
         self.channel = channel
         self.display = display
         self.nice = mode == "nice"
+        self.break_lines = frozenset(breaks)
         self.mon = sys.monitoring  # type: ignore[attr-defined]
         self.tool = self.mon.DEBUGGER_ID
         self.action = "into"  # stop on the very first line
@@ -584,8 +589,12 @@ class MonitorDebugger(PauseReport):
     def on_line(self, code, line):
         if code.co_filename != self.display:
             return self.mon.DISABLE  # library or import: never look at this again
-        if not self.nice and code.co_name != "<module>" and not (
-            self.action == "run_to" and line == self.target
+        at_break = line in self.break_lines
+        if (
+            not self.nice
+            and code.co_name != "<module>"
+            and not at_break
+            and not (self.action == "run_to" and line == self.target)
         ):
             return None  # faster mode steps whole functions
         try:
@@ -593,7 +602,8 @@ class MonitorDebugger(PauseReport):
             depth = _depth(frame)
             action = self.action
             stop = (
-                action == "into"
+                at_break
+                or action == "into"
                 or (action == "over" and depth <= self.depth)
                 or (action == "out" and depth < self.depth)
                 or (action == "run_to" and line == self.target)
@@ -615,6 +625,9 @@ class MonitorDebugger(PauseReport):
             self.action = action
         elif action == "run_to" and command and int(command.get("line") or 0) > 0:
             self.action, self.target = "run_to", int(command["line"])
+        elif command is not None and self.break_lines:
+            # Continue runs on to the next breakpoint, so lines stay watched.
+            self.action = "resume"
         else:  # resume, desktop gone, anything unknown
             self.run_free()
 
@@ -631,16 +644,15 @@ def _depth(frame) -> int:
     return depth
 
 
-class Debugger(PauseReport):
+class Debugger(PauseReport, bdb.Bdb):
     """Steps a learner program with ``bdb`` (Python 3.10 and 3.11)."""
 
-    def __init__(self, channel: DebugChannel, display: str, mode: str):
-        import bdb
-
+    def __init__(self, channel: DebugChannel, display: str, mode: str, breaks=()):
         bdb.Bdb.__init__(self)
         self.channel = channel
         self.display = display
         self.nice = mode == "nice"
+        self.break_lines = frozenset(breaks)
         self.run_to: int | None = None
 
     def canonic(self, filename):
@@ -657,7 +669,8 @@ class Debugger(PauseReport):
         if frame.f_code.co_filename != self.display:
             return  # inside an import or a library: keep tracing, do not stop
         target = self.run_to is not None and frame.f_lineno == self.run_to
-        if not self.nice and frame.f_code.co_name != "<module>" and not target:
+        at_break = frame.f_lineno in self.break_lines
+        if not self.nice and frame.f_code.co_name != "<module>" and not (target or at_break):
             return  # faster mode steps whole functions
         self.run_to = None
         if self.send_pause(frame):
@@ -692,18 +705,30 @@ class Debugger(PauseReport):
         pass
 
     def exec_module(self, code, module_globals) -> None:
+        for line in self.break_lines:
+            self.set_break(self.display, line)
         self.run(code, module_globals)
 
 
-def attach_debugger(port: int, display: str, mode: str):
+def attach_debugger(port: int, display: str, mode: str, breaks=()):
     """Open the control channel and wrap it in a debugger."""
     try:
         channel = DebugChannel(port)
     except (OSError, socket.timeout):
         return None
     if hasattr(sys, "monitoring") and not os.environ.get("PYDE_BDB"):
-        return MonitorDebugger(channel, display, mode)
-    return Debugger(channel, display, mode)
+        return MonitorDebugger(channel, display, mode, breaks)
+    return Debugger(channel, display, mode, breaks)
+
+
+def parse_lines(text: str | None) -> list[int]:
+    """``"3,7"`` as ``[3, 7]``; anything that is not a line number is left out."""
+    lines = []
+    for part in (text or "").split(","):
+        part = part.strip()
+        if part.isdigit() and int(part) > 0:
+            lines.append(int(part))
+    return lines
 
 
 # --------------------------------------------------------------------------- #
@@ -927,6 +952,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--trace", default=None)
     parser.add_argument("--debug", choices=["nice", "fast"], default=None)
     parser.add_argument("--debug-port", type=int, default=None)
+    parser.add_argument("--breakpoints", default=None)
     parser.add_argument("--display-name", default=None)
     parser.add_argument("--repl", action="store_true")
     parser.add_argument("--notify-port", type=int, default=None)
@@ -1055,7 +1081,9 @@ def main(argv: list[str]) -> int:
 
     debugger = None
     if args.debug and args.debug_port:
-        debugger = attach_debugger(args.debug_port, display, args.debug)
+        debugger = attach_debugger(
+            args.debug_port, display, args.debug, parse_lines(args.breakpoints)
+        )
 
     tracer = None
     if args.trace:

@@ -69,6 +69,40 @@ fn active_dirty(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> bo
 }
 
 #[test]
+fn a_relative_path_is_kept_whole_so_the_program_finds_its_file() {
+    let (workspace, mut cx) = open();
+    // Tests run in the crate's folder.
+    open_file(&workspace, &mut cx, Path::new("../../examples/loops.py"));
+    workspace.read_with(&cx, |this, _| {
+        let path = this.active().path.clone().expect("opened from a file");
+        assert!(path.is_absolute(), "{path:?}");
+        assert!(path.ends_with("examples/loops.py"), "{path:?}");
+    });
+}
+
+#[test]
+fn an_example_opens_in_a_new_unsaved_tab() {
+    let (workspace, mut cx) = open();
+    let before = names(&workspace, &mut cx).len();
+    cx.dispatch_action(NewFromExample {
+        file_name: "guessing_game.py".into(),
+    });
+    cx.run_until_parked();
+    let after = names(&workspace, &mut cx);
+    assert_eq!(after.len(), before + 1, "{after:?}");
+    workspace.read_with(&cx, |this, cx| {
+        let doc = this.active();
+        assert_eq!(doc.name, "guessing_game.py");
+        assert!(doc.path.is_none(), "saved where the learner chooses");
+        assert!(doc.text(cx).contains("random.randint"));
+    });
+    assert!(
+        active_dirty(&workspace, &mut cx),
+        "Save asks where to keep it"
+    );
+}
+
+#[test]
 fn the_welcome_program_opens_first_and_is_not_unsaved_work() {
     let (workspace, mut cx) = open();
     assert_eq!(names(&workspace, &mut cx), ["untitled.py"]);

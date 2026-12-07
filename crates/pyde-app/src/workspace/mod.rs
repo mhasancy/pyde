@@ -23,7 +23,8 @@ use gpui_kit::base::input::{Diagnostic, DiagnosticSeverity};
 use gpui_kit::base::{Tab, Tabs, Transition, transition};
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::{
-    Editor, EditorState, InputEvent, InputState, Rope, RopeExt as _, TabSize,
+    Editor, EditorState, InputEvent, InputHit, InputHitArea, InputState, Rope, RopeExt as _,
+    TabSize,
 };
 use gpui_kit::component::menu::AppMenuBar;
 use gpui_kit::component::tooltip::Tooltip;
@@ -33,6 +34,7 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use pyde_core::analysis::CodeProblem;
+use pyde_core::i18n::{fill, t};
 use pyde_core::session::{self, Session, StoredDocument};
 
 use crate::actions::*;
@@ -40,7 +42,7 @@ use crate::appearance::{self, Prefs};
 use crate::assistant::Advice;
 use crate::components::{
     BAR_HEIGHT, BAR_HIT, BODY, ICON, LABEL, Motion, SMALL, SMALL_ICON, TITLE_HEIGHT, debug_button,
-    glyph, icon_button, run_button, segmented, u,
+    glyph, icon_button, readable, run_button, segmented, u,
 };
 use crate::console::{Console, LogFont};
 use crate::document::{self, Document, Structure};
@@ -303,7 +305,11 @@ impl Workspace {
 
     /// Brings back one file of the last session.
     fn restore(&mut self, stored: StoredDocument, window: &mut Window, cx: &mut Context<Self>) {
-        let path = stored.path.map(PathBuf::from);
+        // Sessions from before paths were made whole may hold relative ones.
+        let path = stored
+            .path
+            .map(PathBuf::from)
+            .map(|path| std::path::absolute(&path).unwrap_or(path));
         let (text, saved_text) = match &path {
             // A file with no unsaved changes is read again, in case it changed
             // on disk while PyDE was closed. Unsaved changes are kept as they
@@ -392,6 +398,7 @@ impl Workspace {
         let id = self.docs[index].id;
         // The marked line may not be that line any more.
         self.docs[index].set_marker(None, cx);
+        self.docs[index].names_changed();
         // Typing marks the file at once; the check then says whether the text
         // is really different from the saved file (after an undo, say).
         if !self.docs[index].dirty {
@@ -436,7 +443,7 @@ impl Workspace {
                 .await;
             this.update_in(cx, |this, window, cx| {
                 if let Some(doc) = this.doc_mut(id) {
-                    doc.structure = structure;
+                    doc.set_structure(structure, cx);
                 }
                 this.apply_check(id, &text, &problems, window, cx)
             })
@@ -457,13 +464,19 @@ impl Workspace {
             return;
         };
         doc.dirty = text != doc.saved_text;
+        doc.first_problem = problems
+            .first()
+            .filter(|_| live)
+            .map(|problem| problem.line);
         doc.editor.update(cx, |state, cx| {
             let rope = state.text().clone();
             if let Some(set) = state.diagnostics_mut() {
                 set.reset(&rope);
                 if live {
-                    for problem in problems {
-                        set.push(diagnostic(&rope, text, problem));
+                    // The first problem is the one to fix; the rest are
+                    // underlined quietly, so they do not all shout at once.
+                    for (index, problem) in problems.iter().enumerate() {
+                        set.push(diagnostic(&rope, text, problem, index == 0));
                     }
                 }
             }
@@ -1292,26 +1305,35 @@ impl Workspace {
         };
         let problems = editor.diagnostics().map_or(0, |set| set.len());
         let (ready_dot, python) = match &self.python {
-            PythonState::Looking => (theme.muted_foreground, "Looking for Python…".to_string()),
-            PythonState::Found(version) => (theme.success, format!("Python {version}")),
-            PythonState::Missing => (theme.danger, "Python not found".to_string()),
+            PythonState::Looking => (theme.muted_foreground, t("Looking for Python…").to_string()),
+            PythonState::Found(version) => (
+                theme.success,
+                fill(t("Python {version}"), &[("version", version)]),
+            ),
+            PythonState::Missing => (theme.danger, t("Python not found").to_string()),
         };
         let (dot, state) = match self.run.program.as_ref().map(|program| &program.status) {
-            None => (ready_dot, "Ready".to_string()),
+            None => (ready_dot, t("Ready").to_string()),
             Some(Status::Running) if self.waiting_for_answer() => {
-                (theme.warning, "Waiting for your answer".to_string())
+                (theme.warning, t("Waiting for your answer").to_string())
             }
-            Some(Status::Running) => (theme.primary, "Running".to_string()),
-            Some(Status::Paused { line, .. }) => (theme.warning, format!("Waiting at line {line}")),
-            Some(Status::Finished) => (theme.success, "Finished".to_string()),
-            Some(Status::Failed) => (theme.danger, "Error".to_string()),
-            Some(Status::Stopped) => (theme.muted_foreground, "Stopped".to_string()),
+            Some(Status::Running) => (theme.primary, t("Running").to_string()),
+            Some(Status::Paused { line, .. }) => (
+                theme.warning,
+                fill(t("Waiting at line {line}"), &[("line", &line.to_string())]),
+            ),
+            Some(Status::Finished) => (theme.success, t("Finished").to_string()),
+            Some(Status::Failed) => (theme.danger, t("Error").to_string()),
+            Some(Status::Stopped) => (theme.muted_foreground, t("Stopped").to_string()),
         };
-        let check = match problems {
-            0 => "No problems found".to_string(),
-            1 => "1 problem".to_string(),
-            n => format!("{n} problems"),
-        };
+        let check = problem_summary(problems, self.active().first_problem);
+        let spoken_cursor = fill(
+            t("Line {line}, column {column}"),
+            &[
+                ("line", &(cursor.line + 1).to_string()),
+                ("column", &(column + 1).to_string()),
+            ],
+        );
         let step =
             |id: &'static str, icon: IconName, tip: &'static str, action: Box<dyn Action>| {
                 Motion::new(id)
@@ -1344,21 +1366,29 @@ impl Workspace {
                             .gap(u(6.))
                             .items_center()
                             .child(div().size(u(7.)).rounded_full().bg(dot))
-                            .child(state),
+                            .child(readable("status-state", state)),
                     )
                     .when(
                         wide || matches!(self.python, PythonState::Missing),
-                        |this| this.child(python),
+                        |this| this.child(readable("status-python", python)),
                     )
                     .when(settings.live_check && (wide || problems > 0), |this| {
-                        this.child(check)
+                        this.child(readable("status-check", check))
                     }),
             )
             .child(
                 h_flex()
                     .gap(u(14.))
                     .items_center()
-                    .child(format!("Ln {}, Col {}", cursor.line + 1, column + 1))
+                    .child(
+                        // Shown short, read out in words.
+                        div()
+                            .id("status-cursor")
+                            .role(Role::Label)
+                            .aria_label(spoken_cursor.clone())
+                            .aria_value(spoken_cursor)
+                            .child(format!("Ln {}, Col {}", cursor.line + 1, column + 1)),
+                    )
                     .when(wide, |bar| {
                         bar.child(format!("Spaces: {}", settings.tab_size))
                     })
@@ -1440,10 +1470,24 @@ impl Workspace {
     }
 }
 
-/// One problem of the live check, as the editor underlines it.
-fn diagnostic(rope: &Rope, text: &str, problem: &CodeProblem) -> Diagnostic {
+/// What the status bar says about the live check: the line to fix first.
+pub fn problem_summary(count: usize, first_line: Option<u32>) -> String {
+    match (count, first_line) {
+        (0, _) => "No problems found".to_string(),
+        (1, Some(line)) => format!("1 problem, on line {line}"),
+        (count, Some(line)) => format!("Fix line {line} first ({count} problems)"),
+        (1, None) => "1 problem".to_string(),
+        (count, None) => format!("{count} problems"),
+    }
+}
+
+/// One problem of the live check, as the editor underlines it. Only the
+/// first problem gets its full colour.
+fn diagnostic(rope: &Rope, text: &str, problem: &CodeProblem, first: bool) -> Diagnostic {
     let span = document::problem_span(text, problem);
-    let severity = if problem.severity == "error" {
+    let severity = if !first {
+        DiagnosticSeverity::Hint
+    } else if problem.severity == "error" {
         DiagnosticSeverity::Error
     } else {
         DiagnosticSeverity::Warning
@@ -1481,6 +1525,9 @@ fn store_session(session: &Session, order: u64) {
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_views(cx);
+        // The cursor may have moved onto another name.
+        let active = self.active;
+        self.docs[active].paint_names(cx);
         self.sync_run_menu(window, cx);
         // The learner types for a running program, and for its shell after it.
         let typing = self.shell_takes_lines();
@@ -1514,7 +1561,31 @@ impl Render for Workspace {
                 div()
                     .flex_1()
                     .min_h_0()
-                    .child(Editor::new(&self.active().editor).h_full().bordered(false)),
+                    // A click beside a line number sets or takes away a
+                    // breakpoint, as in most editors.
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                            let hit = this.active().editor.read(cx).hit_test(event.position);
+                            if let Some(InputHit {
+                                area: InputHitArea::Gutter { .. },
+                                row: Some(row),
+                                ..
+                            }) = hit
+                            {
+                                let index = this.active;
+                                this.docs[index].toggle_breakpoint(row, cx);
+                                cx.notify();
+                            }
+                        }),
+                    )
+                    .child(
+                        Editor::new(&self.active().editor)
+                            // A screen reader names the field, not only "edit".
+                            .aria_label(format!("Code, {}", self.active().name))
+                            .h_full()
+                            .bordered(false),
+                    ),
             )
             // Below the editor: Output, or the views when they have changed
             // places.
@@ -1612,5 +1683,13 @@ mod tests {
         let parsed = pyde_core::syntax::Parsed::parse(source).expect("parses");
         assert!(parsed.syntax_diagnostics().is_empty());
         assert!(parsed.name_diagnostics().is_empty());
+    }
+
+    #[test]
+    fn the_status_bar_names_the_line_to_fix_first() {
+        use super::problem_summary;
+        assert_eq!(problem_summary(0, None), "No problems found");
+        assert_eq!(problem_summary(1, Some(4)), "1 problem, on line 4");
+        assert_eq!(problem_summary(3, Some(2)), "Fix line 2 first (3 problems)");
     }
 }

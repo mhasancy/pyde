@@ -186,6 +186,12 @@ impl Workspace {
         .on_action(cx.listener(|this, _: &StepOut, window, cx| this.step("out", window, cx)))
         .on_action(cx.listener(|this, _: &Continue, window, cx| this.step("resume", window, cx)))
         .on_action(cx.listener(|this, _: &RunToLine, window, cx| this.step("run_to", window, cx)))
+        .on_action(cx.listener(|this, _: &ToggleBreakpoint, _, cx| {
+            let row = this.active().editor.read(cx).cursor_position().line as usize;
+            let index = this.active;
+            this.docs[index].toggle_breakpoint(row, cx);
+            cx.notify();
+        }))
         .on_action(cx.listener(|this, _: &StopProgram, _, cx| this.stop_program(cx)))
         .on_action(cx.listener(|this, _: &StopShell, _, cx| this.stop_shell(cx)))
         .on_action(cx.listener(|this, _: &ClearShell, _, cx| {
@@ -268,6 +274,8 @@ impl Workspace {
             // A program being stepped through ends as it always has; the
             // debugger is not made to watch a shell.
             repl: Some(matches!(debug, None | Some(DebugMode::Trace))),
+            breakpoints: matches!(debug, Some(DebugMode::Nice | DebugMode::Fast))
+                .then(|| doc.breakpoint_lines(cx)),
             ..request
         };
         let source = doc.text(cx);
@@ -289,6 +297,7 @@ impl Workspace {
             prompted: false,
         });
         self.views.findings = Default::default();
+        self.views.plot = Default::default();
         panels::change(cx, |layout| layout.output_open = true);
         self.advice = Advice::Running;
         self.last_source = source;
@@ -407,6 +416,10 @@ impl Workspace {
                     pyde_core::runner::Stream::System => Kind::Note,
                 };
                 let program = self.run.program.as_mut().expect("checked above");
+                // The Plotter draws what the program prints, not the shell.
+                if !program.shell && kind == Kind::Out {
+                    self.views.plot.push(&text);
+                }
                 let mut rest = text.as_str();
                 if program.shell {
                     // A line typed early goes right after the prompt it
@@ -532,6 +545,7 @@ impl Workspace {
                     }
                     self.views.findings.report = report.clone();
                     self.views.findings.trace = trace;
+                    self.views.trace_step = None;
                 }
                 self.exited(code, stopped, duration_ms, report, window, cx)
             }

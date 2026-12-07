@@ -37,6 +37,8 @@ pub struct Check {
     pub outline: Vec<syntax::OutlineItem>,
     pub tree: Vec<syntax::TreeNode>,
     pub todos: Vec<syntax::TodoItem>,
+    /// Every use of a name, for lighting up the name under the cursor.
+    pub names: Vec<crate::names::NameUse>,
 }
 
 /// The most problems one check reports.
@@ -62,6 +64,7 @@ pub fn check(source: &str) -> Check {
     // recovery makes the tree meaningless.
     if diagnostics.is_empty() {
         diagnostics.extend(parsed.name_diagnostics());
+        check.names = crate::names::uses(parsed.root(), source);
     }
     diagnostics.sort_by_key(|problem| {
         (
@@ -70,6 +73,15 @@ pub fn check(source: &str) -> Check {
             matches!(problem.kind, DiagnosticKind::Syntax),
         )
     });
+    // "Fix the first, ignore the rest": after one syntax mistake the parser
+    // is lost, so the mistakes it reports after it are mostly echoes of the
+    // first one.
+    if diagnostics
+        .first()
+        .is_some_and(|first| matches!(first.kind, DiagnosticKind::Syntax))
+    {
+        diagnostics.truncate(1);
+    }
 
     for diagnostic in diagnostics.into_iter().take(MAX_PROBLEMS) {
         check.problems.push(CodeProblem {
@@ -139,6 +151,32 @@ pub fn attribute_of(source: &str, word: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_first_syntax_mistake_is_reported() {
+        let check = check(
+            "print('a'
+x = = 2
+if y
+    pass
+",
+        );
+        assert_eq!(check.problems.len(), 1, "{:?}", check.problems);
+        assert_eq!(check.problems[0].kind, "syntax");
+        assert!(check.names.is_empty(), "names wait for code that parses");
+    }
+
+    #[test]
+    fn every_missing_name_is_still_listed() {
+        let check = check(
+            "print(nme)
+print(totl)
+",
+        );
+        assert_eq!(check.problems.len(), 2, "{:?}", check.problems);
+        assert_eq!(check.problems[0].line, 1);
+        assert!(!check.names.is_empty());
+    }
 
     #[test]
     fn a_clean_file_has_no_problems() {

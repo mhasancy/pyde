@@ -8,11 +8,13 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{
-    EditorState, LineDecoration, LineDecorationCollection, LineDecorationProvider,
-    RangeDecorationCollection, TabSize,
+    EditorState, GutterDecoration, GutterDecorationCollection, LineDecoration,
+    LineDecorationCollection, LineDecorationProvider, RangeDecorationCollection, RopeExt as _,
+    TabSize, TextDecoration, TextDecorationCollection,
 };
 use gpui_kit::*;
 use pyde_core::analysis::{Check, CodeProblem};
+use pyde_core::names::{self, NameUse};
 use pyde_core::session::StoredDocument;
 use pyde_core::syntax::{OutlineItem, TodoItem, TreeNode};
 
@@ -67,6 +69,8 @@ pub struct Structure {
     pub outline: Vec<OutlineItem>,
     pub tree: Vec<TreeRow>,
     pub todos: Vec<TodoItem>,
+    /// Every use of a name, as of the last check.
+    pub names: Vec<NameUse>,
 }
 
 impl Structure {
@@ -77,6 +81,7 @@ impl Structure {
             Self {
                 outline: check.outline,
                 todos: check.todos,
+                names: check.names,
                 tree,
             },
             check.problems,
@@ -110,9 +115,21 @@ pub struct Document {
     pub highlights: RangeDecorationCollection,
     /// The line a run points at, if any.
     marker: LineDecorationCollection,
+    /// The lines where Continue stops while debugging, as red marks beside
+    /// them. The editor keeps each mark on its line while the text changes.
+    breakpoints: GutterDecorationCollection,
     pub marked: Option<RunMarker>,
     /// The defs, statements and TODOs, as of the last check.
     pub structure: Structure,
+    /// A function's own names in italics, and every use of the name under
+    /// the cursor behind a soft colour.
+    names: TextDecorationCollection,
+    /// The names of `structure` match the text: no edit since the check.
+    names_fresh: bool,
+    /// Where the cursor was when the names were last painted.
+    names_at: Option<usize>,
+    /// The line of the first problem the live check found, one-based.
+    pub first_problem: Option<u32>,
     /// The pending live check, dropped when a newer one starts.
     pub check: Task<()>,
     /// The workspace's view of the editor; dropped with the document.
@@ -144,8 +161,12 @@ impl Document {
             code_help::attach(&mut state);
             state
         });
-        let (highlights, marker) = editor.update(cx, |state, cx| {
+        let (highlights, marker, names, breakpoints) = editor.update(cx, |state, cx| {
             let highlights = state.create_range_decorations_collection(vec![], cx);
+            let names = state.create_decorations_collection(vec![], cx);
+            let breakpoints = state.create_gutter_decorations_collection(vec![], cx);
+            // Wide enough to see and to hit with the pointer.
+            state.set_gutter_decorations_width(px(5.), cx);
             let marker = state.create_line_decorations_collection(
                 Rc::new(RunMarker {
                     row: 0,
@@ -153,7 +174,7 @@ impl Document {
                 }),
                 cx,
             );
-            (highlights, marker)
+            (highlights, marker, names, breakpoints)
         });
         marker.clear(cx);
         let dirty = editor.read(cx).value().as_ref() != saved_text;
@@ -166,8 +187,13 @@ impl Document {
             dirty,
             highlights,
             marker,
+            breakpoints,
             marked: None,
             structure: Structure::default(),
+            names,
+            names_fresh: false,
+            names_at: None,
+            first_problem: None,
             check: Task::ready(()),
             events: Vec::new(),
         }
@@ -207,6 +233,102 @@ impl Document {
             Some(marker) => self.marker.set_provider(Rc::new(marker), cx),
             None => self.marker.clear(cx),
         }
+    }
+
+    /// The one-based lines with a breakpoint, in order.
+    pub fn breakpoint_lines(&self, cx: &App) -> Vec<u32> {
+        let rope = self.editor.read(cx).text().clone();
+        let mut lines: Vec<u32> = self
+            .breakpoints
+            .get_ranges(cx)
+            .into_iter()
+            .map(|range| rope.offset_to_point(range.start).row as u32 + 1)
+            .collect();
+        lines.sort_unstable();
+        lines.dedup();
+        lines
+    }
+
+    /// Sets or takes away the breakpoint on a zero-based row.
+    pub fn toggle_breakpoint(&mut self, row: usize, cx: &mut App) {
+        let rope = self.editor.read(cx).text().clone();
+        if row >= rope.lines_len() {
+            return;
+        }
+        let line = row as u32 + 1;
+        let mut lines = self.breakpoint_lines(cx);
+        match lines.binary_search(&line) {
+            Ok(at) => {
+                lines.remove(at);
+            }
+            Err(at) => lines.insert(at, line),
+        }
+        let colour = cx.theme().danger;
+        let marks = lines
+            .into_iter()
+            .map(|line| {
+                let row = line as usize - 1;
+                let start = rope.line_start_offset(row);
+                // The whole line, so the mark sits beside it, not between
+                // two lines.
+                let end = (start + rope.line_len(row)).max(start + 1).min(rope.len());
+                GutterDecoration::new(start..end.max(start)).with_color(colour)
+            })
+            .collect();
+        self.breakpoints.set(marks, cx);
+    }
+
+    /// Takes a new check's structure. Its names match the text on screen.
+    pub fn set_structure(&mut self, structure: Structure, cx: &mut App) {
+        self.structure = structure;
+        self.names_fresh = true;
+        self.names_at = None;
+        self.paint_names(cx);
+    }
+
+    /// The text changed, so the names wait for the next check. Painted names
+    /// move with the edit meanwhile.
+    pub fn names_changed(&mut self) {
+        self.names_fresh = false;
+    }
+
+    /// Paints the names again when the cursor has moved. A name used only
+    /// once is not lit: there is nothing else to find.
+    pub fn paint_names(&mut self, cx: &mut App) {
+        if !self.names_fresh {
+            return;
+        }
+        let cursor = self.editor.read(cx).cursor();
+        if self.names_at == Some(cursor) {
+            return;
+        }
+        self.names_at = Some(cursor);
+        let uses = &self.structure.names;
+        let lit = names::binding_at(uses, cursor)
+            .filter(|binding| uses.iter().filter(|item| item.binding == *binding).count() > 1);
+        let background = cx.theme().primary.opacity(0.16);
+        let decorations = uses
+            .iter()
+            .filter_map(|item| {
+                let on = Some(item.binding) == lit;
+                (item.local || on).then(|| {
+                    TextDecoration::new(
+                        item.range.clone(),
+                        HighlightStyle {
+                            font_style: item.local.then_some(FontStyle::Italic),
+                            background_color: on.then_some(background),
+                            ..Default::default()
+                        },
+                    )
+                })
+            })
+            .collect();
+        self.names.set(decorations, cx);
+    }
+
+    /// The parts of the text painted as names, for tests.
+    pub fn painted_names(&self, cx: &App) -> Vec<std::ops::Range<usize>> {
+        self.names.get_ranges(cx)
     }
 
     /// Records that the text on screen is now the text on disk.

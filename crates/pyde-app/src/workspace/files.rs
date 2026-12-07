@@ -21,6 +21,9 @@ impl Workspace {
                 }
             }))
             .on_action(cx.listener(|this, _: &NewTab, window, cx| this.new_file(window, cx)))
+            .on_action(cx.listener(|this, action: &NewFromExample, window, cx| {
+                this.new_from_example(&action.file_name, window, cx)
+            }))
             .on_action(cx.listener(|this, _: &NextFile, window, cx| {
                 this.activate((this.active + 1) % this.docs.len(), window, cx);
             }))
@@ -62,6 +65,34 @@ impl Workspace {
         self.activate_id(id, window, cx);
     }
 
+    /// Opens an example in a new tab that is not saved yet, so the learner
+    /// can change it freely and save it where they like. A new, empty file
+    /// on show gives its place to it.
+    pub fn new_from_example(
+        &mut self,
+        file_name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(example) = pyde_core::examples::find(file_name) else {
+            return;
+        };
+        let blank = self.active().is_blank(cx).then(|| self.active().id);
+        let id = self.push_document(
+            example.source,
+            None,
+            example.file_name.to_string(),
+            String::new(),
+            window,
+            cx,
+        );
+        if let Some(blank) = blank.and_then(|blank| self.index_of(blank)) {
+            self.docs.remove(blank);
+            self.active = self.active.min(self.docs.len() - 1);
+        }
+        self.activate_id(id, window, cx);
+    }
+
     fn open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let chosen = cx.prompt_for_paths(PathPromptOptions {
             files: true,
@@ -89,6 +120,9 @@ impl Workspace {
     /// Opens a file in a new tab, or shows it when it is open already. A new,
     /// empty file on show gives its place to the opened one.
     pub fn open_path(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        // A program runs in its own folder, where a relative path would point
+        // somewhere else.
+        let path = std::path::absolute(&path).unwrap_or(path);
         if let Some(index) = self.docs.iter().position(|doc| doc.is_at(&path)) {
             self.activate(index, window, cx);
             recents::add(&path, cx);

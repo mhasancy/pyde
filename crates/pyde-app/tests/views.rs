@@ -103,6 +103,51 @@ fn every_view_can_be_shown_hidden_and_moved_below() {
 }
 
 #[test]
+fn the_name_under_the_cursor_lights_up_with_its_uses() {
+    let (workspace, mut cx) = open();
+    let code = "total = 0
+def add(n):
+    step = n
+    return total + step
+";
+    type_text(&workspace, &mut cx, code);
+    wait_for(&workspace, &mut cx, "the names", |this| {
+        !this.active().structure.names.is_empty()
+    });
+    let painted = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        workspace.read_with(cx, |this, cx| {
+            let mut ranges = this.active().painted_names(cx);
+            ranges.sort_by_key(|range| range.start);
+            ranges
+                .into_iter()
+                .map(|range| code[range].to_string())
+                .collect::<Vec<_>>()
+        })
+    };
+    // With the cursor nowhere near a name, only the function's own names
+    // (`n` and `step`, in italics) are painted.
+    let editor = workspace.read_with(&cx, |this, _| this.editor().clone());
+    cx.update(|window, cx| {
+        editor.update(cx, |state, cx| {
+            state.set_cursor_position(gpui_kit::component::input::Position::new(1, 0), window, cx)
+        })
+    });
+    assert_eq!(painted(&mut cx), ["n", "step", "n", "step"]);
+    // On `total`, both of its uses are lit as well.
+    cx.update(|window, cx| {
+        editor.update(cx, |state, cx| {
+            state.set_cursor_position(gpui_kit::component::input::Position::new(0, 2), window, cx)
+        })
+    });
+    assert_eq!(
+        painted(&mut cx),
+        ["total", "n", "step", "n", "total", "step"]
+    );
+}
+
+#[test]
 fn the_outline_tree_and_todos_follow_the_file() {
     let (workspace, mut cx) = open();
     type_text(
@@ -162,28 +207,36 @@ fn arguments_reach_the_program_and_its_values_are_listed() {
 }
 
 #[test]
-fn each_run_adds_a_point_to_the_plotter() {
+fn the_plotter_draws_what_the_program_prints() {
     if !has_python() {
         return;
     }
-    let folder = tempfile::tempdir().expect("a folder");
-    let program = folder.path().join("total.py");
-    std::fs::write(&program, "total = 4\n").expect("written");
     let (workspace, mut cx) = open();
-    workspace.update_in(&mut cx, |this, window, cx| {
-        this.open_path(program, window, cx)
+    type_text(
+        &workspace,
+        &mut cx,
+        "for step in range(5):
+    print('height', step * 2, 'speed:', step)
+print('done')
+",
+    );
+    cx.dispatch_action(RunProgram);
+    wait_for(&workspace, &mut cx, "the program to end", finished);
+    assert_eq!(
+        workspace.read_with(&cx, |this, _| this.plotted()),
+        [("height".to_string(), 5), ("speed".to_string(), 5)]
+    );
+    // What is typed at `>>>` afterwards is not drawn, and Run starts afresh.
+    type_text(
+        &workspace,
+        &mut cx,
+        "print(7)
+",
+    );
+    cx.dispatch_action(RunProgram);
+    wait_for(&workspace, &mut cx, "the second run", |this| {
+        finished(this) && this.plotted() == [("value 1".to_string(), 1)]
     });
-    cx.run_until_parked();
-    // The second F5 comes after the answer box of the first run has gone.
-    for runs in 1..=2 {
-        cx.simulate_keystrokes("f5");
-        cx.run_until_parked();
-        wait_for(&workspace, &mut cx, "the program to end", finished);
-        assert_eq!(
-            workspace.read_with(&cx, |this, _| this.plotted()),
-            [("total".to_string(), runs)]
-        );
-    }
 }
 
 #[test]
@@ -208,6 +261,32 @@ fn recording_values_opens_the_birds_eye_trace() {
             "{:?}",
             this.traced_lines()
         );
+    });
+}
+
+#[test]
+fn a_recorded_run_can_be_stepped_back_and_forth() {
+    if !has_python() {
+        return;
+    }
+    let (workspace, mut cx) = open();
+    type_text(&workspace, &mut cx, "a = 1\nb = 2\nc = 3\n");
+    cx.dispatch_action(RecordValues);
+    wait_for(&workspace, &mut cx, "the program to end", finished);
+    workspace.update(&mut cx, |this, cx| {
+        assert_eq!(this.trace_position(), None);
+        this.step_trace(true, cx);
+        assert_eq!(this.trace_position(), Some((0, 1)));
+        this.step_trace(true, cx);
+        this.step_trace(true, cx);
+        assert_eq!(this.trace_position(), Some((2, 3)));
+        assert_eq!(this.active().marked.map(|marker| marker.row), Some(2));
+        // Past the end it stays on the last step.
+        this.step_trace(true, cx);
+        assert_eq!(this.trace_position(), Some((2, 3)));
+        this.step_trace(false, cx);
+        assert_eq!(this.trace_position(), Some((1, 2)));
+        assert_eq!(this.active().marked.map(|marker| marker.row), Some(1));
     });
 }
 
