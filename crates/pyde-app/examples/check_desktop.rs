@@ -149,7 +149,6 @@ async fn gallery(handle: AnyWindowHandle, cx: &mut AsyncApp) {
             ("feedback", Box::new(SendFeedback)),
             ("interpreter", Box::new(ConfigureInterpreter)),
             ("packages", Box::new(ManagePackages)),
-            ("visualize", Box::new(VisualizeProgram)),
             ("line", Box::new(GoToLine)),
         ];
         for (name, action) in dialogs

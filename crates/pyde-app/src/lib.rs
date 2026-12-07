@@ -189,7 +189,6 @@ fn register_view_action(view: panels::ViewId, cx: &mut App) {
         ShowOutline => Outline,
         ShowProgramTree => ProgramTree,
         ShowTodo => Todo,
-        ShowNotes => Notes,
         ShowException => Exception,
         ShowStack => Stack,
         ShowVariables => Variables,

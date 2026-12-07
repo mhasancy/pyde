@@ -36,7 +36,9 @@ pub struct Layout {
 impl Default for Layout {
     fn default() -> Self {
         Self {
-            views: vec!["assistant".into()],
+            // Variables is the main window into what a program does, so a
+            // new learner finds it straight away.
+            views: vec!["assistant".into(), "variables".into()],
             active: Some("assistant".into()),
             swapped: false,
             output_open: true,
@@ -112,6 +114,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_new_learner_sees_the_assistant_and_the_variables() {
+        let layout = Layout::default();
+        assert_eq!(layout.views, ["assistant", "variables"]);
+        assert_eq!(layout.active.as_deref(), Some("assistant"));
+    }
+
+    #[test]
+    fn a_stored_layout_keeps_its_own_views() {
+        let layout = parse(r#"{"views":["files","notes"],"active":"files"}"#);
+        assert_eq!(layout.views, ["files", "notes"]);
+    }
+
+    #[test]
     fn words_are_split_at_spaces_and_quotes_keep_them_together() {
         assert_eq!(
             split_args(r#"5  --fast "my file.txt" 'a b'"#),
@@ -128,7 +143,7 @@ mod tests {
         let layout = parse(r#"{"swapped": true}"#);
         assert!(layout.swapped);
         assert!(layout.output_open);
-        assert_eq!(layout.views, ["assistant"]);
+        assert_eq!(layout.views, Layout::default().views);
     }
 
     #[test]

@@ -13,7 +13,6 @@ pub mod explain;
 pub mod feedback;
 pub mod files;
 pub mod layout;
-pub mod notes;
 pub mod plot;
 pub mod print;
 pub mod process;

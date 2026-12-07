@@ -548,9 +548,6 @@ impl Workspace {
         if appearance::persist(cx) {
             store_session(&self.session(cx), next_session_write());
         }
-        if !self.save_notes_or_say(window, cx) {
-            return false;
-        }
         self.run.stop_everything();
         self.remember_window(window, cx);
         true
@@ -570,9 +567,6 @@ impl Workspace {
                 };
                 if appearance::persist(cx) {
                     store_session(&session, next_session_write());
-                }
-                if !this.save_notes_or_say(window, cx) {
-                    return;
                 }
                 this.run.stop_everything();
                 this.remember_window(window, cx);
@@ -1486,7 +1480,7 @@ fn store_session(session: &Session, order: u64) {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.sync_views(window, cx);
+        self.sync_views(cx);
         self.sync_run_menu(window, cx);
         // The learner types for a running program, and for its shell after it.
         let typing = self.shell_takes_lines();

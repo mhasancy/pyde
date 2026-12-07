@@ -17,9 +17,10 @@ are all Rust. It runs on Windows, macOS and Linux and works fully offline.
   Continue, with a Debug button beside Run), a bird's-eye trace of up to 500
   line records, and a Shell: when your program ends, type its names at the
   `>>>` prompt to see their values, as in Thonny.
-- **Thonny's views.** A dock with Assistant, Files, Outline, Program tree, TODO,
-  Notes, Exception, Stack, Variables, Heap, Object inspector, Program arguments
-  and Plotter.
+- **Thonny's views.** A dock with Assistant and Variables on first start.
+  View > Views adds Files, Outline, Stack, Program arguments, Plotter and the
+  Bird's eye trace; More Views has Program tree, TODO, Exception, Heap and
+  Object inspector.
 - **Thonny-style menus.** File, Edit, View, Run, Tools and Help, including
   Manage packages (pip), Configure interpreter and a bug report.
 - **Optional local tutor.** If [Ollama](https://ollama.com) is installed, you
@@ -132,7 +133,7 @@ A list of things to try, in the order that makes them easiest to see:
 | The debugger steps | Press **Ctrl+F5**, then **F6** | A bar appears with the step buttons, and the Variables view shows the names in scope |
 | The shell works | Run `score = 7`, then type `score * 2` below the output | `>>>` appears after the run, and the answer is `14` |
 | The themes work | Click the **◐** button | Pick Light or Dark, and an accent colour |
-| The views work | **View** menu | Files, Outline, Program tree, TODO, Notes, Exception, Stack, Variables, Heap, Object inspector, Program arguments, Plotter |
+| The views work | **View** > **Views** | Files, Outline, Stack, Variables, Program arguments, Plotter; **More Views** has Program tree, TODO, Exception, Heap, Object inspector |
 | Files come back | Close the app, start it again | The files you had open are open again |
 
 Run the tests with:

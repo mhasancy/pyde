@@ -123,7 +123,7 @@ fn the_outline_tree_and_todos_follow_the_file() {
 }
 
 #[test]
-fn files_lists_the_folder_and_notes_are_saved_on_close() {
+fn files_lists_the_folder_of_the_program() {
     let folder = tempfile::tempdir().expect("a folder");
     let program = folder.path().join("sum.py");
     std::fs::write(&program, "print(1)\n").expect("written");
@@ -135,21 +135,6 @@ fn files_lists_the_folder_and_notes_are_saved_on_close() {
     wait_for(&workspace, &mut cx, "the folder", |this| {
         this.listed_files().iter().any(|name| name == "sum.py")
     });
-
-    cx.dispatch_action(ShowNotes);
-    cx.run_until_parked();
-    let notes = workspace
-        .read_with(&cx, |this, _| this.note_input())
-        .expect("the notes are open");
-    cx.update(|window, cx| {
-        notes.update(cx, |state, cx| state.set_value("Add them up.", window, cx))
-    });
-    cx.dispatch_action(CloseWindow);
-    cx.run_until_parked();
-    assert_eq!(
-        pyde_core::notes::load(&program),
-        Ok("Add them up.".to_string())
-    );
 }
 
 #[test]
@@ -265,8 +250,7 @@ fn the_first_pause_shows_the_variables() {
 #[test]
 fn the_tools_and_help_dialogs_open() {
     let (_, mut cx) = open();
-    let dialogs: [Box<dyn Action>; 5] = [
-        Box::new(VisualizeProgram),
+    let dialogs: [Box<dyn Action>; 4] = [
         Box::new(ConfigureInterpreter),
         Box::new(ShowHelp),
         Box::new(ShowFeatures),

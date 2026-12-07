@@ -233,23 +233,30 @@ fn edit_menu() -> Menu {
 
 fn view_menu(theme: Mode, layout: &Layout) -> Menu {
     let open = panels::open_views(layout);
+    let item = |view: ViewId| {
+        MenuItem::Action {
+            name: view.label().into(),
+            action: view.toggle_action(),
+            os_action: None,
+            checked: false,
+            disabled: false,
+        }
+        .checked(open.contains(&view))
+    };
     let mut views = Vec::new();
-    for view in ViewId::ALL {
+    for view in ViewId::ALL.into_iter().filter(|view| !view.is_more()) {
         // The views about the last run come after those about the files.
-        if view == ViewId::Exception {
+        if view == ViewId::Stack {
             views.push(MenuItem::separator());
         }
-        views.push(
-            MenuItem::Action {
-                name: view.label().into(),
-                action: view.toggle_action(),
-                os_action: None,
-                checked: false,
-                disabled: false,
-            }
-            .checked(open.contains(&view)),
-        );
+        views.push(item(view));
     }
+    let more = ViewId::ALL.into_iter().filter(|view| view.is_more());
+    views.push(MenuItem::separator());
+    views.push(MenuItem::submenu(menu(
+        "More Views",
+        more.map(item).collect(),
+    )));
     let views = menu("Views", views);
     let mut items = vec![
         MenuItem::submenu(views),
@@ -287,7 +294,7 @@ fn run_menu(run: RunMenu) -> Menu {
             ready("Run Current Script", RunProgram),
             ready("Run in a Terminal Window", RunInTerminal),
             MenuItem::separator(),
-            ready("Debug Slowly", DebugSlowly),
+            ready("Debug", DebugSlowly),
             ready("Debug Faster", DebugFaster),
             step("Step Over", Box::new(StepOver)),
             step("Step Into", Box::new(StepInto)),
@@ -296,7 +303,6 @@ fn run_menu(run: RunMenu) -> Menu {
             step("Continue", Box::new(Continue)),
             MenuItem::separator(),
             ready("Record Values on Every Line", RecordValues),
-            ready("Visualize Program…", VisualizeProgram),
             MenuItem::separator(),
             ready("Stop the Program", StopProgram).disabled(!run.program_running),
             ready("Stop Shell", StopShell).disabled(!run.shell_running),
@@ -484,7 +490,6 @@ mod tests {
             "Outline",
             "Program Tree",
             "TODO",
-            "Notes",
             "Exception",
             "Stack",
             "Variables",
@@ -506,7 +511,7 @@ mod tests {
             "Minimize",
             "Run Current Script",
             "Run in a Terminal Window",
-            "Debug Slowly",
+            "Debug",
             "Debug Faster",
             "Step Over",
             "Step Into",
@@ -514,7 +519,6 @@ mod tests {
             "Run to Line",
             "Continue",
             "Record Values on Every Line",
-            "Visualize Program…",
             "Stop the Program",
             "Stop Shell",
             "Configure Interpreter…",
@@ -531,6 +535,36 @@ mod tests {
         for name in expected {
             assert!(names.iter().any(|n| n == name), "no menu item {name:?}");
         }
+    }
+
+    #[test]
+    fn the_views_for_teachers_wait_under_more_views() {
+        let menus = menus(Mode::System, &[], &Layout::default(), RunMenu::default());
+        let items = flatten(&menus);
+        let place = |name: &str| {
+            items
+                .iter()
+                .find(|item| item.1 == name)
+                .map(|item| item.0.clone())
+                .unwrap_or_else(|| panic!("no menu item {name:?}"))
+        };
+        for name in ["Assistant", "Variables", "Files", "Stack", "Plotter"] {
+            assert_eq!(place(name), "View > Views", "{name}");
+        }
+        for name in [
+            "Program Tree",
+            "TODO",
+            "Exception",
+            "Heap",
+            "Object Inspector",
+        ] {
+            assert_eq!(place(name), "View > Views > More Views", "{name}");
+        }
+        assert!(
+            !items
+                .iter()
+                .any(|item| item.1 == "Notes" || item.1.starts_with("Visualize"))
+        );
     }
 
     #[test]
@@ -598,7 +632,7 @@ mod tests {
             "Find & Replace…",
             "Auto-complete",
             "Run Current Script",
-            "Debug Slowly",
+            "Debug",
             "Step Over",
             "Stop the Program",
             "Focus Shell",
@@ -634,11 +668,7 @@ mod tests {
         for name in steps.iter().chain(&["Stop the Program", "Stop Shell"]) {
             assert!(greyed(idle, name), "{name} with nothing running");
         }
-        for name in [
-            "Run Current Script",
-            "Debug Slowly",
-            "Record Values on Every Line",
-        ] {
+        for name in ["Run Current Script", "Debug", "Record Values on Every Line"] {
             assert!(!greyed(idle, name), "{name} always works");
         }
 
