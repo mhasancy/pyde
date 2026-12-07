@@ -291,7 +291,7 @@ async fn matrix(handle: AnyWindowHandle, cx: &mut AsyncApp) {
     handle
         .update(cx, |_, window, cx| {
             // The answer goes right after the question, on its line.
-            let output = workspace.read(cx).console(false);
+            let output = workspace.read(cx).console();
             assert!(output.typing());
             assert_eq!(output.rows(), output.log.borrow().len());
             assert_eq!(window.find("run").label(), Some("Stop"));
@@ -473,8 +473,7 @@ async fn program_frame(
             "Timed out waiting for {name}: {:?}",
             workspace.read_with(cx, |this, _| (
                 this.program_status().cloned(),
-                this.output_text(),
-                this.shell_text()
+                this.output_text()
             ))
         );
         cx.background_executor()
@@ -603,7 +602,7 @@ async fn input_and_shell(
         handle,
         workspace,
         &format!("{theme}-shell"),
-        |this| this.shell_text().contains("42"),
+        |this| this.output_text().contains("42"),
         cx,
     )
     .await;

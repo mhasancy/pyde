@@ -39,8 +39,8 @@ use crate::actions::*;
 use crate::appearance::{self, Prefs};
 use crate::assistant::Advice;
 use crate::components::{
-    BAR_HEIGHT, BAR_HIT, BODY, ICON, LABEL, Motion, SMALL, SMALL_ICON, TITLE_HEIGHT, glyph,
-    icon_button, run_button, segmented, u,
+    BAR_HEIGHT, BAR_HIT, BODY, ICON, LABEL, Motion, SMALL, SMALL_ICON, TITLE_HEIGHT, debug_button,
+    glyph, icon_button, run_button, segmented, u,
 };
 use crate::console::{Console, LogFont};
 use crate::document::{self, Document, Structure};
@@ -118,16 +118,14 @@ pub struct Workspace {
     next_id: u64,
     find: Find,
     menu_bar: Option<Entity<AppMenuBar>>,
-    shell_selected: bool,
     python: PythonState,
     /// A question about unsaved changes is open, so a second one waits.
     asking: bool,
     /// Kept while the Go to Line dialog is open.
     dialog_events: Option<Subscription>,
-    /// What the program printed, and the answers typed for it.
+    /// The Shell: what the program printed, the answers typed for it, and
+    /// the `>>>` lines after it.
     output: Console,
-    /// The interactive Python shell.
-    shell: Console,
     run: RunState,
     /// What the Assistant shows.
     pub(crate) advice: Advice,
@@ -179,28 +177,16 @@ impl Workspace {
         ];
         subscriptions.extend(find_events);
 
-        let output = Console::new("Answer for your program", window, cx);
-        let shell = Console::new("Python command", window, cx);
-        subscriptions.extend([
-            cx.subscribe_in(
-                &output.input,
-                window,
-                |this, _, event: &InputEvent, window, cx| {
-                    if let InputEvent::PressEnter { .. } = event {
-                        this.send_answer(window, cx);
-                    }
-                },
-            ),
-            cx.subscribe_in(
-                &shell.input,
-                window,
-                |this, _, event: &InputEvent, window, cx| {
-                    if let InputEvent::PressEnter { .. } = event {
-                        this.send_shell_line(window, cx);
-                    }
-                },
-            ),
-        ]);
+        let output = Console::new("Answer or Python line", window, cx);
+        subscriptions.push(cx.subscribe_in(
+            &output.input,
+            window,
+            |this, _, event: &InputEvent, window, cx| {
+                if let InputEvent::PressEnter { .. } = event {
+                    this.send_answer(window, cx);
+                }
+            },
+        ));
 
         let (views, args_events) = ViewsState::new(window, cx);
         subscriptions.push(args_events);
@@ -220,12 +206,10 @@ impl Workspace {
             next_id: 0,
             find,
             menu_bar: platform::menus_in_title_bar().then(|| AppMenuBar::new(cx)),
-            shell_selected: false,
             python: PythonState::Looking,
             asking: false,
             dialog_events: None,
             output,
-            shell,
             run: RunState::default(),
             advice: Advice::Idle,
             last_source: String::new(),
@@ -945,6 +929,7 @@ impl Workspace {
             )
             .child(new_file)
             .child(div().flex_1())
+            .when(!self.program_running(), |bar| bar.child(debug_button()))
             .child(run_button(self.program_running()))
     }
 
@@ -959,11 +944,6 @@ impl Workspace {
     /// What the program printed so far, for tests and copying.
     pub fn output_text(&self) -> String {
         self.output.text()
-    }
-
-    /// What the Shell shows so far.
-    pub fn shell_text(&self) -> String {
-        self.shell.text()
     }
 
     /// Whether the running program runs in the debugger.
@@ -990,70 +970,38 @@ impl Workspace {
         &self.advice
     }
 
-    /// The line where the learner types for the program, or for the Shell.
-    pub fn input_for(&self, shell: bool) -> &Entity<InputState> {
-        if shell {
-            &self.shell.input
-        } else {
-            &self.output.input
-        }
+    /// The line where the learner answers the program or types Python.
+    pub fn answer_input(&self) -> &Entity<InputState> {
+        &self.output.input
     }
 
-    /// The Output or the Shell.
-    pub fn console(&self, shell: bool) -> &Console {
-        if shell { &self.shell } else { &self.output }
+    /// The Shell: what the program printed, and the `>>>` lines after it.
+    pub fn console(&self) -> &Console {
+        &self.output
     }
 
     /// Keys for the answer field, wherever it sits in the log: Up and Down
     /// bring back earlier answers, and Ctrl+D ends the input.
-    fn answer_keys(
-        &self,
-        shell: bool,
-        body: Stateful<Div>,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
+    fn answer_keys(&self, body: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         let entity = cx.entity().downgrade();
         let body = body
             .key_context("ConsoleInput")
             .on_action(cx.listener(|this, _: &EndInput, _, cx| this.end_input(cx)));
         Console::history_keys(body, move |older, window, cx| {
             entity
-                .update(cx, |this, cx| {
-                    let console = if shell {
-                        &mut this.shell
-                    } else {
-                        &mut this.output
-                    };
-                    console.recall(older, window, cx);
-                })
+                .update(cx, |this, cx| this.output.recall(older, window, cx))
                 .ok();
         })
     }
 
     fn output_panel(&self, area: DockArea, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let this = cx.entity().downgrade();
-        let switch = segmented(
-            "output-switch",
-            &["Output", "Shell"],
-            usize::from(self.shell_selected),
-            move |index, window, cx| {
-                this.update(cx, |this, cx| this.choose_console(index == 1, window, cx))
-                    .ok();
-            },
-            cx,
-        );
-        let shell = self.shell_selected;
         let clear = icon_button("clear", IconName::Eraser, "Clear").on_click(cx.listener(
             move |this, _, _, cx| {
-                if shell {
-                    this.shell.clear();
-                } else {
-                    this.output.clear();
-                }
+                this.output.clear();
                 cx.notify();
             },
         ));
-        let console = self.console(shell);
+        let console = self.console();
         let typing = console.typing();
         let empty = console.log.borrow().is_empty();
         let font_size =
@@ -1064,12 +1012,9 @@ impl Workspace {
             line_height: (font_size * 1.55).round(),
         });
         let answer = console.input.read(cx).focus_handle(cx);
-        let hint = if shell {
-            "Type a line of Python and press Enter to try it at once."
-        } else {
-            "Press F5 or Run to start your program. What it prints appears here, \
-             and you type your answers right in it."
-        };
+        let hint = "Press F5 or Run to start your program. What it prints appears here, \
+                    and you type your answers right in it. When it ends, type a name from \
+                    your program to see its value. Click here to try a line of Python.";
         let theme = cx.theme();
         // Below the editor the header has a line above it as well, so it
         // is one pixel taller and keeps the same room inside.
@@ -1092,7 +1037,12 @@ impl Workspace {
                     .gap(u(8.))
                     .items_center()
                     .child(glyph(IconName::SquareTerminal, ICON).text_color(theme.muted_foreground))
-                    .child(switch),
+                    .child(
+                        div()
+                            .text_size(u(BODY))
+                            .text_color(theme.foreground)
+                            .child("Shell"),
+                    ),
             )
             .child(clear.disabled(empty));
 
@@ -1136,26 +1086,29 @@ impl Workspace {
             .child(header)
             .child(
                 self.answer_keys(
-                    shell,
                     div()
                         .id("output")
                         .flex_1()
                         .min_h_0()
                         .bg(theme.background)
                         // A click anywhere in the log is how the learner gets
-                        // back to typing, as in PyDE 0.3.3.
+                        // back to typing, as in PyDE 0.3.3. With nothing
+                        // alive, the click starts a bare shell.
+                        .cursor_text()
                         .when(typing, |this| {
-                            this.cursor_text().on_mouse_down(
+                            this.on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                                answer.focus(window, cx);
+                            })
+                        })
+                        .when(!typing, |this| {
+                            this.on_mouse_down(
                                 MouseButton::Left,
-                                move |_, window, cx| {
-                                    answer.focus(window, cx);
-                                },
+                                cx.listener(|this, _, window, cx| {
+                                    this.show_shell(true, window, cx)
+                                }),
                             )
                         })
-                        // Switching between Output and Shell eases the other in.
-                        .child(
-                            reveal(ElementId::from(("console", usize::from(shell))), body).fill(),
-                        ),
+                        .child(reveal("console", body).fill()),
                     cx,
                 ),
             )
@@ -1457,7 +1410,7 @@ impl Workspace {
                             1 => {
                                 this.page = Page::Console;
                                 panels::change(cx, |layout| layout.output_open = true);
-                                this.choose_console(this.shell_selected, window, cx);
+                                this.show_output(window, cx);
                             }
                             _ => {
                                 this.page = Page::Views;
@@ -1535,10 +1488,9 @@ impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_views(window, cx);
         self.sync_run_menu(window, cx);
-        // The learner types for a running program, and into the Shell at any time.
-        let running = self.program_running();
-        self.output.set_typing(running);
-        self.shell.set_typing(true);
+        // The learner types for a running program, and for its shell after it.
+        let typing = self.shell_takes_lines();
+        self.output.set_typing(typing);
         let layout = panels::layout(cx).clone();
         let side_width = self.side_width(window, cx);
         let compact = Self::compact(window);

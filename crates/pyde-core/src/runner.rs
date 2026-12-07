@@ -149,6 +149,19 @@ pub enum RunEvent {
     Output { stream: Stream, text: String },
     /// The debugger stopped, or could not be attached.
     Debug(DebugEvent),
+    /// The program is done, and its process lives on as the `>>>` shell on
+    /// the program's names. Only a run with `repl` sends this; `Exited`
+    /// follows when the shell ends.
+    Finished {
+        code: Option<i32>,
+        duration_ms: u64,
+        #[serde(default)]
+        report: Option<ErrorReport>,
+        #[serde(default)]
+        variables: Option<GlobalsSnapshot>,
+        #[serde(default)]
+        trace: Option<TraceSnapshot>,
+    },
     /// The program finished.
     Exited {
         code: Option<i32>,
@@ -287,7 +300,7 @@ fn allocate_id() -> RunId {
 /// queued. That way a slow interface cannot grow an unlimited queue, and the
 /// notice about the limit always comes after the last visible text.
 struct OutputQueue {
-    tx: std::sync::mpsc::Sender<(Stream, String)>,
+    tx: std::sync::mpsc::Sender<Queued>,
     sent: usize,
     limited: bool,
 }
@@ -308,14 +321,14 @@ impl OutputQueue {
             text.truncate(end);
         }
         self.sent += text.len();
-        if !text.is_empty() && self.tx.send((stream, text)).is_err() {
+        if !text.is_empty() && self.tx.send(Queued::Text(stream, text)).is_err() {
             return false;
         }
         if overflow {
             self.limited = true;
             return self
                 .tx
-                .send((
+                .send(Queued::Text(
                     Stream::System,
                     "\n[PyDE] Output limit reached (4 MB). The program is still running; further \
                      output is hidden. Press Stop to end it.\n"
@@ -327,8 +340,16 @@ impl OutputQueue {
     }
 }
 
+/// What the output queue carries.
+enum Queued {
+    Text(Stream, String),
+    /// The program is done. It travels with the text, so it comes after
+    /// everything the program printed.
+    Event(Box<RunEvent>),
+}
+
 /// Batch the already bounded output into about sixty events per second.
-fn forward(rx: std::sync::mpsc::Receiver<(Stream, String)>, sink: Sink) {
+fn forward(rx: std::sync::mpsc::Receiver<Queued>, sink: Sink) {
     let mut pending: Option<(Stream, String)> = None;
     let mut deadline = Instant::now() + FLUSH_INTERVAL;
     let flush = |pending: &mut Option<(Stream, String)>| {
@@ -342,7 +363,7 @@ fn forward(rx: std::sync::mpsc::Receiver<(Stream, String)>, sink: Sink) {
             deadline = Instant::now() + FLUSH_INTERVAL;
         }
         match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-            Ok((stream, text)) => match pending.as_mut() {
+            Ok(Queued::Text(stream, text)) => match pending.as_mut() {
                 Some((current, buffer)) if *current == stream && buffer.len() < MAX_BATCH_BYTES => {
                     buffer.push_str(&text);
                 }
@@ -351,6 +372,10 @@ fn forward(rx: std::sync::mpsc::Receiver<(Stream, String)>, sink: Sink) {
                     pending = Some((stream, text));
                 }
             },
+            Ok(Queued::Event(event)) => {
+                flush(&mut pending);
+                sink(*event);
+            }
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => flush(&mut pending),
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
                 flush(&mut pending);
@@ -457,6 +482,18 @@ impl Runs {
             .map(|listener| listener.local_addr().map(|a| a.port()))
             .transpose()
             .map_err(|error| error.to_string())?;
+        // The shell after the program says through here that the program is
+        // done, because its process does not end.
+        let notify_listener = if prepared.repl {
+            Some(open_debug_listener().map_err(|error| error.to_string())?)
+        } else {
+            None
+        };
+        let notify_port = notify_listener
+            .as_ref()
+            .map(|listener| listener.local_addr().map(|a| a.port()))
+            .transpose()
+            .map_err(|error| error.to_string())?;
 
         let mut args: Vec<std::ffi::OsString> = vec![
             "--report".into(),
@@ -483,6 +520,9 @@ impl Runs {
         }
         if prepared.repl {
             args.push("--repl".into());
+        }
+        if let Some(port) = notify_port {
+            args.extend(["--notify-port".into(), port.to_string().into()]);
         }
         args.push("--".into());
         args.push(prepared.script.clone().into());
@@ -548,6 +588,16 @@ impl Runs {
         let forward_sink = sink.clone();
         let forwarder = std::thread::spawn(move || forward(rx, forward_sink));
 
+        if let Some(listener) = notify_listener {
+            let output = output.clone();
+            let paths = [
+                report_path.clone(),
+                variables_path.clone(),
+                trace_path.clone(),
+            ];
+            std::thread::spawn(move || wait_until_done(listener, started, paths, output));
+        }
+
         if let Some(listener) = debug_listener {
             let runs = self.clone();
             let sink = sink.clone();
@@ -559,6 +609,11 @@ impl Runs {
         let run_dir = prepared.run_dir.clone();
         std::thread::spawn(move || {
             let code = child.wait().ok().and_then(|status| status.code());
+            // A shell that ended before it said the program was done leaves
+            // its waiter listening; an empty connection lets it go.
+            if let Some(port) = notify_port {
+                TcpStream::connect(("127.0.0.1", port)).ok();
+            }
             {
                 let mut active = runs.lock();
                 active.remove(&id);
@@ -801,6 +856,48 @@ fn open_debug_listener() -> std::io::Result<TcpListener> {
     TcpListener::bind(("127.0.0.1", 0))
 }
 
+/// Waits for the agent to say the program is done, then queues `Finished`
+/// behind the program's output.
+fn wait_until_done(
+    listener: TcpListener,
+    started: Instant,
+    [report, variables, trace]: [PathBuf; 3],
+    output: Arc<Mutex<OutputQueue>>,
+) {
+    let Ok((stream, _)) = listener.accept() else {
+        return;
+    };
+    let mut line = String::new();
+    if BufReader::new(&stream).read_line(&mut line).is_err() {
+        return;
+    }
+    let Ok(message) = serde_json::from_str::<serde_json::Value>(line.trim()) else {
+        return;
+    };
+    let code = message
+        .get("code")
+        .and_then(serde_json::Value::as_i64)
+        .and_then(|code| i32::try_from(code).ok());
+    let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    // The agent flushed its output before it wrote; give the readers a
+    // moment to take the last of it from the pipes.
+    std::thread::sleep(Duration::from_millis(40));
+    let event = RunEvent::Finished {
+        code,
+        duration_ms,
+        report: read_json(&report),
+        variables: read_json(&variables),
+        trace: read_json(&trace),
+    };
+    {
+        let queue = output.lock().unwrap_or_else(|error| error.into_inner());
+        queue.tx.send(Queued::Event(Box::new(event))).ok();
+    }
+    // Only now may the shell print its first `>>>`, so the prompt comes
+    // after the news that the program is done.
+    (&stream).write_all(b"go\n").ok();
+}
+
 /// Read the debugger channel until the program ends.
 fn read_debug_channel(listener: TcpListener, id: RunId, runs: Runs, sink: Sink) {
     let Ok((stream, _)) = listener.accept() else {
@@ -1006,7 +1103,7 @@ mod tests {
         }
         let mut text = String::new();
         let mut notice = false;
-        while let Ok((_, chunk)) = rx.try_recv() {
+        while let Ok(Queued::Text(_, chunk)) = rx.try_recv() {
             if chunk.contains("Output limit reached") {
                 notice = true;
             }
@@ -1026,10 +1123,12 @@ mod tests {
         };
         queue.send(Stream::Stdout, "a".into());
         queue.send(Stream::Stderr, "b".into());
-        let first = rx.try_recv().expect("one");
-        let second = rx.try_recv().expect("two");
-        assert_eq!(first.0, Stream::Stdout);
-        assert_eq!(second.0, Stream::Stderr);
+        let stream = |item| match item {
+            Queued::Text(stream, _) => stream,
+            Queued::Event(_) => panic!("only text was queued"),
+        };
+        assert_eq!(stream(rx.try_recv().expect("one")), Stream::Stdout);
+        assert_eq!(stream(rx.try_recv().expect("two")), Stream::Stderr);
     }
 
     #[test]
@@ -1111,6 +1210,65 @@ mod tests {
         let report = report.expect("a report");
         assert_eq!(report.error_type, "NameError");
         assert_eq!(report.line, Some(1));
+    }
+
+    #[test]
+    fn a_program_ends_into_a_shell_on_its_names() {
+        let Some(python) = crate::python::find_python(None).ok() else {
+            eprintln!("no Python available; skipping");
+            return;
+        };
+        let runs = Runs::default();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let sink: Sink = Arc::new(move |event| {
+            let _ = tx.send(event);
+        });
+        let dir = tempfile::tempdir().expect("temp dir");
+        let script = dir.path().join("main.py");
+        fs::write(&script, "score = 7\nprint('ran')\n").expect("writes");
+        let request = RunRequest {
+            path: Some(script.display().to_string()),
+            python: Some(python.executable.clone()),
+            repl: Some(true),
+            ..Default::default()
+        };
+        let id = runs
+            .start(&PythonCache::default(), request, Some(dir.path()), sink)
+            .expect("starts");
+        let mut seen = Vec::new();
+        let mut asked = false;
+        for _ in 0..600 {
+            let Ok(event) = rx.recv_timeout(Duration::from_millis(50)) else {
+                continue;
+            };
+            match event {
+                RunEvent::Output { text, .. } => seen.push(text),
+                RunEvent::Finished {
+                    code, variables, ..
+                } => {
+                    assert_eq!(code, Some(0));
+                    let names = variables.expect("the program's names").variables;
+                    assert!(names.iter().any(|value| value.name == "score"));
+                    seen.push("<finished>".into());
+                    runs.send_input(id, "score * 6\n").expect("the shell reads");
+                    asked = true;
+                }
+                RunEvent::Exited { stopped, .. } => {
+                    assert!(stopped);
+                    break;
+                }
+                _ => {}
+            }
+            if asked && seen.concat().contains("42") {
+                runs.stop(id).expect("stops");
+            }
+        }
+        let seen = seen.concat();
+        let ran = seen.find("ran").expect("the program printed");
+        let finished = seen.find("<finished>").expect("the program ended");
+        let prompt = seen.find(">>>").expect("the shell prompted");
+        assert!(ran < finished && finished < prompt, "{seen}");
+        assert!(seen.contains("42"), "{seen}");
     }
 
     #[test]

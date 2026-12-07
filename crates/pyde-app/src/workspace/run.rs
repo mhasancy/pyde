@@ -4,6 +4,11 @@
 //! Each run is a child process managed by `pyde_core::runner`. Its events
 //! arrive on the runner's threads and are passed to the interface through a
 //! channel, so the window never waits for the program.
+//!
+//! As in Thonny, the Shell is the program's own process: when a program ends,
+//! the panel below the code shows `>>>` and the learner can type the
+//! program's names to see their values. With no program, a line typed there
+//! starts a bare shell.
 
 use std::path::PathBuf;
 
@@ -61,11 +66,28 @@ pub struct Program {
     pub debug_error: Option<String>,
     /// Whether this run has stopped in the debugger before.
     has_paused: bool,
+    /// The program is done and its process waits at `>>>`.
+    pub shell: bool,
+    /// A shell started with no program, so it has nothing to report.
+    bare: bool,
+    /// Lines typed before Python was ready.
+    waiting: Vec<String>,
+    /// Lines typed for the shell before its first `>>>`. Each is shown when
+    /// a prompt arrives, so it sits after the prompt, as in a terminal.
+    echoes: Vec<String>,
+    /// The shell has shown its first prompt.
+    prompted: bool,
 }
 
 impl Program {
     fn accepts_events(&self, generation: u64) -> bool {
-        self.generation == generation && self.is_running()
+        self.generation == generation && self.is_alive()
+    }
+
+    /// Whether its process still takes lines: the program, or the shell
+    /// after it.
+    pub fn is_alive(&self) -> bool {
+        self.is_running() || self.shell
     }
 
     pub fn is_running(&self) -> bool {
@@ -79,21 +101,12 @@ impl Program {
     }
 }
 
-/// The interactive shell's process.
-struct ShellRun {
-    generation: u64,
-    id: Option<RunId>,
-    /// Lines typed before the shell was ready.
-    waiting: Vec<String>,
-}
-
 #[derive(Default)]
 pub struct RunState {
     runs: Runs,
     cache: PythonCache,
     generation: u64,
     pub program: Option<Program>,
-    shell: Option<ShellRun>,
 }
 
 impl RunState {
@@ -115,16 +128,34 @@ impl RunState {
             paused: program.is_some_and(|program| {
                 program.is_stepping() && matches!(program.status, Status::Paused { .. })
             }),
-            shell_running: self.shell.is_some(),
+            shell_running: program.is_some_and(|program| program.shell),
         }
     }
 }
 
-/// Which panel a run's events belong to.
-#[derive(Clone, Copy, PartialEq)]
-enum Target {
-    Program,
-    Shell,
+/// How a program ended, with what it left behind.
+struct End {
+    code: Option<i32>,
+    stopped: bool,
+    duration_ms: u64,
+    report: Option<ErrorReport>,
+    variables: Option<pyde_core::report::GlobalsSnapshot>,
+    trace: Option<pyde_core::report::TraceSnapshot>,
+}
+
+const SHELL_ENDED: &str = "The shell has ended. Type a line of Python to start a new one.";
+
+/// Where the shell's first prompt in `text` ends: `>>> ` or `... ` at the
+/// start of a line.
+fn prompt_end(text: &str) -> Option<usize> {
+    let mut start = 0;
+    for line in text.split_inclusive('\n') {
+        if line.starts_with(">>> ") || line.starts_with("... ") {
+            return Some(start + 4);
+        }
+        start += line.len();
+    }
+    None
 }
 
 /// "0.05 s", or "1 min 4 s" for a long run.
@@ -158,7 +189,7 @@ impl Workspace {
         .on_action(cx.listener(|this, _: &StopProgram, _, cx| this.stop_program(cx)))
         .on_action(cx.listener(|this, _: &StopShell, _, cx| this.stop_shell(cx)))
         .on_action(cx.listener(|this, _: &ClearShell, _, cx| {
-            this.shell.clear();
+            this.output.clear();
             cx.notify();
         }))
         .on_action(
@@ -234,6 +265,9 @@ impl Workspace {
             python: Self::preferred_python(cx),
             args: Some(pyde_core::layout::split_args(&panels::layout(cx).args)),
             debug,
+            // A program being stepped through ends as it always has; the
+            // debugger is not made to watch a shell.
+            repl: Some(matches!(debug, None | Some(DebugMode::Trace))),
             ..request
         };
         let source = doc.text(cx);
@@ -248,13 +282,17 @@ impl Workspace {
             status: Status::Running,
             debug_error: None,
             has_paused: false,
+            shell: false,
+            bare: false,
+            waiting: Vec::new(),
+            echoes: Vec::new(),
+            prompted: false,
         });
         self.views.findings = Default::default();
         panels::change(cx, |layout| layout.output_open = true);
         self.advice = Advice::Running;
         self.last_source = source;
         self.output.clear();
-        self.shell_selected = false;
         if matches!(debug, None | Some(DebugMode::Trace)) {
             self.page = super::Page::Console;
             // A program that asks a question gets its answer here.
@@ -262,14 +300,7 @@ impl Workspace {
             focus_after_command(&answer_box, window, cx);
         }
         let default_cwd = pyde_core::files::default_folder();
-        self.start_run(
-            request,
-            Target::Program,
-            generation,
-            Some(default_cwd),
-            window,
-            cx,
-        );
+        self.start_run(request, generation, Some(default_cwd), window, cx);
         cx.notify();
     }
 
@@ -278,7 +309,6 @@ impl Workspace {
     fn start_run(
         &mut self,
         request: RunRequest,
-        target: Target,
         generation: u64,
         default_cwd: Option<PathBuf>,
         window: &mut Window,
@@ -298,18 +328,18 @@ impl Workspace {
                 Ok(id) => id,
                 Err(error) => {
                     this.update(cx, |this, cx| {
-                        this.run_failed_to_start(target, generation, &error, cx)
+                        this.run_failed_to_start(generation, &error, cx)
                     })
                     .ok();
                     return;
                 }
             };
-            this.update(cx, |this, _| this.set_run_id(target, generation, id))
+            this.update(cx, |this, _| this.set_run_id(generation, id))
                 .ok();
             while let Some(event) = events.next().await {
                 let exited = matches!(event, RunEvent::Exited { .. });
                 let alive = this.update_in(cx, |this, window, cx| {
-                    this.on_run_event(target, generation, event, window, cx)
+                    this.on_run_event(generation, event, window, cx)
                 });
                 if alive.is_err() || exited {
                     break;
@@ -319,81 +349,47 @@ impl Workspace {
         .detach();
     }
 
-    fn set_run_id(&mut self, target: Target, generation: u64, id: RunId) {
-        match target {
-            Target::Program => {
-                if let Some(program) = self
-                    .run
-                    .program
-                    .as_mut()
-                    .filter(|program| program.accepts_events(generation))
-                {
-                    program.id = Some(id);
-                } else {
-                    // Stop can arrive while Python is still starting.
-                    self.run.runs.stop(id).ok();
-                }
-            }
-            Target::Shell => {
-                let Some(shell) = self
-                    .run
-                    .shell
-                    .as_mut()
-                    .filter(|shell| shell.generation == generation)
-                else {
-                    self.run.runs.stop(id).ok();
-                    return;
-                };
-                shell.id = Some(id);
-                for line in std::mem::take(&mut shell.waiting) {
-                    self.run.runs.send_input(id, &line).ok();
-                }
-            }
+    fn set_run_id(&mut self, generation: u64, id: RunId) {
+        let Some(program) = self
+            .run
+            .program
+            .as_mut()
+            .filter(|program| program.accepts_events(generation))
+        else {
+            // Stop can arrive while Python is still starting.
+            self.run.runs.stop(id).ok();
+            return;
+        };
+        program.id = Some(id);
+        for line in std::mem::take(&mut program.waiting) {
+            self.run.runs.send_input(id, &line).ok();
         }
     }
 
-    fn run_failed_to_start(
-        &mut self,
-        target: Target,
-        generation: u64,
-        error: &str,
-        cx: &mut Context<Self>,
-    ) {
-        let message = format!("PyDE could not start Python. {error}");
-        match target {
-            Target::Program => {
-                let Some(program) = self
-                    .run
-                    .program
-                    .as_mut()
-                    .filter(|program| program.accepts_events(generation))
-                else {
-                    return;
-                };
-                program.status = Status::Failed;
-                self.advice = Advice::Idle;
-                self.output.note(&message);
-            }
-            Target::Shell => {
-                self.run.shell = None;
-                self.shell.note(&message);
-            }
-        }
+    fn run_failed_to_start(&mut self, generation: u64, error: &str, cx: &mut Context<Self>) {
+        let Some(program) = self
+            .run
+            .program
+            .as_mut()
+            .filter(|program| program.accepts_events(generation))
+        else {
+            return;
+        };
+        program.status = Status::Failed;
+        program.shell = false;
+        self.advice = Advice::Idle;
+        self.output
+            .note(&format!("PyDE could not start Python. {error}"));
         cx.notify();
     }
 
     fn on_run_event(
         &mut self,
-        target: Target,
         generation: u64,
         event: RunEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if target == Target::Shell {
-            self.on_shell_event(generation, event, cx);
-            return;
-        }
         let current = self
             .run
             .program
@@ -410,7 +406,25 @@ impl Workspace {
                     pyde_core::runner::Stream::Stderr => Kind::Err,
                     pyde_core::runner::Stream::System => Kind::Note,
                 };
-                self.output.push(kind, &text);
+                let program = self.run.program.as_mut().expect("checked above");
+                let mut rest = text.as_str();
+                if program.shell {
+                    // A line typed early goes right after the prompt it
+                    // answers, wherever that prompt falls in the text.
+                    while !program.echoes.is_empty() {
+                        let Some(end) = prompt_end(rest) else {
+                            break;
+                        };
+                        program.prompted = true;
+                        self.output.push(kind, &rest[..end]);
+                        self.output.push(Kind::Answer, &program.echoes.remove(0));
+                        rest = &rest[end..];
+                    }
+                    if prompt_end(rest).is_some() {
+                        program.prompted = true;
+                    }
+                }
+                self.output.push(kind, rest);
             }
             RunEvent::Debug(DebugEvent::Paused {
                 line,
@@ -441,6 +455,27 @@ impl Workspace {
                     program.debug_error = Some(message);
                 }
             }
+            RunEvent::Finished {
+                code,
+                duration_ms,
+                report,
+                variables,
+                trace,
+            } => {
+                let program = self.run.program.as_mut().expect("checked above");
+                program.shell = true;
+                if !program.bare {
+                    let end = End {
+                        code,
+                        stopped: false,
+                        duration_ms,
+                        report,
+                        variables,
+                        trace,
+                    };
+                    self.program_done(end, window, cx);
+                }
+            }
             RunEvent::Exited {
                 code,
                 stopped,
@@ -449,6 +484,41 @@ impl Workspace {
                 variables,
                 trace,
             } => {
+                let program = self.run.program.as_mut().expect("checked above");
+                program.id = None;
+                if std::mem::replace(&mut program.shell, false) {
+                    // The program was done already; only its shell ended.
+                    if !stopped {
+                        self.output.note(SHELL_ENDED);
+                    }
+                } else {
+                    let end = End {
+                        code,
+                        stopped,
+                        duration_ms,
+                        report,
+                        variables,
+                        trace,
+                    };
+                    self.program_done(end, window, cx);
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// The program ended, or ended and left its shell behind.
+    fn program_done(&mut self, end: End, window: &mut Window, cx: &mut Context<Self>) {
+        let End {
+            code,
+            stopped,
+            duration_ms,
+            report,
+            variables,
+            trace,
+        } = end;
+        {
+            {
                 self.views.findings.paused = None;
                 if !stopped {
                     self.views.ran(variables.map(|snapshot| snapshot.variables));
@@ -466,7 +536,6 @@ impl Workspace {
                 self.exited(code, stopped, duration_ms, report, window, cx)
             }
         }
-        cx.notify();
     }
 
     fn paused(&mut self, status: Status, window: &mut Window, cx: &mut Context<Self>) {
@@ -521,10 +590,9 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(program) = self.run.program.as_mut() else {
+        let Some(program) = self.run.program.as_ref() else {
             return;
         };
-        program.id = None;
         let doc_id = program.doc;
         let display = program.display.clone();
         if let Some(index) = self.index_of(doc_id) {
@@ -610,12 +678,14 @@ impl Workspace {
             .run
             .program
             .as_mut()
-            .filter(|program| program.is_running())
+            .filter(|program| program.is_alive())
         else {
             return;
         };
         if let Some(id) = program.id {
             self.run.runs.stop(id).ok();
+        } else if program.shell {
+            program.shell = false;
         } else {
             program.status = Status::Stopped;
             self.advice = Advice::Idle;
@@ -624,15 +694,30 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Sends the answer typed in the Output panel to the program.
+    /// Sends the line typed below the output: an answer for the running
+    /// program, or a line of Python for the shell after it. With neither, a
+    /// bare shell starts and takes the line.
     pub(super) fn send_answer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let answer = self.output.take_answer(window, cx);
-        let Some(id) = self.run.program.as_ref().and_then(|program| program.id) else {
+        let line = format!("{answer}\n");
+        if !self.shell_takes_lines() {
+            self.start_shell(window, cx);
+        }
+        let Some(program) = self.run.program.as_mut() else {
             return;
         };
-        self.output.push(Kind::Answer, &format!("{answer}\n"));
-        if let Err(error) = self.run.runs.send_input(id, &format!("{answer}\n")) {
-            self.output.note(&error);
+        if program.shell && !program.prompted {
+            program.echoes.push(line.clone());
+        } else {
+            self.output.push(Kind::Answer, &line);
+        }
+        match program.id {
+            Some(id) => {
+                if let Err(error) = self.run.runs.send_input(id, &line) {
+                    self.output.note(&error);
+                }
+            }
+            None => program.waiting.push(line),
         }
         cx.notify();
     }
@@ -646,12 +731,11 @@ impl Workspace {
         }
     }
 
-    /// Shows the Output. While a program runs, its answer box takes the keys;
-    /// otherwise they go back to the code.
-    pub(super) fn show_output(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Shows the Shell. While a program or its shell takes lines, the line
+    /// below the output takes the keys; otherwise they go back to the code.
+    pub fn show_output(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.page = super::Page::Console;
-        self.shell_selected = false;
-        if self.program_running() {
+        if self.shell_takes_lines() {
             let answer_box = self.output.input.read(cx).focus_handle(cx);
             focus_after_command(&answer_box, window, cx);
         } else {
@@ -660,40 +744,46 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Shows the Output or the Shell, as the switch above them does. The keys
-    /// follow the panel chosen, so what the learner types next never lands in
-    /// their program by mistake.
-    pub fn choose_console(&mut self, shell: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if shell {
-            self.show_shell(true, window, cx);
-        } else {
-            self.show_output(window, cx);
-        }
+    /// Whether a typed line goes to a live process now.
+    pub fn shell_takes_lines(&self) -> bool {
+        self.run.program.as_ref().is_some_and(Program::is_alive)
     }
 
-    /// Shows the Shell, starting it when it is not running.
+    /// Shows the Shell with the keys in it, starting a bare shell when no
+    /// program or shell is alive.
     pub(super) fn show_shell(&mut self, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
-        self.shell_selected = true;
         if focus {
             self.page = super::Page::Console;
             panels::change(cx, |layout| layout.output_open = true);
         }
-        if self.run.shell.is_none() {
+        if !self.shell_takes_lines() {
             self.start_shell(window, cx);
         }
         if focus {
-            let line = self.shell.input.read(cx).focus_handle(cx);
+            let line = self.output.input.read(cx).focus_handle(cx);
             focus_after_command(&line, window, cx);
         }
         cx.notify();
     }
 
+    /// A shell with no program, in the home folder.
     fn start_shell(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let generation = self.run.next_generation();
-        self.run.shell = Some(ShellRun {
+        let doc = self.active().id;
+        self.run.program = Some(Program {
             generation,
             id: None,
+            doc,
+            display: "shell".into(),
+            debug: None,
+            status: Status::Finished,
+            debug_error: None,
+            has_paused: false,
+            shell: true,
+            bare: true,
             waiting: Vec::new(),
+            echoes: Vec::new(),
+            prompted: false,
         });
         let request = RunRequest {
             code: Some(String::new()),
@@ -703,62 +793,20 @@ impl Workspace {
             ..RunRequest::default()
         };
         let home = pyde_core::files::default_folder();
-        self.start_run(request, Target::Shell, generation, Some(home), window, cx);
+        self.start_run(request, generation, Some(home), window, cx);
     }
 
-    fn on_shell_event(&mut self, generation: u64, event: RunEvent, cx: &mut Context<Self>) {
-        let current = self
-            .run
-            .shell
-            .as_ref()
-            .is_some_and(|shell| shell.generation == generation);
-        if !current {
-            return;
-        }
-        match event {
-            RunEvent::Output { stream, text } => {
-                let kind = match stream {
-                    pyde_core::runner::Stream::Stderr => Kind::Err,
-                    pyde_core::runner::Stream::System => Kind::Note,
-                    pyde_core::runner::Stream::Stdout => Kind::Out,
-                };
-                self.shell.push(kind, &text);
-            }
-            RunEvent::Exited { .. } => {
-                self.run.shell = None;
-                self.shell
-                    .note("The shell has stopped. Type a line and press Enter to start a new one.");
-            }
-            _ => {}
-        }
-        cx.notify();
-    }
-
-    /// Sends the line typed in the Shell, starting the shell if needed.
-    pub(super) fn send_shell_line(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let line = self.shell.take_answer(window, cx);
-        self.shell.push(Kind::Answer, &format!("{line}\n"));
-        let text = format!("{line}\n");
-        if self.run.shell.is_none() {
-            self.start_shell(window, cx);
-        }
-        let Some(shell) = self.run.shell.as_mut() else {
-            return;
-        };
-        match shell.id {
-            Some(id) => {
-                if let Err(error) = self.run.runs.send_input(id, &text) {
-                    self.shell.note(&error);
-                }
-            }
-            None => shell.waiting.push(text),
-        }
-        cx.notify();
-    }
-
+    /// Ends the shell after the program, or the bare shell.
     fn stop_shell(&mut self, cx: &mut Context<Self>) {
-        if let Some(id) = self.run.shell.as_ref().and_then(|shell| shell.id) {
-            self.run.runs.stop(id).ok();
+        if let Some(program) = self.run.program.as_mut().filter(|program| program.shell) {
+            // Its end then arrives as a stopped shell, which says nothing.
+            match program.id {
+                Some(id) => {
+                    self.run.runs.stop(id).ok();
+                }
+                None => program.shell = false,
+            }
+            self.output.note(SHELL_ENDED);
         }
         cx.notify();
     }
@@ -883,6 +931,16 @@ pub fn error_line(report: &ErrorReport, display: &str) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_prompt_is_found_at_the_start_of_a_line() {
+        assert_eq!(prompt_end(">>> "), Some(4));
+        assert_eq!(prompt_end(">>> 42\n>>> "), Some(4));
+        assert_eq!(prompt_end("done\n>>> "), Some(9));
+        assert_eq!(prompt_end("... "), Some(4));
+        assert_eq!(prompt_end("a >>> b"), None);
+        assert_eq!(prompt_end("42\n"), None);
+    }
     use pyde_core::report::FrameInfo;
     // `gpui_kit::*` brings GPUI's own `test` macro; these are plain tests.
     use core::prelude::v1::test;

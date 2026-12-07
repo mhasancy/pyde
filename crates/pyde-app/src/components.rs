@@ -12,7 +12,7 @@ use gpui_kit::component::button::{ButtonRounded, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Icon, Selectable as _, Sizable as _, h_flex};
 use gpui_kit::*;
 
-use crate::actions::{RunProgram, StopProgram};
+use crate::actions::{DebugSlowly, RunProgram, StopProgram};
 use crate::appearance::BASE_SIZE;
 pub use crate::motion::{Motion, Palette, Tone};
 
@@ -90,6 +90,22 @@ pub fn run_button(running: bool) -> Motion {
             .tooltip_with_action("Run the program", &RunProgram, None)
             .on_click(|_, window, cx| window.dispatch_action(Box::new(RunProgram), cx))
     }
+}
+
+/// Debug beside Run, as Thonny keeps it in sight: stepping through a program
+/// is the best way to see what it does.
+pub fn debug_button() -> Motion {
+    Motion::new("debug")
+        .outline()
+        .rounded(ButtonRounded::Medium)
+        .h(u(BAR_HIT))
+        .px(u(12.))
+        .text_size(u(LABEL))
+        .accessibility_label("Debug")
+        .child(glyph(IconName::Bug, ICON))
+        .child(div().text_size(u(LABEL)).child("Debug"))
+        .tooltip_with_action("Run one line at a time", &DebugSlowly, None)
+        .on_click(|_, window, cx| window.dispatch_action(Box::new(DebugSlowly), cx))
 }
 
 /// A quiet square icon button. `selected` tints it with the accent.
